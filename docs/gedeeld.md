@@ -51,9 +51,11 @@ Entry points: `ProjectOpslag.koppel({bewaar})` once at start-up; `ProjectOpslag.
 
 **`medewerkers.js`**, **`medewerker-fotos.js`** — the colleagues who can be contact persons: `window.MEDEWERKERS` and `window.MEDEWERKER_ROLLEN` (hand-kept), `window.MEDEWERKER_FOTOS` (generated, id → base64 photo). Loaded by `index.html`, `armaturenboek.html`; read only through `contactpersonen.js`.
 
-**`catalogus-data.js`** — `window.CATALOGUS`: article code (upper case) → description for the whole catalogue. Loaded by `index.html`, `armaturenboek.html`; read through `catalogusNaam()` / `armNaamUitCode()` in `armatuur-rij.js`, exact match only.
+**`catalogus-data.js`** — `window.CATALOGUS`: article code (upper case) → description for the whole catalogue. Loaded by `index.html`, `armaturenboek.html`, `dlc.html` (the omschrijving of a Pragmalux special); read through `catalogusNaam()` / `armNaamUitCode()` in `armatuur-rij.js`, exact match only.
 
-**`armaturen-data.js`** — `window.ARMATUREN_DATA`: the product families and variants baked from `vergelijker/data/`. Loaded by `presenters.html` (the vergelijker carries its own copy inside the generated page).
+**`armaturen-data.js`** — `window.ARMATUREN_DATA`: the product families and variants baked from `vergelijker/data/`. Loaded by `presenters.html` and `dlc.html` (the product data of a Pragmalux special); the vergelijker carries its own copy inside the generated page.
+
+**`productdata.js`** — `window.Productdata` = `{variantVanCode, bereik, kort, jaNee, DIMNAMEN, dimTekst}`: an article from `ARMATUREN_DATA` on its exact code (`{familie, variant}` or null, upper case and trimmed, never a near miss) and the spelling of its values ("max. 6W", "6-21W", "DALI-2"). Loaded by `presenters.html`, `dlc.html`; the formatters used to be the presenters' own and moved here in December 2026 when the DLC tool started filling a Pragmalux special from the same data.
 
 **`presenters-data.js`** + **`presenters/`** — `window.PRESENTER_FILES` (which presenter ids exist) and `window.PRESENTER_DATA` (filled per id by `presenters/<id>.js`: `ag01`…, `rail`, `achterpaginas`, `lichtberekening`, `lichtlijn-*`). `presenters-data.js` is loaded by `index.html`, `armaturenboek.html`, `vergelijking.html`; the presenter files only at export, through `PdfHuisstijl.presenterData(id)`.
 

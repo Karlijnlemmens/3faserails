@@ -163,6 +163,8 @@ PAGINAS.forEach(p => {
     /* en met het lichtplan van het totale projectboek */
     if(/function\s+lichtplanDelen\s*\(/.test(t)) meld(p + ' heeft een eigen lichtplanDelen(); die hoort alleen in lichtplan.js');
     if(/function\s+verkleinInStappen\s*\(/.test(t)) meld(p + ' heeft een eigen verkleinInStappen(); die hoort alleen in pdf-verkleinen.js');
+    /* en met het opzoeken in de productdata: de presenters en de DLC-tool lezen dezelfde data */
+    if(/function\s+variantVanCode\s*\(/.test(t)) meld(p + ' heeft een eigen variantVanCode(); die hoort alleen in productdata.js');
     /* en met de Excel-lijst: beide tools lezen hem op dezelfde manier */
     for(const f of ['excelRijen','csvRijen','excelArmatuurRegels','excelDelen','excelVergelijk','woordVerschil'])
       if(new RegExp('function\\s+' + f + '\\s*\\(').test(t)) meld(p + ' heeft een eigen ' + f + '(); die hoort alleen in armaturen-excel.js');
@@ -186,6 +188,11 @@ PAGINAS.forEach(p => {
     ['pdf-verkleinen.js', /\bPdfVerkleinen\./],
     /* de naam bij een ingetypte artikelcode komt uit de catalogus */
     ['catalogus-data.js', /\barmNaamVeldUitCode\(/],
+    ['catalogus-data.js', /\bcatalogusNaam\(/],
+    ['armatuur-rij.js',  /\bcatalogusNaam\(/],
+    /* de productdata: opzoeken en schrijven via productdata.js, dat armaturen-data.js leest */
+    ['productdata.js',   /\bProductdata\./],
+    ['armaturen-data.js', /\bProductdata\.variantVanCode\(/],
     ['briefing.js',      /\b(briefingKeuze|tekenIntroductie|briefingStand|briefingWaarschuwing)\(/],
     /* briefing.js leunt op contactpersonen.js (de contactpersonen onder de briefing) */
     ['contactpersonen.js', /\b(briefingKeuze|tekenIntroductie)\(/],

@@ -216,6 +216,7 @@
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="pdf-huisstijl.js"></script>
 <script src="armaturen-data.js"></script>
+<script src="productdata.js"></script>
 <!-- armatuur-beelden.js schrijft deze tool zelf (knop "Beeldbestand opslaan"); zolang
      het er niet is, onthoudt onerror dat, zodat de kaart Productfoto's het kan zeggen.
      De regel "Failed to load resource" in de console houdt dat niet tegen: die
@@ -241,18 +242,10 @@ const FAMILIES = (DATA && DATA.families) || [];
 
 /* ======================= opmaak van waarden ======================= */
 
-/* {min,max} -> "6-21W", "max. 1650lm", "15W". Dezelfde schrijfwijze als de
-   armatuurvergelijker, zodat de twee documenten elkaar niet tegenspreken. */
-function bereik(o, eh){
-  if(!o) return '';
-  const a=o.min, b=o.max;
-  if(a==null && b==null) return '';
-  if(a==null) return 'max. '+kort(b)+eh;
-  if(b==null || a===b) return kort(a)+eh;
-  return kort(a)+'-'+kort(b)+eh;
-}
-const kort = x => String(Number(x));
-const jaNee = w => w===true ? 'Ja' : w===false ? 'Nee' : '';
+/* bereik ({min,max} -> "6-21W", "max. 1650lm", "15W"), kort, jaNee en dimTekst staan in
+   productdata.js: de DLC-tool schrijft een Pragmalux-special met dezelfde functies, zodat
+   de twee bladen elkaar niet tegenspreken. */
+const {bereik, kort, jaNee, dimTekst} = window.Productdata;
 
 /* Meerdere waarden samenvatten: uniek, in de volgorde waarin ze voorkomen, en
    op getal gesorteerd als ze met een getal beginnen (6W hoort voor 15W, terwijl
@@ -282,19 +275,6 @@ function reeksSamen(varianten, haal, eh, voor){
 /* Een los getal als reeks van één, zodat buitenmaat en zaagmaat op dezelfde
    manier samengevat worden als vermogen en lichtstroom. */
 const alsReeks = w => w==null ? null : {min:w, max:w};
-
-/* Dimprotocollen staan in de data als sleutel; op een verkoopblad horen ze
-   leesbaar. Onbekende waarden gaan in kapitalen mee, zodat er nooit iets
-   wegvalt omdat deze lijst achterloopt. */
-const DIMNAMEN = {
-  'geen':'niet dimbaar', 'dali':'DALI', 'dali2':'DALI-2', 'casambi':'Casambi',
-  'dali2/1-10v/push-dim':'DALI-2 / 1-10V / push-dim', '1-10v':'1-10V', 'push-dim':'push-dim',
-};
-function dimTekst(p){
-  if(p==null) return '';
-  const k=String(p).toLowerCase();
-  return DIMNAMEN[k] || String(p).toUpperCase();
-}
 
 /* ======================= de specificatiecatalogus =======================
    Elk kenmerk weet zelf waar het vandaan komt. 'fam' leest uit de familie en

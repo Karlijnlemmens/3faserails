@@ -8,15 +8,34 @@
 
 **Purpose.** `dlc.html` makes a one-page **DLC product sheet** for a fixture that is *not* in the product data:
 inside sales pastes the supplier's specification text, adds up to five photos, names the fixture and downloads
-the PDF. The whole sheet is drawn by `bouwBlad()` with `PdfHuisstijl.tekenaar()` (from `pdf-huisstijl.js`, over
-`vendor/pdf-lib.min.js`) and shown as the real PDF in the `#voorbeeld` iframe (`ververs()`, debounced through
-`plan()`).
+the PDF. With **"Pragmalux-artikel"** ticked in the Kop card the same sheet comes out in the **Pragmalux house
+style** instead (`S.merk`, see below). The whole sheet is drawn by `bouwBlad()` with `PdfHuisstijl.tekenaar()`
+(from `pdf-huisstijl.js`, over `vendor/pdf-lib.min.js`) and shown as the real PDF in the `#voorbeeld` iframe
+(`ververs()`, debounced through `plan()`).
 
-**House style.** This is the only tool in the DLC house style, not Distrilight's: a black header band baked in
-as `MERK_BEELDEN.dlcKopbalk` (`merk/dlc-kopbalk.jpg`), Poppins headings, Helvetica tables (`fonts:'distrilight',
-tekstFont:'helvetica'` in the `tekenaar` call). Every position on the sheet comes from the `M` table at the top
-of `bouwBlad()`; the `y` values in `M` are **baselines**, and the local `tekst()` helper inside `bouwBlad()`
-converts a baseline to pdf-lib's box top. Change `M`, not the drawing code, when a measurement is off.
+**House style: two brands, one sheet.** `S.merk` is `'dlc'` (default, and anything that is not `'pragmalux'`)
+or `'pragmalux'`; `MERKEN` holds what differs per brand and `bladMerk(S)` picks the entry. **DLC**: a black header
+band baked in as `MERK_BEELDEN.dlcKopbalk` (`merk/dlc-kopbalk.jpg`), Poppins headings, Helvetica tables
+(`fonts:'distrilight', tekstFont:'helvetica'`), the omschrijving starts with `DLC -`. **Pragmalux** (since
+December 2026, after the user's template): `fonts:'pragmalux'` and `zetThema('pragmalux')`, so `cond:true`
+headings are Sofia Sans Extra Condensed and the tables Open Sans, in the navy of the Pragmalux theme; the header
+is drawn, not an image — one navy polygon (full-width band plus the logo block on the right with the
+house-style slant of 34 on 70) with the white wordmark `pmLicht` on it and the line PROFESSIONAL LIGHTING set
+in type under it, because the logo file is the wordmark alone; the title is set in capitals (SPECIAL); the
+section headings BESTELGEGEVENS and PRODUCTGEGEVENS keep the DLC sheet's size, baselines and distance to the
+table (nothing of that in `M_PRAGMALUX`), and each gets the template's grey rule under it, exactly on the
+first hairline of its table (`sectieLijn` = `naSectiekop` − `lijnBoven`; `sectieLijnRechts()`: across the
+whole grid, or only as wide as the table when photo 1 stands beside it on page 1); the footer is the Pragmalux line
+"©<jaar> Pragmalux - PDL Lighting B.V. …", right-aligned and wrapped at `voetBreedte`; and the omschrijving
+starts with `Pragmalux -`. **The table, the section headings and the photo grid are the same on both
+sheets** (photo 1 starts at the same height; `hoofdfotoPlek()` takes an optional third argument for another
+top, unused for now). Every position on the sheet comes from the `M` table at the top of `bouwBlad()`;
+`M_PRAGMALUX` holds only what the Pragmalux sheet changes (header, titles, the section rule, footer, colours)
+and is laid over `M` inside `bouwBlad()` as `m`. The `y` values in both are
+**baselines**, and the local `tekst()` helper inside `bouwBlad()` converts a baseline to pdf-lib's box top.
+Change `M` or `M_PRAGMALUX`, not the drawing code, when a measurement is off. The tick is a plain checkbox
+(`#merkPragmalux`) in the Kop card; a saved special carries `S.merk`, and `herstelSpecial()` makes an older
+special (no `merk`) a DLC sheet.
 
 **Fields.** `SCHEMA` is the catalogue of fields in fixed groups (Algemeen, the four groups of the supplied
 design, Sensoren, Afmetingen); `S.velden[id] = {l, w}` holds label and value. An empty field is left off the
@@ -45,6 +64,25 @@ is always whole) and "Automatisch". The editor needs the slot's real drawn shape
 `kaders`. A slot without an entry in `S.uitsnede` goes through the automatic layout unchanged. The crop belongs
 to the photo: a new photo drops it, a swap takes it along.
 
+**A Pragmalux article comes from the catalogue and the product data.** On a Pragmalux sheet the Bestelgegevens
+card asks for the article code (`#artikelcode`); on every change it runs `vulUitProductdata(S, code)` and
+`autoOmschrijving()` takes the omschrijving from the catalogue. The omschrijving is `catalogusNaam(code)` from
+`armatuur-rij.js` over `catalogus-data.js` — the same lookup the armaturenboek and the railtool use, exact
+match only — and falls back to the `Pragmalux - …` build when the code is unknown. The product data is
+`armaturen-data.js`, reached through `Productdata.variantVanCode(code)` in the shared `productdata.js` (also
+exact); `productgegevensUit(fam, v)` turns a family and variant into `{velden, extra, naam}` in the presenters'
+spelling (`Productdata.bereik`, `dimTekst`): merk, categorie (the armatuurtype), wattage, lumen, kelvin, cri,
+UGR, IP, IK, dimbaar + type (only when the data has a dimprotocol — `geen` is "Nee", nothing stays empty),
+driver, levensduur, garantie, kleur, sensor (only `true`), noodverlichting with autonomie from `1u`/`3u`, the
+dimensions (`afmetingUitData()` reads the data's own `60x60cm`, `150cm`, `Ø340`; `lengte_cm` and
+`buitenmaat_mm` win), and three extra rows for what has no fixed field (Uitvoering, Optiek, Zaagmaat). The name
+is filled only when the family names its productlijn (`fam.lijn`: "LED Downlight" thin, "Essence" bold).
+`vulUitProductdata()` fills **empty fields only**, remembers in `S.uitData` what it put where, and when the code
+changes it first removes what still stands unchanged from the previous code — a value the user typed or edited
+is never touched. A status line under the code (`tekenArtikelStand()`) says what came from where, or that the
+code is unknown. The paste reader stays as it is and also fills empty fields only, so the extra data (flicker
+values for Frisse Scholen, certificates) is pasted on top. On a DLC sheet none of this runs.
+
 **Paste reader.** The textarea's paste runs `verwerk()`, which calls `leesIn(S, tekst)`; the parsing is `LEZER =
 SpecLezer.maak({veldmap: VELDMAP, sectie: SECTIE, ...})` from the shared `spec-lezer.js`. `VELDMAP` maps label
 spellings (regexes) to field ids and is **this tool's own** — the vergelijker has a separate one, so a new
@@ -56,7 +94,8 @@ reader cannot place are shown in the panel for the user to fill by hand.
 **Name and automatic description.** `S.titelDun` is the fixture name (the thin top line); it starts empty, the
 panel rings it amber, and the PDF download refuses (a `Melding.letop` focusing `titelDun`) until it is filled.
 While `S.omschrijvingAuto` is true, `autoOmschrijving(S)` builds the omschrijving as `DLC - <naam> <IP> <IK> <W>
-<lm> <K> <UGR> <afmetingen>` from the fields, only reshaping values (never completing them), and
+<lm> <K> <UGR> <afmetingen>` (`Pragmalux - …` on a Pragmalux sheet: `MERKEN[..].voorvoegsel`) from the fields,
+only reshaping values (never completing them), and
 `werkOmschrijvingBij()` keeps the textarea current on every `plan()`. Typing in the omschrijving sets
 `omschrijvingAuto` false; "Weer automatisch" sets it back. `herstelSpecial()` sets it false for a saved special
 that predates the flag.
@@ -70,15 +109,22 @@ once. Ctrl+S is bound by `ProjectOpslag.koppel`. There is no separate open butto
 
 **Where to look.**
 - `dlc.html` — `SCHEMA` (fields and groups), `VELDMAP`/`SECTIE`/`LEZER` (paste reader), `leesMaten`/`maatInMm`
-  (dimensions), `autoOmschrijving`/`werkOmschrijvingBij` (description), `BEELDVAKKEN`/`PAAR`/`FOTO` (slots and
-  grid), `uitsnedeNorm`/`uitsneden`/`uitsnedeMaat`/`uitsnedeBewerker` (crop),
-  `leegBlad`/`herstelSpecial`/`slaSpecialOp` (state and saving), `tekenPaneel` (the panel),
-  `M`/`hoofdfotoPlek`/`onderzoneBoven`/`onderzone`/`bouwBlad` (the sheet), `plan`/`ververs` (preview).
+  (dimensions), `MERKEN`/`bladMerk` (the two brands), `afmetingUitData`/`productgegevensUit`/`vulUitProductdata`/
+  `tekenArtikelStand` (a Pragmalux article from the product data), `autoOmschrijving`/`werkOmschrijvingBij` (description),
+  `BEELDVAKKEN`/`PAAR`/`FOTO` (slots and grid), `uitsnedeNorm`/`uitsneden`/`uitsnedeMaat`/`uitsnedeBewerker`
+  (crop), `leegBlad`/`herstelSpecial`/`slaSpecialOp` (state and saving), `tekenPaneel` (the panel),
+  `M`/`M_PRAGMALUX`/`sectieLijnRechts`/`hoofdfotoPlek`/`onderzoneBoven`/`onderzone`/`bouwBlad` (the sheet),
+  `plan`/`ververs` (preview).
 - `spec-lezer.js` — the shared paste parser (`SpecLezer.maak`).
+- `productdata.js` — `Productdata.variantVanCode`, `bereik`, `dimTekst` (shared with the presenters);
+  `catalogus-data.js` + `catalogusNaam()` in `armatuur-rij.js` — the omschrijving; `armaturen-data.js` — the
+  product data.
 - `pdf-huisstijl.js` — `PdfHuisstijl.tekenaar`, the drawing layer; `merk-data.js` — `MERK_BEELDEN.dlcKopbalk`.
 - `project-opslag.js`, `melding.js`, `info-teken.js` — saving, notes, info icons.
-- `tools/controleer-logica.mjs` — runs the grid, crop, migration and reader on the real code cut from
-  `dlc.html`; `tools/vergelijk.mjs` compares test sheets.
+- `tools/controleer-logica.mjs` — runs the grid, crop, migration, reader, the two brands and the fill from the
+  product data (on the real catalogue and product data) on the real code cut from `dlc.html`; `tools/pdfbaseline.mjs` has a `dlc` scenario (the DLC sheet with the inside-sales example
+  and two canvas-drawn photos), so `controleer-alles --pdf` catches a change to the DLC sheet;
+  `tools/vergelijk.mjs` compares test sheets.
 - `docs/gedeeld.md` — the PDF layer and the shared scripts.
 
 ## Background and history
@@ -92,3 +138,88 @@ once. Ctrl+S is bound by `ProjectOpslag.koppel`. There is no separate open butto
 **The user steers what is in a slot, never the grid** (`S.uitsnede`, `uitsnedeNorm()`, `uitsneden()`, `uitsnedeMaat()`; the controls in `uitsnedeBewerker()`). The automatic layout sometimes crops what the user wants to show — measured: up to 36 % of a portrait toepassing, 25–39 % of a detail whose shape differs from its twin, always centred — so every filled slot has a ✂ button that opens a crop editor under the five slots: the slot in its real shape from the last drawing (`kaders`, filled by `bouwBlad()`), the photo in it as it will land on the sheet, and the part that falls off shown dimmed around it. Four controls. **Verschuiven** (drag, or the arrow keys, Shift for bigger steps) picks which part stays in the slot. **Inzoomen** (100–300 %, also + and −) comes with a sharpness readout (≈ dpi on the sheet, red below 150). **Hele foto tonen** cuts nothing: the slot takes the photo's shape within the same grid and edges — photo 1 gets narrower and stays centred; 3 keeps the table width, or as a portrait gets narrower, left under the table, with its bottom on a bottom on the right when that costs at most a third; 4|5 become one row of equal height whose widths follow their shapes and add up to exactly the column (4 on the left edge, 5 on the right, at most as tall as the column is wide), which is why heel on 4 or 5 applies to the pair. 2 Afmetingen is always whole and has no heel switch. **Automatisch** puts the slot back to what the tool does by itself. Pan and zoom never move or resize a slot: x and y are clamped to 0–1 (object-position semantics — point x of the photo lands on point x of the slot) and zoom to 1–3, so the slot is always covered, and the values are rounded to 1/10000. The crop belongs to the photo: a new photo in a slot, or emptying it, drops it (`plaatsBeeld()`); swapping two slots takes it along (`wisselBeelden()`); a photo dragged to the unplaced row loses it. A slot without a choice is absent from `S.uitsnede`, and then `bouwBlad()` takes exactly the old drawing path — five test sheets (every shape, a 3:4 hoofdfoto, the bottom zone moving to page 2) compare equal on content with the version before the controls (`tools/vergelijk.mjs`). The filled slots in the panel show each photo as it lands on the sheet (`werkMiniaturenBij()`: a small JPEG in the slot's shape with the crop applied), so a cut-off edge shows without hunting through the preview. `controleer-logica.mjs` checks the clamping, the pair rule, that a photo always covers its slot (1,800 cases), the heel layouts, that without heel the grid is exactly the old one and with everything heel nothing is cropped and every slot has its photo's shape (104,976 combinations each), and that the crop follows the photo; each of those checks was made to fail once on purpose.
 
 The header band is a JPEG lifted from the supplied PDF and baked in as `merk/dlc-kopbalk.jpg` → `MERK_BEELDEN.dlcKopbalk`. The catalogue is the fifty-four fields the suppliers we buy from actually publish, in seven groups — the four of the supplied design plus `Algemeen` (brand, category, EAN, packaging, lamp holder), `Sensoren` and `Afmetingen` (length, width, height and diameter, in mm as the supplier sheets give them, so a number is copied as-is). **A field with no value is left off the sheet, and a group whose fields are all empty disappears with its heading**, so a sparse special still comes out looking like the reference. Field groups are fixed (that is what makes the sheet recognisable); within a group fields can be emptied, renamed or added. The DLC tool has its **own** `VELDMAP` — it shares the reader with the vergelijker but not the field map — so a label spelling added in one does not reach the other; keep the two in step when a supplier turns up a new wording (the housing colour is the worked example: `kleur behuizing` / `behuizingskleur` / `kastkleur` / `housing colour` / `body colour` / `finish`). **An empty field is left off the sheet, and a group whose fields are all empty disappears with its heading.** A special is a one-off, so "Special opslaan" saves it the same way `armaturenboek.html`/`index.html`/`vergelijking.html` save a project: it bakes the current state into a self-contained copy of `dlc.html` itself (`slaSpecialOp()`), which reopens fully filled in when double-clicked — there is no separate "Openen" button or JSON file. The saved copy leaves out the panel and the preview: the tool rebuilds both from `S` when it opens, and in the file they were only a second copy of every photo (a third with the crop editor open) and a `blob:` address that cannot load from disk — measured with five test photos, 1,073 kB → 584 kB, and no console error on opening.
+
+**A Pragmalux-artikel gets a Pragmalux sheet** (December 2026, asked for by the user with a template of the
+Pragmalux sheet: navy band with the wordmark top right, SPECIAL, BESTELGEGEVENS with a grey rule, the Pragmalux
+footer line; "the rest may stay as in the current tool"). A tick "Pragmalux-artikel" in the Kop card sets
+`S.merk`; `MERKEN` carries what differs per brand and `bladMerk(S)` is the one place that decides — a special
+from before the tick has no `merk` and stays DLC, as does anything that is not exactly `'pragmalux'`. The sheet
+is the same `bouwBlad()`: the table, the five photo slots, the crop editor and the saving are untouched, which
+the new `dlc` scenario of `pdfbaseline.mjs` proves — the DLC sheet with the inside-sales example and two
+canvas-drawn photos compares **GELIJK** on content before and after (`vergelijk.mjs`, 1 page, same fingerprint).
+What the Pragmalux sheet changes sits in `M_PRAGMALUX`, laid over `M`, and every number in it was measured on
+the template (A4 at 2.376 px/pt): the band 17.7 high over the full width; the logo block's left edge from
+(415.7; 18) to (434.7; 56.8) — a slope of 0.49, the suite's own 34-on-70 cut, so it is drawn as one polygon
+rather than lifted as a JPEG like the DLC band; the white wordmark from x 448.6 to 560.5, 13.9 to 36.2 high,
+which is exactly `merk/Pragmalux logo licht.png` (ratio 5.27 — the wordmark alone), with PROFESSIONAL LIGHTING
+under it from 497.4 to 560.1 (cap height 4.7) that is **not** in the file and is therefore set in Sofia Sans
+Extra Condensed ExtraBold at 7.2 pt with 0.55 pt tracking, right-aligned on the wordmark; SPECIAL with capitals
+27.8 high on baseline 126.7, which with Sofia's cap height of 0.655 em is 42 pt (the template's letters are a
+tenth narrower than Sofia's — its face is not ours, the suite's stand-in for Pragmalux's heading font stays);
+BESTELGEGEVENS with capitals 12.2 high on 170.4, so 18.5 pt, and the grey rule (#D2D4D8 on the template, the
+theme's `line` here) 19 under its baseline, where the table's own first hairline lands as well (`naSectiekop`
+26.1 = 19 + `lijnBoven` 7.1); the footer rule on 786 from 29.9 to 561.8 and the two right-aligned lines of 6.5
+pt under it (pitch 8.4, first baseline 799.5, wrapped at 400 so the break falls where the template breaks). Two
+deliberate deviations: the template's left margin is 42.5, but the table keeps its 35.4 (the rest stays as it
+is), so the titles, the section rules and the table share one left edge at 35.4–36 and the rules end on the
+grid's right edge 559.9 instead of 552.5 — titles, rule and table on one line is worth more than seven points;
+and with photo 1 beside the table the section rule stops at the table's edge (288.4), because a full-width
+rule would cut through the photo that begins at the heading's cap height. The name line above SPECIAL is
+Sofia Light 24 pt on 97 (the template has no name). Group and column headings on the Pragmalux sheet are Open
+Sans Bold rather than the condensed face, which is unreadable at 6 pt. Measured on the result with the same
+script as on the template: band bottom 17.7, slant (416.2; 18.6)→(434.8; 56.5), wordmark 448.3–561.7 ×
+13.5–41.3, SPECIAL baseline 126.1, BESTELGEGEVENS 158.1–169.9, rule 188.9, footer rule 786.0 and text
+794.0–800.8 / 802.5–809.2 — all within half a point of the template. `controleer-logica.mjs` checks the
+brand choice (new = DLC, restore without `merk` = DLC, `'Pragmalux'` with a capital = DLC), the Pragmalux
+omschrijving, which logo and image each brand embeds, the slant, the coincidence of hairline and section rule,
+the photo top against the cap height, the rule ends and the footer position, and that `hoofdfotoPlek()` takes
+the given top and otherwise the old one; the prefix and the hairline check were made to fail once on purpose
+(a dash that is not a hyphen; 26.2 instead of 26.1). Open: whether inside sales writes a Pragmalux special as
+"Pragmalux - …", and whether the typeset PROFESSIONAL LIGHTING passes — `docs/OPEN-PUNTEN.md` 29.
+
+**The section headings align as on the DLC sheet** (December 2026, the user on seeing the first Pragmalux
+sheet: "bestelgegevens en productgegevens mag op dezelfde manier uitgelijnd worden als DLC presenter"). The
+template sets BESTELGEGEVENS at 18.5 pt on baseline 170.4 with the rule 19 under it, and photo 1 then began on
+that heading's cap height (158.2); the first version followed that. Now the Pragmalux sheet takes `sectiePt`,
+`sectiekop`, `naSectiekop` and the photo top from `M` — 9 pt on 147.5, the table 13.6 under it, photo 1 on
+141 — so a DLC special and a Pragmalux special of the same fixture have their headings, tables and photos in
+the same places; only the face differs (Sofia Sans Extra Condensed ExtraBold in navy against Poppins Bold).
+The template's grey rule stays, moved up to 6.5 under the heading baseline, which is exactly where the
+table's first hairline lands (`naSectiekop` 13.6 − `lijnBoven` 7.1), so under BESTELGEGEVENS the grey rule
+runs on under the dark hairline to the grid's right edge (or the table's edge beside photo 1) and under
+PRODUCTGEGEVENS it stands alone. The `fotoBoven` override is gone; `hoofdfotoPlek()` keeps its optional third
+argument. `controleer-logica.mjs` now checks that none of the four heading measures is in `M_PRAGMALUX` and
+that the rule offset equals `naSectiekop` − `lijnBoven`; the DLC sheet compares GELIJK as before.
+
+**A Pragmalux article fills itself from the catalogue and the product data** (December 2026, the user: "bij de
+pragmalux presenters hebben we al bestaande artikelen, dus die mag uit dezelfde database halen als
+armaturenboek om vervolgens de omschrijving in te vullen; de info die die dan heeft kan hij ook al invullen bij
+productgegevens — maar vaak pakken mensen deze als er aanvullende info is zoals flikkerwaardes bij Frisse
+Scholen, dus het kopiëren-plakken moet blijven"). Two sources, both exact on the code and never a near miss:
+`catalogus-data.js` (6,167 codes, the armaturenboek's lookup, through the same `catalogusNaam()`) gives the
+omschrijving — on a Pragmalux sheet `autoOmschrijving()` now returns that text when the code is known, so the
+special carries the same description as the armaturenboek would; `armaturen-data.js` (219 families, 3,710
+variants, all of them in the catalogue too) gives the product data. The lookup and the spelling of the values
+moved out of `presenters.html` into the new shared `productdata.js` (`variantVanCode`, `bereik`, `kort`,
+`jaNee`, `DIMNAMEN`, `dimTekst`), so "max. 6W" and "DALI-2" are written once; the presenters take them from
+there, and the new `presenters` scenario of `pdfbaseline.mjs` (the Essence family) compares GELIJK before and
+after the move. What the data knows per field is in `productgegevensUit()`: measured on the whole data set,
+the variants carry wattage (3,689), kelvin (3,694), lumen (3,550), IP (1,752), kleur (1,538), UGR (1,347),
+optiek (1,165), dimprotocol (1,183), buitenmaat (1,084), cri (836), afmeting (2,232), driver (406),
+noodverlichting (439), sensor (265, only ever `true`), lengte_cm (193); only four families carry IK, cri_min,
+levensduur and garantie. Two things the data has are deliberately left out: `afmetingen_tekst` ("Ø195
+Buitenmaat - Gatmaat Ø180") mixes an outer size and a cut-out under one label, and `afmeting` is only read in
+its three unambiguous shapes. Nothing is completed: no dimprotocol means no "Nee", no sensor flag means an
+empty field. Measured in the browser on the Essence downlight 1046747: 13 values filled (merk, categorie,
+wattage, lumen, kelvin, Ra, UGR, IP, IK, levensduur, garantie, diameter, zaagmaat), the name "LED Downlight /
+Essence" from the productlijn, the omschrijving from the catalogue, the cursor back in the code field; typing a
+Norma emergency fixture next (1043098, in the catalogue but not in the product data) removed those 13 again
+and kept the catalogue's description — the emergency range is the first place where only the omschrijving
+comes, see `docs/OPEN-PUNTEN.md` 30. The fill is undone per value, not per sheet: `S.uitData` keeps what came
+from which code, and only a value that still equals what the data wrote is cleared, so an edited lumen or a
+wattage typed before the code stays (checked in `controleer-logica.mjs` on the real catalogue and data: the
+Essence values to the letter, dimbaar and nood only when stated, fill-empty-only, same code twice, the undo on
+an unknown code, the omschrijving against `CATALOGUS`, and the DLC sheet untouched — three of them made to
+fail once on purpose: "IP 54", and filling over a typed value). `controleer-suite.mjs` now requires
+`productdata.js` where `Productdata.` is used, `armaturen-data.js` under `variantVanCode`, and
+`catalogus-data.js` + `armatuur-rij.js` under `catalogusNaam()`, and forbids a second `variantVanCode()`.

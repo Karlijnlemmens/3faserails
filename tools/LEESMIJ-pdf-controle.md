@@ -61,7 +61,10 @@ node tools/vergelijk.mjs /tmp/pdf-voor /tmp/pdf-na
 `pdfbaseline.mjs` opent elke tool in een verborgen browser, laat hem een PDF
 maken en schrijft die weg. Eén tool tegelijk kan met
 `ALLEEN=vergelijker node tools/pdfbaseline.mjs /tmp/pdf-na`
-(namen: `railconfigurator`, `armaturenboek`, `vergelijker`).
+(namen: `railconfigurator`, `armaturenboek`, `lichtlijn`, `dlc`, `presenters`, `vergelijker`; `presenters`
+is de Essence-familie zonder eigen foto's; `dlc` is
+het DLC-blad met het voorbeeld van inside sales en twee op een canvas getekende foto's,
+zodat het Pragmalux-vinkje van december 2026 bewijsbaar niets aan het DLC-blad veranderde).
 
 `vergelijk.mjs` vergelijkt op INHOUD, niet op bytes: per pagina de gedecodeerde
 tekenopdrachten plus de ingesloten beelden en lettertypen. Wat pdf-lib zelf
