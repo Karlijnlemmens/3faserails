@@ -902,7 +902,7 @@ function tekenLijn(){
       lijn.ruimte = v; P.lijnen.splice(laatste == null ? P.lijnen.length : laatste + 1, 0, lijn);
     })),
     tekst('Aantal identieke lijnen', lijn.aantal, v => wijzigLicht(() => { lijn.aantal = Math.max(1, Math.round(Number(v) || 1)); }), {type:'number', min:1, step:1}),
-    tekst('Beschikbare lengte (m)', lijn.lengte, v => wijzig(() => { lijn.lengte = v; }), {placeholder:'bijv. 38,7', noot:'De ruimte voor de hele lijn, invoer en afdekking meegerekend.'}),
+    tekst('Beschikbare lengte (m)', lijn.lengte, v => wijzigLicht(() => { lijn.lengte = v; vernieuwTekening(lijn); }), {placeholder:'bijv. 38,7', noot:'De ruimte voor de hele lijn, invoer en afdekking meegerekend.'}),
   ]));
   const rij2 = el('div', {class:'raster r4', style:'margin-top:10px'});
   rij2.appendChild(keuze('Patroon', lijn.patroon, PATRONEN.map(p => [p.id, p.naam]), v => wijzig(() => { lijn.patroon = v; if(v === 'vrij'){ lijn.armaturen = null; lijn.aantalBU = null; } })));
@@ -929,21 +929,38 @@ function tekenLijn(){
     vink('DALI', lijn.module.dali, v => wijzig(() => { lijn.module.dali = v; lijn.module.code = ''; })),
   ]);
   mr.appendChild(vinkvak);
-  mr.appendChild(tekst('Of typ een code uit de lijst', lijn.module.code, v => wijzig(() => { lijn.module.code = v; const f = moduleVelden(v); if(f && artikel(v.trim().toUpperCase())){ Object.assign(lijn.module, {kelvin:f.kelvin, bundel:f.bundel, opaal:f.opaal, dali:f.dali, ho:f.ho}); } }), {placeholder:'bijv. 40120-L-HO'}));
+  mr.appendChild(tekst('Of typ een code uit de lijst', lijn.module.code, v => wijzigLicht(() => {
+    lijn.module.code = v; const f = moduleVelden(v);
+    if(f && artikel(v.trim().toUpperCase())) Object.assign(lijn.module, {kelvin:f.kelvin, bundel:f.bundel, opaal:f.opaal, dali:f.dali, ho:f.ho});
+    const oud = sec.querySelector('.modulenoot'); if(oud) oud.replaceWith(moduleNoot(lijn));
+    vernieuwTekening(lijn);
+  }), {placeholder:'bijv. 40120-L-HO'}));
   sec.appendChild(mr);
+  sec.appendChild(moduleNoot(lijn));
+  vak.appendChild(sec);
+  vak.appendChild(tekenSectie(lijn));
+}
+/* De regel onder de modulekeuze: de code met zijn omschrijving en de noodvariant. */
+function moduleNoot(lijn){
   const code = lijnModule(lijn);
   const a = code ? artikel(code) : null;
   const nood = noodCode(code);
   const noodA = nood ? artikel(nood) : null;
-  sec.appendChild(el('div', {class:'veldnoot' + (code ? '' : ' fout'), style:'margin-top:8px'}, code
+  return el('div', {class:'veldnoot modulenoot' + (code ? '' : ' fout'), style:'margin-top:8px'}, code
     ? [el('span', {class:'code', text:code}), ' — ' + a.oms, el('br'),
        nood ? el('span', {}, [el('span', {class:'code', text:nood}), ' — ' + noodA.oms + ' (de noodvariant, voor een positie met nood)']) : 'Geen noodvariant in de artikellijst voor deze module.']
-    : ['Deze combinatie staat niet in de artikellijst.']));
-  vak.appendChild(sec);
-
-  /* --- de tekening --- */
+    : ['Deze combinatie staat niet in de artikellijst.']);
+}
+/* Alleen de tekening en de uitkomst opnieuw, zodat een veld waarin je typt (de lengte,
+   een modulecode) zijn focus houdt: het hele formulier herbouwen deed dat niet, en dan
+   stopte het typen na een cijfer. */
+function vernieuwTekening(lijn){
+  const oud = $('lijnvak').querySelector('.sectie.tekening');
+  if(oud) oud.replaceWith(tekenSectie(lijn));
+}
+function tekenSectie(lijn){
   const ob = lijnOpbouw(lijn);
-  const tk = el('div', {class:'sectie'}, [el('h3', {text:'De lijn'})]);
+  const tk = el('div', {class:'sectie tekening'}, [el('h3', {text:'De lijn'})]);
   if(ob.fout){
     tk.appendChild(el('p', {class:'leegmelding', text:ob.fout}));
   } else {
@@ -999,7 +1016,7 @@ function tekenLijn(){
     const ml = lijnMeldingen(lijn, ob);
     if(ml.length) tk.appendChild(el('ul', {class:'meld'}, ml.map(m => el('li', {class:m.soort, text:m.tekst}))));
   }
-  vak.appendChild(tk);
+  return tk;
 }
 
 /* De tekening op het scherm: een SVG met per rij de posities, de profielen eronder en de

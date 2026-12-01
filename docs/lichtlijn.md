@@ -96,7 +96,10 @@ a DALI sensor on a non-DALI line, the kortsluitvast note above 45 m, a BU left o
 
 **Screen.** `P` is the project (`project`, `lijnen`, `actief`); `tekenLijnlijst()` the
 row of line tabs, `tekenLijn()` the editor of the active line (fields, the module
-choice, the palette of draggable chips, the SVG from `lijnSvg()` and the readout),
+choice with `moduleNoot()`, and `tekenSectie()`: the palette of draggable chips, the
+SVG from `lijnSvg()` and the readout). A field you type in (the length, a module code)
+only refreshes that section through `vernieuwTekening()`, so it keeps its focus;
+choices that rebuild the form (`wijzig`) are selects and ticks,
 `tekenSamenvatting()` the totals and warnings on the right, `ververs()` the per-change
 hook. **Dragging:** `koppelSlepen()` accepts `nood` on any position (a module becomes
 its nood variant, a blind plate the blindplaat + Maximus; a sensor on that plate goes),
@@ -250,6 +253,13 @@ line becomes "zelf vormgeven" with exactly the layout it had, one plate fewer or
 and the nood, sensors and tussenstukken on later positions move along; a button brings
 back "alles wat past". Eight proofs; two were red first because the test line carried
 a middenvoeding and so started at 23 BU, not 25 — the tool was right.
+
+**Typing the length** (1-12-2026, the user: "als ik de lengte wil intypen stopt hij
+bij 1 cijfer en moet ik er opnieuw op klikken"). Every keystroke rebuilt the whole line
+form, and the new input had no focus. The length field and the module-code field now
+update the state and redraw only the drawing section (and the module note); the
+rest of the form stays. Checked in the browser: "20,5" typed in one go, focus kept,
+the drawing follows each keystroke.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the UO modules, the new system
