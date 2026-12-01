@@ -318,3 +318,6 @@ sensoren_nood;1005065-M;Pragmalux Blindplaat + Maximus;1528;
 sensoren_nood;1005065-EB;Pragmalux Blindplaat + Esylux Basic 360i/24;1528;
 sensoren_nood;1005065-ED;Pragmalux Blindplaat + Esylux DUO DALI;1528;
 sensoren_nood;1005065-ES;Pragmalux Blindplaat + Esylux Slave;1528;
+sensoren_nood;1005065-BM;Pragmalux PRX Lichtlijn blindplaat + BEG Aanwezigheidsmelder voor grote hoogte Master (Max.H.16m) PD4-M-1C-GH-OB;1528;
+sensoren_nood;1005065-BD;Pragmalux PRX Lichtlijn blindplaat + BEG Aanwezigheidsmelder voor grote hoogte Master DALI-2 (Max.H.16m) PD4-M-DACO-GH-OB DALI-2;1528;
+sensoren_nood;1005065-BS;Pragmalux PRX Lichtlijn blindplaat + BEG Aanwezigheidsmelder voor grote hoogte Slave (Max.H.16m) PD4-S-GH-OB;1528;

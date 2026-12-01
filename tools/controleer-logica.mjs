@@ -3058,7 +3058,12 @@ function is(wat, gekregen, verwacht){
   is('boven de 50 m zonder middenvoeding: let op; met middenvoeding niet', [meld({lengte:'60'}).some(x => /middenvoeding/.test(x)), meld({lengte:'60', tussen:{10:'midden'}}).some(x => /middenvoeding/.test(x))], [true, false]);
   is('13 armaturen op een sensor: meer dan 10 per sensor', meld({lengte:'38,7', sensoren:{1:'EB'}}).some(x => /^letop:13 modules/.test(x)), true);
   is('de Maximus is geen sensor: geen sensormelding bij nood op blindplaten', meld({lengte:'38,7', nood:[1, 3, 5]}).some(x => /sensor/.test(x)), false);
-  is('DALI-sensor zonder DALI-modules, en een slave zonder master', [meld({lengte:'10', sensoren:{1:'ED'}}).some(x => /Esylux DUO DALI op/.test(x)), meld({lengte:'10', sensoren:{1:'ES'}}).some(x => /Slave zonder master/.test(x))], [true, true]);
+  is('DALI-sensor zonder DALI-modules, en een slave zonder master', [meld({lengte:'10', sensoren:{1:'ED'}}).some(x => /DALI-sensor/.test(x)), meld({lengte:'10', sensoren:{1:'ES'}}).some(x => /slave zonder master/.test(x))], [true, true]);
+  /* de BEG-melders voor grote hoogte (binnendienst, 1-12-2026): drie blindplaten erbij */
+  is('BEG Master, Master DALI-2 en Slave staan in de lijst en zijn sensoren op een blindplaat',
+    ['BM', 'BD', 'BS'].map(id => { const o = ob({lengte:'10', sensoren:{1:id}}); return [o.posities[1].code, !!m.artikel(o.posities[1].code)]; }),
+    [['1005065-BM', true], ['1005065-BD', true], ['1005065-BS', true]]);
+  is('BEG Slave met BEG Master: geen melding; BEG Master DALI-2 zonder DALI: wel', [meld({lengte:'10', sensoren:{1:'BS', 3:'BM'}}).some(x => /slave zonder/.test(x)), meld({lengte:'10', sensoren:{1:'BD'}}).some(x => /DALI-sensor/.test(x))], [false, true]);
   is('een combinatie die niet bestaat is een fout', meld({lengte:'10', module:{kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false, code:''}}).some(x => /^fout:/.test(x)), true);
 
   /* de tekening: rijen van hoogstens maxMm, de montagepunten en profielen per rij */

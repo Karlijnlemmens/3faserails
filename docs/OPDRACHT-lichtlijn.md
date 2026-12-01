@@ -55,7 +55,8 @@ per lijn hoeveel identieke lijnen er zijn, de beschikbare lengte, het patroon (v
 montage (opbouw, ketting 2 m, staalkabel 2 of 4 m, met verstelbare beugel en
 damwandhaak) en het soort blindplaat. Daarna **sleept** hij nood op een armatuur (de
 noodvariant van de module) of op een blindplaat (blindplaat + Maximus) en een
-sensor (Esylux Basic, Esylux DUO DALI, Esylux Slave) op een blindplaat, en een fase-onderbreking of middenvoeding tussen twee posities.
+sensor (Esylux Basic, Esylux DUO DALI, Esylux Slave, BEG Master / Master DALI-2 /
+Slave voor grote hoogte) op een blindplaat, en een fase-onderbreking of middenvoeding tussen twee posities.
 
 De tool leidt af: het aantal BU dat in de lengte past (aan beide uiteinden altijd
 een armatuur, dus het aantal is 1 modulo de patroonlengte), de werkelijke lengte

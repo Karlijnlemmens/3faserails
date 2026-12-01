@@ -308,11 +308,15 @@ const BLINDPLATEN = [
 const NOOD_BLINDPLAAT = '1005065-M';
 /* Blindplaat + sensor: één artikel, in de plaats van de blindplaat. Het sensorblad:
    Esylux Basic schakelt aan/uit, de DUO stuurt DALI (broadcast), de Slave hangt aan een
-   master. */
+   master. De BEG-melders voor grote hoogte (tot 16 m; aangeleverd door de binnendienst,
+   1-12-2026): Master aan/uit, Master DALI-2, Slave. */
 const SENSOREN = [
-  {id:'EB', code:'1005065-EB', naam:'Esylux Basic 360i/24', kort:'EB', dali:false},
-  {id:'ED', code:'1005065-ED', naam:'Esylux DUO DALI',      kort:'ED', dali:true},
-  {id:'ES', code:'1005065-ES', naam:'Esylux Slave',         kort:'ES', slave:true},
+  {id:'EB', code:'1005065-EB', naam:'Esylux Basic 360i/24',  kort:'EB', dali:false},
+  {id:'ED', code:'1005065-ED', naam:'Esylux DUO DALI',       kort:'ED', dali:true},
+  {id:'ES', code:'1005065-ES', naam:'Esylux Slave',          kort:'ES', slave:true},
+  {id:'BM', code:'1005065-BM', naam:'BEG Master (16 m)',     kort:'BM', dali:false},
+  {id:'BD', code:'1005065-BD', naam:'BEG Master DALI-2 (16 m)', kort:'BD', dali:true},
+  {id:'BS', code:'1005065-BS', naam:'BEG Slave (16 m)',      kort:'BS', slave:true},
 ];
 const TUSSENSTUKKEN = [
   {id:'doorvoer', code:'1007458-M1', naam:'Fase-onderbreking (doorvoerstuk)', kort:'FO'},
@@ -593,12 +597,12 @@ function lijnMeldingen(lijn, ob){
   if(sensoren.length && masters && modules / masters > MODULES_PER_SENSOR)
     uit.push({soort:'letop', tekst:modules + ' modules op ' + masters + ' sensor' + (masters > 1 ? 'en' : '') + ': het sensorblad geeft max. ' + MODULES_PER_SENSOR + ' armaturen van 60 W per sensor (max. 600 W); bij meer een los relais.'});
   if(sensoren.some(p => p.sensor.slave) && !masters)
-    uit.push({soort:'letop', tekst:'Een Esylux Slave zonder master op de lijn: zet er ook een Esylux DUO of Basic bij.'});
+    uit.push({soort:'letop', tekst:'Een slave zonder master op de lijn: zet er ook een master bij (Esylux DUO of Basic, BEG Master).'});
   const dali = !!(moduleVelden(ob.module) || {}).dali;
   if(sensoren.some(p => p.sensor.dali) && !dali)
-    uit.push({soort:'letop', tekst:'Esylux DUO DALI op een lijn zonder DALI-modules: die sensor stuurt DALI, de modules luisteren er niet naar.'});
+    uit.push({soort:'letop', tekst:'Een DALI-sensor (Esylux DUO, BEG Master DALI-2) op een lijn zonder DALI-modules: die sensor stuurt DALI, de modules luisteren er niet naar.'});
   if(sensoren.some(p => p.sensor.dali === false) && dali)
-    uit.push({soort:'info', tekst:'Een aan/uit-sensor op een DALI-lijn schakelt de hele lijn; voor dimmen en zones is de Esylux DUO DALI de keuze.'});
+    uit.push({soort:'info', tekst:'Een aan/uit-sensor op een DALI-lijn schakelt de hele lijn; voor dimmen en zones is een DALI-sensor (Esylux DUO, BEG Master DALI-2) de keuze.'});
   if(lengteM > 45) uit.push({soort:'info', tekst:'Kortsluitvast (kennisblad): 16AB tot 94,7 m, 16AC tot 68,8 m, 25AB tot 90 m, 25AC tot 45 m per lijn — kies de automaat erbij.'});
   if(ob.rest >= UNIT) uit.push({soort:'info', tekst:'Er blijft ' + mTekst(ob.rest) + ' m over: een BU past er alleen bij als het patroon dat toelaat (de uiteinden zijn altijd een armatuur).'});
   return uit;
