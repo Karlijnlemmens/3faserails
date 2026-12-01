@@ -64,6 +64,25 @@ is always whole) and "Automatisch". The editor needs the slot's real drawn shape
 `kaders`. A slot without an entry in `S.uitsnede` goes through the automatic layout unchanged. The crop belongs
 to the photo: a new photo drops it, a swap takes it along.
 
+**A Pragmalux article comes from the catalogue and the product data.** On a Pragmalux sheet the Bestelgegevens
+card asks for the article code (`#artikelcode`); on every change it runs `vulUitProductdata(S, code)` and
+`autoOmschrijving()` takes the omschrijving from the catalogue. The omschrijving is `catalogusNaam(code)` from
+`armatuur-rij.js` over `catalogus-data.js` — the same lookup the armaturenboek and the railtool use, exact
+match only — and falls back to the `Pragmalux - …` build when the code is unknown. The product data is
+`armaturen-data.js`, reached through `Productdata.variantVanCode(code)` in the shared `productdata.js` (also
+exact); `productgegevensUit(fam, v)` turns a family and variant into `{velden, extra, naam}` in the presenters'
+spelling (`Productdata.bereik`, `dimTekst`): merk, categorie (the armatuurtype), wattage, lumen, kelvin, cri,
+UGR, IP, IK, dimbaar + type (only when the data has a dimprotocol — `geen` is "Nee", nothing stays empty),
+driver, levensduur, garantie, kleur, sensor (only `true`), noodverlichting with autonomie from `1u`/`3u`, the
+dimensions (`afmetingUitData()` reads the data's own `60x60cm`, `150cm`, `Ø340`; `lengte_cm` and
+`buitenmaat_mm` win), and three extra rows for what has no fixed field (Uitvoering, Optiek, Zaagmaat). The name
+is filled only when the family names its productlijn (`fam.lijn`: "LED Downlight" thin, "Essence" bold).
+`vulUitProductdata()` fills **empty fields only**, remembers in `S.uitData` what it put where, and when the code
+changes it first removes what still stands unchanged from the previous code — a value the user typed or edited
+is never touched. A status line under the code (`tekenArtikelStand()`) says what came from where, or that the
+code is unknown. The paste reader stays as it is and also fills empty fields only, so the extra data (flicker
+values for Frisse Scholen, certificates) is pasted on top. On a DLC sheet none of this runs.
+
 **Paste reader.** The textarea's paste runs `verwerk()`, which calls `leesIn(S, tekst)`; the parsing is `LEZER =
 SpecLezer.maak({veldmap: VELDMAP, sectie: SECTIE, ...})` from the shared `spec-lezer.js`. `VELDMAP` maps label
 spellings (regexes) to field ids and is **this tool's own** — the vergelijker has a separate one, so a new
@@ -90,16 +109,20 @@ once. Ctrl+S is bound by `ProjectOpslag.koppel`. There is no separate open butto
 
 **Where to look.**
 - `dlc.html` — `SCHEMA` (fields and groups), `VELDMAP`/`SECTIE`/`LEZER` (paste reader), `leesMaten`/`maatInMm`
-  (dimensions), `MERKEN`/`bladMerk` (the two brands), `autoOmschrijving`/`werkOmschrijvingBij` (description),
+  (dimensions), `MERKEN`/`bladMerk` (the two brands), `afmetingUitData`/`productgegevensUit`/`vulUitProductdata`/
+  `tekenArtikelStand` (a Pragmalux article from the product data), `autoOmschrijving`/`werkOmschrijvingBij` (description),
   `BEELDVAKKEN`/`PAAR`/`FOTO` (slots and grid), `uitsnedeNorm`/`uitsneden`/`uitsnedeMaat`/`uitsnedeBewerker`
   (crop), `leegBlad`/`herstelSpecial`/`slaSpecialOp` (state and saving), `tekenPaneel` (the panel),
   `M`/`M_PRAGMALUX`/`sectieLijnRechts`/`hoofdfotoPlek`/`onderzoneBoven`/`onderzone`/`bouwBlad` (the sheet),
   `plan`/`ververs` (preview).
 - `spec-lezer.js` — the shared paste parser (`SpecLezer.maak`).
+- `productdata.js` — `Productdata.variantVanCode`, `bereik`, `dimTekst` (shared with the presenters);
+  `catalogus-data.js` + `catalogusNaam()` in `armatuur-rij.js` — the omschrijving; `armaturen-data.js` — the
+  product data.
 - `pdf-huisstijl.js` — `PdfHuisstijl.tekenaar`, the drawing layer; `merk-data.js` — `MERK_BEELDEN.dlcKopbalk`.
 - `project-opslag.js`, `melding.js`, `info-teken.js` — saving, notes, info icons.
-- `tools/controleer-logica.mjs` — runs the grid, crop, migration, reader and the two brands on the real code
-  cut from `dlc.html`; `tools/pdfbaseline.mjs` has a `dlc` scenario (the DLC sheet with the inside-sales example
+- `tools/controleer-logica.mjs` — runs the grid, crop, migration, reader, the two brands and the fill from the
+  product data (on the real catalogue and product data) on the real code cut from `dlc.html`; `tools/pdfbaseline.mjs` has a `dlc` scenario (the DLC sheet with the inside-sales example
   and two canvas-drawn photos), so `controleer-alles --pdf` catches a change to the DLC sheet;
   `tools/vergelijk.mjs` compares test sheets.
 - `docs/gedeeld.md` — the PDF layer and the shared scripts.
@@ -167,3 +190,36 @@ runs on under the dark hairline to the grid's right edge (or the table's edge be
 PRODUCTGEGEVENS it stands alone. The `fotoBoven` override is gone; `hoofdfotoPlek()` keeps its optional third
 argument. `controleer-logica.mjs` now checks that none of the four heading measures is in `M_PRAGMALUX` and
 that the rule offset equals `naSectiekop` − `lijnBoven`; the DLC sheet compares GELIJK as before.
+
+**A Pragmalux article fills itself from the catalogue and the product data** (December 2026, the user: "bij de
+pragmalux presenters hebben we al bestaande artikelen, dus die mag uit dezelfde database halen als
+armaturenboek om vervolgens de omschrijving in te vullen; de info die die dan heeft kan hij ook al invullen bij
+productgegevens — maar vaak pakken mensen deze als er aanvullende info is zoals flikkerwaardes bij Frisse
+Scholen, dus het kopiëren-plakken moet blijven"). Two sources, both exact on the code and never a near miss:
+`catalogus-data.js` (6,167 codes, the armaturenboek's lookup, through the same `catalogusNaam()`) gives the
+omschrijving — on a Pragmalux sheet `autoOmschrijving()` now returns that text when the code is known, so the
+special carries the same description as the armaturenboek would; `armaturen-data.js` (219 families, 3,710
+variants, all of them in the catalogue too) gives the product data. The lookup and the spelling of the values
+moved out of `presenters.html` into the new shared `productdata.js` (`variantVanCode`, `bereik`, `kort`,
+`jaNee`, `DIMNAMEN`, `dimTekst`), so "max. 6W" and "DALI-2" are written once; the presenters take them from
+there, and the new `presenters` scenario of `pdfbaseline.mjs` (the Essence family) compares GELIJK before and
+after the move. What the data knows per field is in `productgegevensUit()`: measured on the whole data set,
+the variants carry wattage (3,689), kelvin (3,694), lumen (3,550), IP (1,752), kleur (1,538), UGR (1,347),
+optiek (1,165), dimprotocol (1,183), buitenmaat (1,084), cri (836), afmeting (2,232), driver (406),
+noodverlichting (439), sensor (265, only ever `true`), lengte_cm (193); only four families carry IK, cri_min,
+levensduur and garantie. Two things the data has are deliberately left out: `afmetingen_tekst` ("Ø195
+Buitenmaat - Gatmaat Ø180") mixes an outer size and a cut-out under one label, and `afmeting` is only read in
+its three unambiguous shapes. Nothing is completed: no dimprotocol means no "Nee", no sensor flag means an
+empty field. Measured in the browser on the Essence downlight 1046747: 13 values filled (merk, categorie,
+wattage, lumen, kelvin, Ra, UGR, IP, IK, levensduur, garantie, diameter, zaagmaat), the name "LED Downlight /
+Essence" from the productlijn, the omschrijving from the catalogue, the cursor back in the code field; typing a
+Norma emergency fixture next (1043098, in the catalogue but not in the product data) removed those 13 again
+and kept the catalogue's description — the emergency range is the first place where only the omschrijving
+comes, see `docs/OPEN-PUNTEN.md` 30. The fill is undone per value, not per sheet: `S.uitData` keeps what came
+from which code, and only a value that still equals what the data wrote is cleared, so an edited lumen or a
+wattage typed before the code stays (checked in `controleer-logica.mjs` on the real catalogue and data: the
+Essence values to the letter, dimbaar and nood only when stated, fill-empty-only, same code twice, the undo on
+an unknown code, the omschrijving against `CATALOGUS`, and the DLC sheet untouched — three of them made to
+fail once on purpose: "IP 54", and filling over a typed value). `controleer-suite.mjs` now requires
+`productdata.js` where `Productdata.` is used, `armaturen-data.js` under `variantVanCode`, and
+`catalogus-data.js` + `armatuur-rij.js` under `catalogusNaam()`, and forbids a second `variantVanCode()`.

@@ -69,6 +69,13 @@ const SCENARIOS = [
       S.hoofdfoto = foto(800, 600, '#3E8EDE'); S.toepassing = foto(900, 600, '#888888');
       tekenPaneel(); plan();
     }) },
+  /* een vaste familie, op naam (zie de vergelijker hieronder voor het waarom) */
+  { naam: 'presenters', url: 'presenters.html', knop: '#btnPdf',
+    start: async (page) => page.evaluate(() => {
+      const fam = FAMILIES.find(f => /^LED Downlight Essence$/i.test(f.naam));
+      if(!fam) throw new Error('PDF-controle: familie "LED Downlight Essence" niet gevonden');
+      zetFamilie(fam.id);
+    }) },
   { naam: 'vergelijker', url: 'vergelijking.html', knop: '#btnPdf',
     start: async (page) => page.evaluate(() => {
       S.project = { nr: 'P-001', naam: 'Testproject', inst: 'Installateur BV', datum: '2026-08-20', lagen: ['BG'], type: 'nieuwbouw' };

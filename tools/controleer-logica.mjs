@@ -2195,9 +2195,17 @@ function is(wat, gekregen, verwacht){
      'MAAT_EENHEID', 'maatInMm', 'getalNl', 'MAAT_VELD', 'leesMaten', 'plat', 'klasseTekst',
      'eenheidTekst', 'kelvinTekst', 'ugrTekst', 'afmetingTekst', 'autoOmschrijving',
      'leegBlad', 'BEELDVAKKEN', 'beeldenNaarVakken', 'herstelSpecial', 'S',
-     'leesIn', 'kortSpanning', 'eersteZin', 'MERKEN', 'bladMerk', 'M', 'M_PRAGMALUX', 'FOTO', 'sectieLijnRechts'],
+     'leesIn', 'kortSpanning', 'eersteZin', 'MERKEN', 'bladMerk', 'M', 'M_PRAGMALUX', 'FOTO', 'sectieLijnRechts',
+     'afmetingUitData', 'productgegevensUit', 'vulUitProductdata'],
+    /* de echte catalogus en productdata, productdata.js en catalogusNaam() uit armatuur-rij.js:
+       zo loopt de Pragmalux-special op dezelfde code als in de browser */
     'const window = {};\n' + readFileSync(join(root, 'spec-lezer.js'), 'utf8') + '\n'
-    + 'const SpecLezer = window.SpecLezer;\n' + snijUit(bron, 'LEZER'), ['LEZER']);
+    + readFileSync(join(root, 'catalogus-data.js'), 'utf8') + '\n'
+    + readFileSync(join(root, 'armaturen-data.js'), 'utf8') + '\n'
+    + readFileSync(join(root, 'productdata.js'), 'utf8') + '\n'
+    + snijUit(readFileSync(join(root, 'armatuur-rij.js'), 'utf8'), 'catalogusNaam') + '\n'
+    + 'const SpecLezer = window.SpecLezer, Productdata = window.Productdata, CATALOGUS = window.CATALOGUS;\n'
+    + snijUit(bron, 'LEZER'), ['LEZER', 'Productdata', 'CATALOGUS']);
   console.log('DLC: naam, omschrijving, EAN en maten');
   const vers = () => m.leegBlad();
   const lees = (tekst, S = vers()) => ({S, r: m.leesIn(S, tekst)});
@@ -2276,6 +2284,61 @@ function is(wat, gekregen, verwacht){
       ['dlc', 'pragmalux', 'dlc', 'dlc']);
     is('de twee merken sluiten elk hun eigen kop in', [m.MERKEN.dlc.beelden, m.MERKEN.dlc.logos, m.MERKEN.pragmalux.beelden, m.MERKEN.pragmalux.logos],
       [['dlcKopbalk'], [], [], ['pmLicht']]);
+  }
+
+  /* Een Pragmalux-artikel uit de productdata (december 2026): de omschrijving uit de
+     catalogus, de bekende gegevens in de lege velden, de rest plakken zoals altijd. */
+  {
+    console.log('DLC: een Pragmalux-artikel uit de productdata');
+    const P = m.Productdata;
+    is('bereik en dimTekst schrijven als de presenters',
+      [P.bereik({min: null, max: 6}, 'W'), P.bereik({min: 6, max: 21}, 'W'), P.bereik({min: 15, max: 15}, 'W'), P.bereik(null, 'W'),
+       P.dimTekst('dali2'), P.dimTekst('geen'), P.dimTekst('d4i'), P.dimTekst(null), P.jaNee(true), P.jaNee(undefined)],
+      ['max. 6W', '6-21W', '15W', '', 'DALI-2', 'niet dimbaar', 'D4I', '', 'Ja', '']);
+    const ess = P.variantVanCode('1046747');
+    is('de code vindt precies zijn artikel, ook met spaties en kleine letters; een bijna-code niets',
+      [ess && ess.familie.naam, ess && ess.variant.artikelcode, P.variantVanCode(' 1046747 ') === null, P.variantVanCode('104674'), P.variantVanCode('')],
+      ['LED Downlight Essence', '1046747', false, null, null]);
+    is('de maat zoals de data hem schrijft, in mm',
+      ['60x60cm', '120x30cm', '150cm', '\u00d8340', '\u00d8150-160', '', null].map(m.afmetingUitData),
+      [{lengte: 600, breedte: 600}, {lengte: 1200, breedte: 300}, {lengte: 1500}, {diameter: 340}, {}, {}, {}]);
+    const uit = m.productgegevensUit(ess.familie, ess.variant);
+    is('de Essence 1046747: wat de data kent, in de schrijfwijze van de presenters, en niets meer',
+      [uit.velden, uit.extra, uit.naam],
+      [{merk: 'Pragmalux', categorie: 'Downlight', wattage: 'max. 6W', lumen: 'max. 690lm', kelvin: '3000K-6000K 3-CCT', cri: '>80',
+        ugr: '\u226422', ip: 'IP54', ik: 'IK03', levensduur: '>50.000 L80B10 Ta25', garantie: '5 jaar', diameter: '90'},
+       [{kop: 'Afmetingen', l: 'Zaagmaat (mm)', w: '90'}], {dun: 'LED Downlight', vet: 'Essence'}]);
+    /* dimbaar en nood alleen als de data het zegt; zonder blijft het leeg, geen "Nee" */
+    const kaalFam = {naam: 'X', merk: 'Pragmalux'};
+    const d = p => m.productgegevensUit(kaalFam, {dimprotocol: p}).velden;
+    is('dimbaar: geen is nee, een protocol is ja met de naam, niets blijft leeg',
+      [d('geen'), d('dali2'), d(undefined)], [{merk: 'Pragmalux', dimbaar: 'Nee'}, {merk: 'Pragmalux', dimbaar: 'Ja', dimtype: 'DALI-2'}, {merk: 'Pragmalux'}]);
+    const n = w => m.productgegevensUit(kaalFam, {noodverlichting: w, kleur: 'wit', sensor: true, lengte_cm: 150, afmeting: '150cm', uitvoering: 'opbouw', optiek: 'Opaal'});
+    is('nood 1u is ja met een uur autonomie; kleur, sensor, lengte, uitvoering en optiek erbij',
+      [n('1u').velden, n('ja').velden.autonomie, n('1u').extra, n('1u').naam],
+      [{merk: 'Pragmalux', kleur: 'Wit', sensor: 'Ja', noodverlichting: 'Ja', autonomie: '1', lengte: '1500'}, undefined,
+       [{kop: 'Algemeen', l: 'Uitvoering', w: 'Opbouw'}, {kop: 'Lichttechniek', l: 'Optiek', w: 'Opaal'}], null]);
+
+    /* het blad vullen: alleen lege velden, de omschrijving uit de catalogus, en bij een
+       andere code gaat weg wat van de vorige kwam - maar nooit wat de gebruiker zelf typte */
+    /* het paneel zet de code in S en vult dan; hier hetzelfde in twee stappen */
+    const S = vers(); S.merk = 'pragmalux'; S.velden.wattage.w = '9 W'; S.artikelcode = '1046747';
+    const r1 = m.vulUitProductdata(S, S.artikelcode);
+    is('gevuld waar het leeg was; het eigen wattage bleef; naam uit de productlijn',
+      [r1.gevonden, r1.gewijzigd, S.velden.wattage.w, S.velden.lumen.w, S.velden.ip.w, S.titelDun, S.titelVet, S.extra, S.uitData.code, r1.gevuld.includes('Wattage')],
+      [true, true, '9 W', 'max. 690lm', 'IP54', 'LED Downlight', 'Essence', [{kop: 'Afmetingen', l: 'Zaagmaat (mm)', w: '90'}], '1046747', false]);
+    is('de omschrijving komt uit de catalogus, dezelfde als in het armaturenboek',
+      [m.autoOmschrijving(S) === m.CATALOGUS['1046747'], m.autoOmschrijving(S).slice(0, 34)], [true, 'Pragmalux LED Downlight Essence G2']);
+    is('nog eens dezelfde code: niets verandert', m.vulUitProductdata(S, ' 1046747 '), {gevonden: true, gewijzigd: false, gevuld: r1.gevuld});
+    S.velden.lumen.w = '700 lm';   /* zelf aangepast */
+    S.artikelcode = '999';
+    const r2 = m.vulUitProductdata(S, S.artikelcode);
+    is('een onbekende code: wat van de data kwam gaat weg, het eigen wattage en de aangepaste lumen blijven',
+      [r2, S.velden.ip.w, S.velden.wattage.w, S.velden.lumen.w, S.titelDun, S.titelVet, S.extra, S.uitData],
+      [{gevonden: false, gewijzigd: true, gevuld: []}, '', '9 W', '700 lm', '', 'Special', [], null]);
+    is('onbekende code: de omschrijving valt terug op naam en gegevens, en zonder naam blijft hij leeg', m.autoOmschrijving(S), '');
+    const dlc = vers(); dlc.titelDun = 'X'; dlc.artikelcode = '1046747';
+    is('op een DLC-blad doet de catalogus niets', [m.autoOmschrijving(dlc), m.vulUitProductdata(dlc, '1046747').gevonden, dlc.velden.lumen.w], ['DLC - X', true, 'max. 690lm']);
   }
 
   /* Het Pragmalux-blad: de maten van het sjabloon van december 2026 (M_PRAGMALUX over M).

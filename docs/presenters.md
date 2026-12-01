@@ -13,7 +13,7 @@ data: pick a family, tick the variants that take part, add sales text and photos
 Everything is drawn in `bouwBlad()` with `PdfHuisstijl.tekenaar()` (`pdf-huisstijl.js` over
 `vendor/pdf-lib.min.js`).
 
-**Data source.** `armaturen-data.js` sets `window.ARMATUREN_DATA`; the page reads it as `DATA` and `FAMILIES =
+**Data source.** `armaturen-data.js` sets `window.ARMATUREN_DATA`; `bereik`, `kort`, `jaNee` and `dimTekst` (the spelling of the values) come from the shared `productdata.js` since December 2026, because the DLC tool writes a Pragmalux special from the same data. The page reads it as `DATA` and `FAMILIES =
 DATA.families`. It is the same product data the vergelijker uses, generated from
 `vergelijker/data/armaturen.json` by `python3 vergelijker/bouw-armaturen-data.py` and committed. The data has no
 prices, no photos and no accessories, so those come from the user or are left out. `familie()` is the chosen

@@ -233,6 +233,14 @@
 
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="pdf-huisstijl.js"></script>
+<!-- een Pragmalux-artikel: de omschrijving uit de catalogus (via catalogusNaam() in
+     armatuur-rij.js) en de bekende gegevens uit de productdata (via productdata.js) -->
+<script src="catalogus-data.js"></script>
+<script src="armaturen-data.js"></script>
+<script src="armatuur-groepen.js"></script>
+<script src="zoeken.js"></script>
+<script src="armatuur-rij.js"></script>
+<script src="productdata.js"></script>
 <script src="spec-lezer.js"></script>
 <script src="info-teken.js"></script>
 <script src="melding.js"></script>
@@ -590,6 +598,12 @@ function afmetingTekst(velden){
   return lbh.length ? lbh.map(v=>getalNl(v / 10)).join('x') + 'cm' : '';
 }
 function autoOmschrijving(S){
+  /* Een Pragmalux-artikel dat in de catalogus staat heeft daar zijn omschrijving al:
+     dezelfde als in het armaturenboek, exact op de code. */
+  if(bladMerk(S) === MERKEN.pragmalux){
+    const uitCatalogus = catalogusNaam(S.artikelcode);
+    if(uitCatalogus) return uitCatalogus;
+  }
   const naam = plat(S.titelDun);
   if(!naam) return '';
   const velden = S.velden || {}, w = id => (velden[id] || {}).w || '';
@@ -613,6 +627,111 @@ const MERKEN = {
 /* Alles wat geen Pragmalux-blad is, is een DLC-blad - ook een special van voor het vinkje. */
 function bladMerk(S){ return MERKEN[S && S.merk === 'pragmalux' ? 'pragmalux' : 'dlc']; }
 
+/* ======================= gegevens uit de productdata =======================
+   Een Pragmalux-artikel staat vaak al in armaturen-data.js, dezelfde data als de presenters
+   en de vergelijker. Wat daar staat vult de velden die nog leeg zijn, in de schrijfwijze
+   van de presenters (Productdata.bereik, dimTekst), zodra de artikelcode is ingetypt. Wat
+   de data niet noemt blijft leeg: "niet vermeld" is niet "nee". De aanvullende gegevens
+   (flikkerwaarden voor Frisse Scholen, certificaten) plakt inside sales er daarna bij
+   zoals altijd; plakken vult alleen lege velden, dus wat er al staat blijft staan. */
+
+/* De maat zoals de data hem schrijft: "60x60cm" -> lengte 600, breedte 600; "150cm" ->
+   lengte 1500; "Ø340" -> diameter 340, alles in mm. Iets anders ("Ø150-160") geeft niets. */
+function afmetingUitData(t){
+  t = String(t == null ? '' : t).replace(/\s+/g, '').replace(',', '.');
+  let m;
+  if((m = t.match(/^\u00d8(\d+(?:\.\d+)?)$/i))) return {diameter: +m[1]};
+  if((m = t.match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)cm$/i))) return {lengte: +m[1] * 10, breedte: +m[2] * 10};
+  if((m = t.match(/^(\d+(?:\.\d+)?)cm$/i))) return {lengte: +m[1] * 10};
+  return {};
+}
+/* Wat een familie en een variant uit de productdata voor het blad opleveren:
+   {velden: id -> waarde, extra: [{kop, l, w}] voor wat geen vast veld heeft (uitvoering,
+   optiek, zaagmaat), naam: {dun, vet} als de familie een productlijn kent, anders null}. */
+function productgegevensUit(fam, v){
+  const P = window.Productdata, velden = {}, extra = [];
+  const zet = (id, w) => { w = String(w == null ? '' : w).trim(); if(w) velden[id] = w; };
+  const kap = t => t ? hoofdletter(t) : '';
+  zet('merk', fam.merk);
+  zet('categorie', kap(fam.armatuurtype));
+  zet('wattage', P.bereik(v.vermogen_w, 'W'));
+  zet('lumen', P.bereik(v.lichtstroom_lm, 'lm'));
+  zet('kelvin', v.cct_tekst);
+  zet('cri', v.cri || (fam.cri_min ? '>' + fam.cri_min : ''));
+  zet('ugr', String(v.ugr || fam.ugr || '').replace('<=', '\u2264'));
+  zet('ip', v.ip != null ? (/^\d+$/.test(String(v.ip)) ? 'IP' + v.ip : v.ip) : fam.ip);
+  zet('ik', fam.ik);
+  /* dimbaar alleen als de data het zegt: 'geen' is nee, een protocol is ja met de naam erbij */
+  if(v.dimprotocol){
+    zet('dimbaar', v.dimprotocol === 'geen' ? 'Nee' : 'Ja');
+    if(v.dimprotocol !== 'geen') zet('dimtype', P.dimTekst(v.dimprotocol));
+  }
+  zet('driver', v.driver);
+  zet('levensduur', fam.levensduur);
+  zet('garantie', fam.garantie_jaar ? fam.garantie_jaar + ' jaar' : '');
+  zet('kleur', kap(v.kleur));
+  if(v.sensor === true) zet('sensor', 'Ja');
+  if(v.noodverlichting){
+    zet('noodverlichting', 'Ja');
+    const u = String(v.noodverlichting).match(/^(\d+)u$/i);
+    if(u) zet('autonomie', u[1]);
+  }
+  const maat = afmetingUitData(v.afmeting);
+  if(v.lengte_cm) maat.lengte = v.lengte_cm * 10;
+  if(v.buitenmaat_mm != null && /^\d+(\.\d+)?$/.test(String(v.buitenmaat_mm))) maat.diameter = +v.buitenmaat_mm;
+  ['lengte', 'breedte', 'hoogte', 'diameter'].forEach(id => { if(maat[id] != null) zet(id, getalNl(maat[id])); });
+  const rij = (kop, l, w) => { w = String(w == null ? '' : w).trim(); if(w) extra.push({kop, l, w}); };
+  rij('Algemeen', 'Uitvoering', kap(v.uitvoering));
+  rij('Lichttechniek', 'Optiek', v.optiek);
+  if(v.zaagmaat_mm != null && /^\d+(\.\d+)?$/.test(String(v.zaagmaat_mm))) rij('Afmetingen', 'Zaagmaat (mm)', getalNl(+v.zaagmaat_mm));
+  /* de naam alleen als de familie zijn productlijn noemt: "LED Downlight" dun, "Essence" vet */
+  let naam = null;
+  if(fam.lijn){
+    const n = String(fam.naam || '').trim(), i = n.toLowerCase().indexOf(String(fam.lijn).toLowerCase());
+    if(i > 0) naam = {dun: n.slice(0, i).trim(), vet: n.slice(i).trim()};
+  }
+  return {velden, extra, naam};
+}
+/* Vult het blad uit de productdata bij deze artikelcode, en haalt eerst weg wat een vorige
+   code erin zette en nog onveranderd staat (S.uitData onthoudt wat van de data kwam) - een
+   waarde die de gebruiker zelf typte of aanpaste blijft altijd staan. Geeft {gevonden,
+   gewijzigd, gevuld: [labels]}. */
+function vulUitProductdata(S, code){
+  const sleutel = String(code == null ? '' : code).trim().toUpperCase();
+  const hit = window.Productdata.variantVanCode(sleutel);
+  const vorig = S.uitData;
+  let gewijzigd = false;
+  if(vorig && vorig.code === sleutel && hit) return {gevonden: true, gewijzigd: false, gevuld: vorig.labels || []};
+  if(vorig){
+    Object.keys(vorig.velden || {}).forEach(id => {
+      if(S.velden[id] && S.velden[id].w === vorig.velden[id]){ S.velden[id].w = ''; gewijzigd = true; }
+    });
+    (vorig.extra || []).forEach(e => {
+      const i = S.extra.findIndex(x => x.kop === e.kop && x.l === e.l && x.w === e.w);
+      if(i >= 0){ S.extra.splice(i, 1); gewijzigd = true; }
+    });
+    if(vorig.naam && S.titelDun === vorig.naam.dun && S.titelVet === vorig.naam.vet){ S.titelDun = ''; S.titelVet = 'Special'; gewijzigd = true; }
+    S.uitData = null;
+  }
+  if(!hit) return {gevonden: false, gewijzigd, gevuld: []};
+  const uit = productgegevensUit(hit.familie, hit.variant);
+  const velden = {}, extra = [], labels = [];
+  Object.keys(uit.velden).forEach(id => {
+    const v = S.velden[id];
+    if(v && !v.w.trim()){ v.w = uit.velden[id]; velden[id] = uit.velden[id]; labels.push(v.l); gewijzigd = true; }
+  });
+  uit.extra.forEach(e => {
+    if(S.extra.some(x => x.kop === e.kop && x.l === e.l)) return;
+    S.extra.push({kop: e.kop, l: e.l, w: e.w}); extra.push({kop: e.kop, l: e.l, w: e.w}); labels.push(e.l); gewijzigd = true;
+  });
+  let naam = null;
+  if(uit.naam && !S.titelDun.trim() && (!S.titelVet.trim() || S.titelVet === 'Special')){
+    S.titelDun = uit.naam.dun; S.titelVet = uit.naam.vet; naam = uit.naam; gewijzigd = true;
+  }
+  S.uitData = {code: sleutel, velden, extra, naam, labels};
+  return {gevonden: true, gewijzigd, gevuld: labels};
+}
+
 /* ======================= de staat ======================= */
 
 function leegBlad(){
@@ -627,6 +746,7 @@ function leegBlad(){
     omschrijvingAuto:true,  /* omschrijving volgt naam en gegevens (zie autoOmschrijving) tot je er zelf in typt */
     velden,                 /* id -> {l:label, w:waarde} */
     extra:[],               /* [{kop, l, w}] handmatig bijgezette regels */
+    uitData:null,           /* wat vulUitProductdata() bij welke code invulde, om het bij een andere code weer weg te halen */
     /* de vijf fotovakken van het blad, zie BEELDVAKKEN */
     hoofdfoto:'', afmetingen:'', toepassing:'', detail1:'', detail2:'',
     uitsnede:{},            /* vak -> {x, y, zoom, heel}, alleen waar de gebruiker zelf koos (zie uitsnedeNorm) */
@@ -862,7 +982,11 @@ function tekenPaneel(){
   const merkLab=el('label','vinkje');
   const merkBox=document.createElement('input'); merkBox.type='checkbox'; merkBox.id='merkPragmalux';
   merkBox.checked = bladMerk(S)===MERKEN.pragmalux;
-  merkBox.onchange=()=>{ S.merk = merkBox.checked ? 'pragmalux' : 'dlc'; tekenOmschrijvingStand(); plan(); };
+  merkBox.onchange=()=>{
+    S.merk = merkBox.checked ? 'pragmalux' : 'dlc';
+    if(merkBox.checked && vulUitProductdata(S, S.artikelcode).gewijzigd){ tekenPaneel(); plan(); return; }
+    tekenPaneel(); plan();
+  };
   merkLab.append(merkBox, el('span',null,'Pragmalux-artikel'));
   merkLab.title='Aangevinkt: het blad in de Pragmalux-huisstijl (navy kop met het woordmerk, Pragmalux-voetregel) en de omschrijving begint met "Pragmalux -". Uit: het DLC-blad.';
   kKop.append(merkLab);
@@ -914,7 +1038,30 @@ function tekenPaneel(){
 
   /* --- bestelgegevens --- */
   const kBest=kaart('Bestelgegevens');
-  kBest.append(tekstveld('Artikelcode', S.artikelcode, w=>{ S.artikelcode=w; plan(); }));
+  const pragmalux = bladMerk(S)===MERKEN.pragmalux;
+  if(pragmalux) kBest.append(el('p','hint',
+    'Een Pragmalux-artikel staat al in de catalogus: typ de artikelcode, dan komt de omschrijving '+
+    'daarvandaan en vullen de gegevens die de productdata kent zich in. De rest - flikkerwaarden '+
+    'voor Frisse Scholen, certificaten - plak je er zoals altijd bij.'));
+  /* De artikelcode: op een Pragmalux-blad zoekt hij bij elke wijziging de catalogus en de
+     productdata na. Vult dat iets (of haalt het de vorige code weg), dan is het paneel toe
+     aan een nieuwe tekening - met de cursor terug in dit veld, want je was aan het typen. */
+  const codeVeld=tekstveld('Artikelcode', S.artikelcode, w=>{
+    S.artikelcode=w;
+    if(bladMerk(S)===MERKEN.pragmalux){
+      if(vulUitProductdata(S, w).gewijzigd){
+        tekenPaneel();
+        const inp=$('artikelcode');
+        if(inp){ inp.focus(); inp.setSelectionRange(w.length, w.length); }
+      } else tekenArtikelStand();
+    }
+    plan();
+  });
+  const codeInp=codeVeld.querySelector('input'); codeInp.id='artikelcode';
+  if(pragmalux) codeInp.placeholder='bijv. 1046747';
+  kBest.append(codeVeld);
+  const codeStand=el('div','oms-stand'); codeStand.id='artikelStand';
+  kBest.append(codeStand);
   const oms=tekstveld('Omschrijving', S.omschrijving, w=>{
     S.omschrijving=w;
     if(S.omschrijvingAuto){ S.omschrijvingAuto=false; tekenOmschrijvingStand(); }   /* jouw tekst blijft staan */
@@ -928,6 +1075,7 @@ function tekenPaneel(){
   kBest.append(omsStand);
   p.append(kBest);
   tekenOmschrijvingStand();
+  tekenArtikelStand();
 
   /* --- productgegevens --- */
   const gevuld=Object.values(S.velden).filter(v=>v.w.trim()).length + S.extra.filter(e=>e.w.trim()).length;
@@ -985,14 +1133,37 @@ function tekenPaneel(){
   if(bewerker) bewerker.ververs();   /* pas nu staat hij op het scherm en is zijn breedte bekend */
 }
 
+/* Onder de artikelcode van een Pragmalux-blad: wat de catalogus en de productdata bij deze
+   code gaven, of dat ze hem niet kennen. */
+function tekenArtikelStand(){
+  const s=$('artikelStand');
+  if(!s) return;
+  s.innerHTML='';
+  if(bladMerk(S)!==MERKEN.pragmalux) return;
+  const code=String(S.artikelcode||'').trim();
+  if(!code || code==='Special'){ s.textContent='Typ de artikelcode van het Pragmalux-artikel.'; return; }
+  const cat=catalogusNaam(code), uit=S.uitData && S.uitData.code===code.toUpperCase() ? S.uitData : null;
+  if(!cat && !uit){ s.textContent='Niet in de catalogus: vul de omschrijving en de gegevens zelf in.'; return; }
+  const delen=[];
+  if(cat) delen.push('In de catalogus: de omschrijving is overgenomen.');
+  if(uit){
+    const n=(uit.labels||[]).length;
+    delen.push(n ? 'Uit de productdata: '+n+' gegevens ingevuld ('+uit.labels.join(', ')+'); wat er al stond bleef staan.'
+                 : 'In de productdata, maar alles wat die kent stond al ingevuld.');
+  } else delen.push('Niet in de productdata: de gegevens plak of typ je zelf.');
+  s.textContent=delen.join(' ');
+}
 /* Onder de omschrijving: of hij zichzelf vult of zelf getypt is, met de weg terug. */
 function tekenOmschrijvingStand(){
   const s=$('omschrijvingStand');
   if(!s) return;
   s.innerHTML='';
   if(S.omschrijvingAuto){
-    s.append(el('span',null,'Vult zichzelf: '+bladMerk(S).voorvoegsel+' naam, IP, IK, wattage, lumen, kleurtemperatuur, '+
-      'UGR en afmetingen. Typ je erin, dan blijft jouw tekst staan.'));
+    const uitCatalogus = bladMerk(S)===MERKEN.pragmalux && catalogusNaam(S.artikelcode);
+    s.append(el('span',null, uitCatalogus
+      ? 'Uit de catalogus, bij artikelcode '+String(S.artikelcode).trim()+'. Typ je erin, dan blijft jouw tekst staan.'
+      : 'Vult zichzelf: '+bladMerk(S).voorvoegsel+' naam, IP, IK, wattage, lumen, kleurtemperatuur, '+
+        'UGR en afmetingen. Typ je erin, dan blijft jouw tekst staan.'));
     return;
   }
   s.append(el('span',null,'Zelf ingevuld. '));
