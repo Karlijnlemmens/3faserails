@@ -2960,7 +2960,7 @@ function is(wat, gekregen, verwacht){
   globalThis.__lichtlijnData = venster.LICHTLIJN_DATA;
   const m = await laadUit('lichtlijn.html',
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
-     'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN',
+     'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
@@ -3090,9 +3090,14 @@ function is(wat, gekregen, verwacht){
   /* de tool tekent altijd op één regel (de gebruiker: "de lijn moet altijd op 1 lijn passen") */
   is('zonder grens is het één rij met alles erin', [m.lijnRijen(A, Infinity).length, m.lijnRijen(A, Infinity)[0].montage.length], [1, 21]);
   is('wordt een BU smal, dan elk vijfde nummer plus het eerste en het laatste', [m.nummerStap(30, 24), m.nummerStap(20, 24), [0, 1, 4, 9, 24, 23].map(i => m.toonNummer(i, 25, 5))], [1, 5, [true, false, true, true, true, false]]);
-  /* doorlussen: een keuze per lijn; het artikel kent de lijst alleen bij zelfbouw */
-  is('doorgelust met plug & play: geen feed-out, wel de noot met open punt 28',
-    [m.lijnArtikelen(Object.assign(m.leegLijn(), {lengte:'10', doorlussen:true})).some(a => a.code === '1006390'), meld({lengte:'10', doorlussen:true}).some(x => /^info:Doorgelust/.test(x))], [false, true]);
+  /* doorlussen (de binnendienst, 1-12-2026): lijn 1 -> 2 -> 3 aan elkaar, dan alleen voor
+     lijn 2 en 3 de elektro feed-out 1006390, bij elke aansluiting, en verder niets */
+  const keten = [Object.assign(m.leegLijn(), {id:'k1', ruimte:'r', lengte:'10'}), Object.assign(m.leegLijn(), {id:'k2', ruimte:'r', lengte:'10', doorlussen:true}),
+                 Object.assign(m.leegLijn(), {id:'k3', ruimte:'r', lengte:'10', doorlussen:true, aansluiting:'zelfbouw'})];
+  const ketenTotaal = m.projectArtikelen(keten, [{id:'r', naam:'Hal'}]).totaal;
+  is('lijn 1, 2 en 3 aan elkaar: twee keer de feed-out, en de aansluitingen van elke lijn blijven',
+    ['1006390', '1027715', '1027722', '1006376', '1006406'].map(c => (ketenTotaal.find(a => a.code === c) || {}).aantal || 0), [2, 2, 2, 1, 1]);
+  is('doorgelust geeft geen melding meer', meld({lengte:'10', doorlussen:true}).some(x => /oorgelust/.test(x)), false);
   is('de BEG-melders staan vooraan in de sensorrij', m.SENSOREN.slice(0, 3).map(s => s.id), ['BM', 'BD', 'BS']);
 }
 

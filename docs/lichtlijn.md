@@ -42,11 +42,12 @@ settings of that line); "+ Nieuwe ruimte" (`nieuweRuimte()`), "Ruimte verwijdere
 (`verwijderRuimte()`, asks when it still has lines), and in the line editor a Ruimte
 select that moves the line (`dupliceerLijn()` / `verwijderLijn()` sit there too).
 
-**Doorlussen.** `doorlussen` is a choice on every line ("doorgelust naar de volgende
-lijn, samen geschakeld"). The article list knows one part for it, the elektro feed-out
-(1006390) of the zelfbouw aansluiting, so that is what `lijnArtikelen()` adds; with plug
-& play the line gets an info note and the PDF says "doorgelust" — what belongs between
-two plug & play lines is open point 28.
+**Doorlussen.** `doorlussen` is a choice on every line ("doorgelust vanuit de vorige
+lijn"): the line hangs behind the previous one. Inside sales' rule (1-12-2026): chain
+lines 1, 2 and 3 and only 2 and 3 need the elektro feed-out (`DOORLUS`, 1006390), nothing
+else — so `lijnArtikelen()` adds one per ticked line (× aantal) whatever the
+aansluiting, the aansluiting's own parts stay, and the PDF says "doorgelust". A group of
+identical lines that starts a chain is split: one line ×1 unticked, the rest ×n ticked.
 
 **A line** (`leegLijn()`): `naam`, `ruimte` (room id), `aantal` (identical lines), `lengte`
 (available metres, text with comma or point), `patroon`, `armaturen` (free pattern only:
@@ -80,7 +81,7 @@ null when the list does not have it; `moduleVelden(code)` is the inverse;
 `moduleKeuzes()` lists the kelvin and bundel values that occur.
 
 **Articles.** `lijnArtikelen(lijn, ob)` for one line: the profiles, the two end pieces of
-the aansluiting (plus the feed-out when doorlussen with zelfbouw), the tussenstukken, one
+the aansluiting (plus the feed-out when the line is doorgelust), the tussenstukken, one
 article per position, and the mounting: the set of the chosen montage × montagepunten
 **plus one set per nood module** (the familieblad: an extra mounting kit for the weight
 of a nood module; a Maximus on a blind plate gets none), the verstelbare beugel per point with ketting, the damwandhaak per
@@ -223,8 +224,13 @@ into rows of about 16,6 m; now it scales to one row on screen and in the PDF, wi
 fifth number once a BU is narrower than 24 units on screen or 14 pt in the PDF (a 60 m
 line is still readable, a 100 m line shows 65 positions of 7 pt). The BEG melders moved
 to the front of the chips. Doorlussen was a checkbox that only showed with zelfbouw; it
-is now a choice on every line, with the honest answer in the tool: the sources only
-give the feed-out, open point 28 asks the rest. Four proofs, one made red on purpose.
+became a choice on every line, first with a note that the sources only gave the
+feed-out (open point 28). The user answered the same day: "stel je lust lijn 1, 2 en 3
+aan elkaar, dan hebben enkel lijn 2 en 3 code 1006390 elektro feed-out nodig, dat is het
+enige; het verschil tussen kabel en plug & play laat je achterwege". So the tick now
+means "gevoed vanuit de vorige lijn", adds exactly that article and nothing more, with
+any aansluiting; the note and open point 28 are gone. Four proofs, one made red on
+purpose; then two more for the chain of three.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the UO modules, the new system

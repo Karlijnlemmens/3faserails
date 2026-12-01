@@ -35,4 +35,3 @@ verzameld uit de docs en uit "Nog vast te leggen" in de code.*
 | 25 | lichtlijn | De "extra montagekit" bij een module met nood (familieblad, vanwege het gewicht): welk artikel is dat? | Pragmalux | de tool telt één extra set van de gekozen montage per noodmodule |
 | 26 | lichtlijn | De UO/Highlum-modules (2039 mm) en de blindplaten van 505 en 1015 mm: welke combinaties zijn toegestaan? Het configuratieblad toont er twee | Pragmalux / binnendienst | niet aan te kiezen |
 | 27 | lichtlijn | Het nieuwe lichtlijnsysteem: artikellijst, maten en regels | binnendienst / leverancier | de tool rekent met de PRX-Line |
-| 28 | lichtlijn | Doorlussen tussen lijnen die samen geschakeld worden: de artikellijst kent alleen de elektro feed-out (1006390, zelfbouw). Wat hoort er bij plug & play tussen twee lijnen (kabel, tweede invoer)? | binnendienst / Pragmalux | per lijn de keuze "doorgelust"; bij zelfbouw de feed-out, bij plug & play alleen een noot in de PDF |
