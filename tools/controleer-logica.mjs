@@ -2095,6 +2095,8 @@ function is(wat, gekregen, verwacht){
       [hd.snijden, gelijk(vorm(hd), 3/4), r1(hd.h), r1(hd.x - F.rechts) === r1(F.rechts + F.rechtsB - hd.x - hd.b)],
       [false, true, F.hoofdMaxH, true]);
     is('foto 1 zonder heel blijft zoals hij was', m.hoofdfotoPlek(3/4, false), m.hoofdfotoPlek(3/4));
+    /* het Pragmalux-blad geeft zijn eigen bovenkant mee; zonder blijft het de oude */
+    is('foto 1 begint waar het blad zegt, anders op de oude plek', [m.hoofdfotoPlek(4/3, false, 158.2).y, m.hoofdfotoPlek(4/3).y], [158.2, F.boven]);
 
     const paar = m.onderzone({detail1: 16/9, detail2: 2/3}, 330, onder, false, {detail2: true}).plek;
     is('4|5 heel: één rij, even hoog, elk in zijn eigen vorm',
@@ -2193,7 +2195,7 @@ function is(wat, gekregen, verwacht){
      'MAAT_EENHEID', 'maatInMm', 'getalNl', 'MAAT_VELD', 'leesMaten', 'plat', 'klasseTekst',
      'eenheidTekst', 'kelvinTekst', 'ugrTekst', 'afmetingTekst', 'autoOmschrijving',
      'leegBlad', 'BEELDVAKKEN', 'beeldenNaarVakken', 'herstelSpecial', 'S',
-     'leesIn', 'kortSpanning', 'eersteZin'],
+     'leesIn', 'kortSpanning', 'eersteZin', 'MERKEN', 'bladMerk', 'M', 'M_PRAGMALUX', 'FOTO', 'sectieLijnRechts'],
     'const window = {};\n' + readFileSync(join(root, 'spec-lezer.js'), 'utf8') + '\n'
     + 'const SpecLezer = window.SpecLezer;\n' + snijUit(bron, 'LEZER'), ['LEZER']);
   console.log('DLC: naam, omschrijving, EAN en maten');
@@ -2261,6 +2263,40 @@ function is(wat, gekregen, verwacht){
     is('uit een verkooptekst: geen teken erbij verzonnen',
       ['Strak paneel met UGR 19 en 4000K licht.', 'Strak paneel, UGR<19, 4000K.']
         .map(x => lees(x).S.velden.ugr.w), ['19', '<19']);
+
+    /* Het merk (december 2026): een nieuw blad is een DLC-blad; aangevinkt Pragmalux, en
+       dan begint dezelfde omschrijving met "Pragmalux -". Een special van voor het vinkje
+       heeft geen merk en blijft DLC; iets anders dan 'pragmalux' ook. */
+    is('een nieuw blad is een DLC-blad', [vers().merk, m.bladMerk(vers()).naam, m.bladMerk(null).naam], ['dlc', 'DLC', 'DLC']);
+    const pm = blad('Norma Track', vol); pm.merk = 'pragmalux';
+    is('Pragmalux: dezelfde omschrijving, met Pragmalux ervoor', m.autoOmschrijving(pm),
+      'Pragmalux - Norma Track IP20 IK02 15W 1500lm 3000K UGR<19 30x60x60cm');
+    is('hersteld: zonder merk DLC, Pragmalux blijft, iets anders wordt DLC',
+      [{}, {merk: 'pragmalux'}, {merk: 'Pragmalux'}, {merk: 42}].map(S => { m.herstelSpecial({S}); return m.S.merk; }),
+      ['dlc', 'pragmalux', 'dlc', 'dlc']);
+    is('de twee merken sluiten elk hun eigen kop in', [m.MERKEN.dlc.beelden, m.MERKEN.dlc.logos, m.MERKEN.pragmalux.beelden, m.MERKEN.pragmalux.logos],
+      [['dlcKopbalk'], [], [], ['pmLicht']]);
+  }
+
+  /* Het Pragmalux-blad: de maten van het sjabloon van december 2026 (M_PRAGMALUX over M).
+     Gemeten op het sjabloon: balk tot 17,7, logovlak van (415,7; 18) tot (434,7; 56,8),
+     SPECIAL op basislijn 126,7 met kapitalen van 27,8, BESTELGEGEVENS op 170,4 met de
+     lijn op 189,4, de voetlijn op 786. */
+  {
+    const P = m.M_PRAGMALUX, r1 = x => Math.round(x * 10) / 10;
+    console.log('DLC: het Pragmalux-blad');
+    is('het logovlak heeft de schuine snede van de huisstijl (34 op 70)',
+      Math.round((P.vlakX1 - P.vlakX0) / (P.vlakH - P.kopbalkH) * 70), 34);
+    is('de haarlijn van de eerste tabelregel valt precies op de lijn onder de sectiekop',
+      r1(P.naSectiekop - m.M.lijnBoven), r1(P.sectieLijn));
+    is('foto 1 begint op de kapitaalhoogte van BESTELGEGEVENS (Sofia Sans: 0,655 van de korpsgrootte)',
+      Math.abs(P.fotoBoven - (P.sectiekop - P.sectiePt * 0.655)) < 0.2, true);
+    is('SPECIAL: kapitalen van 27,8 pt', r1(P.titelPt * 0.655), 27.5);
+    is('de sectielijn loopt over het raster, of tot de tabel als foto 1 ernaast staat',
+      [r1(m.sectieLijnRechts(false)), r1(m.sectieLijnRechts(true))], [r1(m.FOTO.rechts + m.FOTO.rechtsB), r1(m.FOTO.links + m.FOTO.linksB)]);
+    is('de voetregel staat onder de voetlijn en boven de onderrand',
+      P.voetBasis > P.voetY && P.voetBasis + P.voetRegel < 842 - 25 && P.voetY < m.M.voetY, true);
+    is('wat het Pragmalux-blad niet overschrijft komt uit M', Object.keys(P).filter(k => !(k in m.M)).length > 0 && 'rij' in m.M && !('rij' in P), true);
   }
 
   /* Plakken met de omschrijving op automatisch: de omschrijving van de leverancier

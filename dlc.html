@@ -63,6 +63,8 @@
   /* de naam is verplicht: zolang hij leeg is valt het veld op */
   label.veld.verplicht > input{border-color:var(--amber); background:var(--amber-light);}
   label.veld.verplicht > span::after{content:' - vul eerst in'; color:var(--amber); font-weight:700;}
+  label.vinkje{display:flex; align-items:center; gap:7px; font-size:12px; font-weight:700; color:var(--slate); margin:2px 0 4px; cursor:pointer;}
+  label.vinkje input{margin:0; accent-color:var(--navy-900);}
   .oms-stand{font-size:11px; color:var(--slate); line-height:1.45; margin:-3px 0 2px;}
   input[type=text]:focus, textarea:focus{outline:2px solid var(--blue); outline-offset:1px; border-color:var(--blue);}
 
@@ -202,7 +204,8 @@
     <h1>DLC specials</h1>
   </div>
   <p class="tagline">Plak de specificaties van een armatuur van een ander merk, voeg de foto's toe,
-    en er rolt een DLC-productblad uit. Wat de tool niet uit de tekst haalt vul je zelf aan;
+    en er rolt een DLC-productblad uit — of, met "Pragmalux-artikel" aangevinkt, een blad in de
+    Pragmalux-huisstijl. Wat de tool niet uit de tekst haalt vul je zelf aan;
     velden die leeg blijven komen niet op het blad.</p>
 </header>
 
@@ -590,12 +593,25 @@ function autoOmschrijving(S){
   const naam = plat(S.titelDun);
   if(!naam) return '';
   const velden = S.velden || {}, w = id => (velden[id] || {}).w || '';
-  return ['DLC -', naam,
+  return [bladMerk(S).voorvoegsel, naam,
     klasseTekst(w('ip'), 'IP'), klasseTekst(w('ik'), 'IK'),
     eenheidTekst(w('wattage'), 'W', 'w|watt'), eenheidTekst(w('lumen'), 'lm', 'lm|lumen'),
     kelvinTekst(w('kelvin')), ugrTekst(w('ugr')), afmetingTekst(velden)]
     .filter(Boolean).join(' ');
 }
+
+/* ======================= het merk van het blad =======================
+   Een special is een DLC-blad, of - aangevinkt in de kaart Kop - een Pragmalux-blad naar
+   het Pragmalux-sjabloon van december 2026 (zie M_PRAGMALUX bij het blad). Per merk: de
+   kop-lettertypen die de tekenlaag insluit, de lopende letter, het logo en het kopbeeld,
+   en waarmee de automatische omschrijving begint. De tabel en het fotoraster zijn op
+   beide bladen gelijk. */
+const MERKEN = {
+  dlc:       {naam:'DLC',       voorvoegsel:'DLC -',       fonts:'distrilight', tekstFont:'helvetica', logos:[],          beelden:['dlcKopbalk'], thema:'distrilight'},
+  pragmalux: {naam:'Pragmalux', voorvoegsel:'Pragmalux -', fonts:'pragmalux',   tekstFont:'',          logos:['pmLicht'], beelden:[],             thema:'pragmalux'},
+};
+/* Alles wat geen Pragmalux-blad is, is een DLC-blad - ook een special van voor het vinkje. */
+function bladMerk(S){ return MERKEN[S && S.merk === 'pragmalux' ? 'pragmalux' : 'dlc']; }
 
 /* ======================= de staat ======================= */
 
@@ -603,6 +619,7 @@ function leegBlad(){
   const velden={};
   SCHEMA.forEach(g=>g.velden.forEach(v=>{ velden[v.id]={l:v.l, w:''}; }));
   return {
+    merk:'dlc',             /* 'dlc' of 'pragmalux': de huisstijl van het blad (zie MERKEN) */
     titelDun:'',            /* de naam van het armatuur: vult de gebruiker zelf in */
     titelVet:'Special',
     artikelcode:'Special',
@@ -748,6 +765,7 @@ function herstelSpecial(bron){
     S = beeldenNaarVakken(Object.assign(leegBlad(), bron.S));
     SCHEMA.forEach(gr=>gr.velden.forEach(v=>{ if(!S.velden[v.id]) S.velden[v.id]={l:v.l, w:''}; }));
     if(!S.uitsnede || typeof S.uitsnede !== 'object' || Array.isArray(S.uitsnede)) S.uitsnede = {};
+    S.merk = bladMerk(S) === MERKEN.pragmalux ? 'pragmalux' : 'dlc';
     /* Een special van vóór de automatische omschrijving houdt zijn eigen tekst: openen
        mag niets aan een blad veranderen. "Weer automatisch" bij de omschrijving kan altijd. */
     if(!bron.S || !Object.prototype.hasOwnProperty.call(bron.S, 'omschrijvingAuto')) S.omschrijvingAuto = false;
@@ -839,6 +857,15 @@ function tekenPaneel(){
   naamVeld.id='titelDun'; naamVeld.placeholder='bijv. Norma Track';
   kKop.append(naam);
   kKop.append(tekstveld('Titel (vet)', S.titelVet, w=>{ S.titelVet=w; plan(); }));
+  /* Een Pragmalux-artikel krijgt het Pragmalux-blad: navy kop met het woordmerk, de
+     Pragmalux-letters en -voetregel, en de omschrijving begint met "Pragmalux -". */
+  const merkLab=el('label','vinkje');
+  const merkBox=document.createElement('input'); merkBox.type='checkbox'; merkBox.id='merkPragmalux';
+  merkBox.checked = bladMerk(S)===MERKEN.pragmalux;
+  merkBox.onchange=()=>{ S.merk = merkBox.checked ? 'pragmalux' : 'dlc'; tekenOmschrijvingStand(); plan(); };
+  merkLab.append(merkBox, el('span',null,'Pragmalux-artikel'));
+  merkLab.title='Aangevinkt: het blad in de Pragmalux-huisstijl (navy kop met het woordmerk, Pragmalux-voetregel) en de omschrijving begint met "Pragmalux -". Uit: het DLC-blad.';
+  kKop.append(merkLab);
   p.append(kKop);
 
   /* --- plakken --- */
@@ -964,7 +991,7 @@ function tekenOmschrijvingStand(){
   if(!s) return;
   s.innerHTML='';
   if(S.omschrijvingAuto){
-    s.append(el('span',null,'Vult zichzelf: DLC - naam, IP, IK, wattage, lumen, kleurtemperatuur, '+
+    s.append(el('span',null,'Vult zichzelf: '+bladMerk(S).voorvoegsel+' naam, IP, IK, wattage, lumen, kleurtemperatuur, '+
       'UGR en afmetingen. Typ je erin, dan blijft jouw tekst staan.'));
     return;
   }
@@ -1343,6 +1370,31 @@ const M = {
   voetY: 806.9, voetX1:28.3, voetX2:551.5,
   tekst: '#231F20', lijn: '#BCBEC0',
 };
+/* Het Pragmalux-blad (S.merk 'pragmalux', zie MERKEN): dezelfde tabel en hetzelfde
+   fotoraster als het DLC-blad, maar de kop, de titels, de sectiekoppen en de voet naar
+   het Pragmalux-sjabloon van december 2026 - gemeten op dat sjabloon, net als M (pt, y
+   van boven, basislijnen). Wat hier niet staat komt uit M. De tabel houdt zijn plek
+   (linkerrand 35,4), dus de titels staan op M.x en niet op de 42,5 van het sjabloon:
+   titel, lijn en tabel op een lijn is meer waard dan die zeven punten. */
+const M_PRAGMALUX = {
+  kopbalkH: 18,                               /* de navy balk over de hele breedte */
+  vlakH: 56.8, vlakX0: 415.7, vlakX1: 434.7,  /* het logovlak rechts: linkerrand boven (y 18) en onder (y 56,8) - de schuine snede van de huisstijl, 34 op 70 */
+  logoX: 448.6, logoY: 13.9, logoH: 22.3,     /* het woordmerk (merk/Pragmalux logo licht.png) */
+  ondertitel: 'PROFESSIONAL LIGHTING', ondertitelPt: 7.2, ondertitelB: 41.7, ondertitelRechts: 560.1, ondertitelTc: 0.55,
+  titel1: 97, titelDunPt: 24,                 /* de naam, dun, boven de titel */
+  titel2: 126.7, titelPt: 42,                 /* SPECIAL, in kapitalen: kapitaalhoogte 27,8 */
+  sectiePt: 18.5, sectiekop: 170.4,           /* BESTELGEGEVENS */
+  sectieLijn: 19, sectieLijnDikte: 0.8,       /* de grijze lijn onder een sectiekop, zoveel onder de basislijn (zie sectieLijnRechts) */
+  naSectiekop: 26.1,                          /* zo valt de haarlijn van de eerste tabelregel precies op die lijn */
+  fotoBoven: 158.2,                           /* kapitaalhoogte van BESTELGEGEVENS: daar begint foto 1 */
+  voetY: 786, voetX1: 29.9, voetX2: 561.8, voetDikte: 0.75, voetLijn: '#5B677E',
+  voetTekst: '\u00a9%jaar% Pragmalux - PDL Lighting B.V. Alle rechten voorbehouden. Fouten en omissies voorbehouden. Alleen de technische gegevensbladen zijn van toepassing.',
+  voetPt: 6.5, voetRegel: 8.4, voetBreedte: 400, voetBasis: 799.5, voetKleur: '#6D6E71',
+  tekst: '#1A253C', lijn: '#CBD0DA',
+};
+/* De lijn onder een Pragmalux-sectiekop loopt over het hele raster (tot de rechterrand
+   van de fotokolom), of tot de rechterrand van de tabel als foto 1 ernaast staat. */
+function sectieLijnRechts(fotoErnaast){ return fotoErnaast ? FOTO.links + FOTO.linksB : FOTO.rechts + FOTO.rechtsB; }
 
 /* De vijf foto's (BEELDVAKKEN), naar de schets van de gebruiker van september 2026, in
    twee zones op één raster:
@@ -1397,13 +1449,14 @@ const FOTO = {
 };
 /* Bovenzone: foto 1 naast de specificaties. v = breedte/hoogte van het beeld; heel =
    de hele foto, ook als hij maar net te hoog is (dan smaller in plaats van bijgesneden). */
-function hoofdfotoPlek(v, heel){
+function hoofdfotoPlek(v, heel, boven){
   const F = FOTO;
   if(!v) return null;
   let b = F.rechtsB, h = b / v;
   const snijden = !heel && h > F.hoofdMaxH && 1 - F.hoofdMaxH / h <= F.hoofdSnijMax;
   if(h > F.hoofdMaxH){ h = F.hoofdMaxH; if(!snijden) b = h * v; }
-  return {x: F.rechts + (F.rechtsB - b) / 2, y: F.boven, b, h, snijden};
+  /* boven: waar de foto begint - het Pragmalux-blad geeft zijn eigen kapitaalhoogte mee */
+  return {x: F.rechts + (F.rechtsB - b) / 2, y: boven || F.boven, b, h, snijden};
 }
 /* Waar de onderzone begint: onder de tabel en onder foto 1, wat lager ligt. tabelOnder
    is de haarlijn onder de laatste regel; hoofd de plek van foto 1 als die op dezelfde
@@ -1490,19 +1543,26 @@ function onderzone(v, boven, onderGrens, moet, heel){
    uitsnede en de kleine beelden in het paneel tonen de foto in die vorm. */
 const kaders = {};
 async function bouwBlad(){
+  /* Het merk bepaalt de kop, de letters en de voet; de maten van het Pragmalux-blad
+     liggen over die van het DLC-blad heen (M_PRAGMALUX over M). */
+  const MERK = bladMerk(S), PM = MERK === MERKEN.pragmalux;
+  const m = Object.assign({}, M, PM ? M_PRAGMALUX : {});
   const doc=await PDFLib.PDFDocument.create();
-  doc.setTitle('DLC productblad '+(S.titelVet||''));
+  doc.setTitle(MERK.naam+' productblad '+(S.titelVet||''));
   doc.setProducer('Distrilight DLC specials');
 
   let pg=null, y=0;
   const paginas=[];
   const HS=await PdfHuisstijl.tekenaar(doc, {
     haalY:()=>y, zetY:v=>{y=v;}, haalPg:()=>pg, zetPg:p=>{pg=p;},
-    paginas, fonts:'distrilight', tekstFont:'helvetica',
-    logos:[], beelden:['dlcKopbalk'],
+    paginas, fonts:MERK.fonts, tekstFont:MERK.tekstFont||undefined,
+    logos:MERK.logos, beelden:MERK.beelden,
     voet:false,
   });
-  const {W,H,BEELD,text,meet,rect,line,wrapBreedte,beginPage,sluitBeeldIn,beeldPassend,beeldVullend,metUitsnede}=HS;
+  const {W,H,C,BEELD,zetThema,logo,text,meet,rect,line,poly,wrapBreedte,beginPage,sluitBeeldIn,beeldPassend,beeldVullend,metUitsnede}=HS;
+  /* Op het Pragmalux-blad zet cond:true het smalle Pragmalux-koplettertype (Sofia Sans
+     Extra Condensed); het DLC-blad houdt Poppins uit het Distrilight-thema. */
+  if(PM) zetThema('pragmalux');
 
   const beeldUit = async uri=>{
     if(!uri) return null;
@@ -1521,100 +1581,85 @@ async function bouwBlad(){
   const tekst = (x, basislijn, pt, s, opt) => text(x, basislijn - pt*0.78, pt, s, opt);
 
   function kopbalk(){
+    if(PM){
+      /* Het Pragmalux-sjabloon: een navy balk over de hele breedte, rechts het logovlak
+         met de schuine snede, in een vorm zodat er geen naad tussen zit; daarop het
+         woordmerk in wit. De regel PROFESSIONAL LIGHTING zit niet in het logobestand
+         (dat is het woordmerk alleen), dus die staat in letters, rechts uitgelijnd. */
+      poly([[0,0],[W,0],[W,m.vlakH],[m.vlakX1,m.vlakH],[m.vlakX0,m.kopbalkH],[0,m.kopbalkH]], C.hoofd);
+      logo(m.logoX, m.logoY, m.logoH, true);
+      tekst(m.ondertitelRechts, m.ondertitelB, m.ondertitelPt, m.ondertitel,
+            {cond:true, bold:true, color:C.wit, tc:m.ondertitelTc, align:'right'});
+      return;
+    }
     if(BEELD.dlcKopbalk){
       const b=BEELD.dlcKopbalk;
-      pg.drawImage(b, {x:0, y:H-M.kopbalkH, width:W, height:M.kopbalkH});
+      pg.drawImage(b, {x:0, y:H-m.kopbalkH, width:W, height:m.kopbalkH});
     } else {
       /* Ontbreekt het kopbeeld, dan een egaal zwart vlak - liever ingetogen dan
          een blad zonder kop. */
-      rect(0,0,W,M.kopbalkH,'#1A1A1A');
+      rect(0,0,W,m.kopbalkH,'#1A1A1A');
     }
+  }
+  /* De voet: een lijn, en op het Pragmalux-blad de Pragmalux-voetregel eronder, rechts
+     uitgelijnd, over hoogstens voetBreedte afgebroken zoals op het sjabloon. */
+  function voetregel(){
+    line(m.voetX1, m.voetY, m.voetX2, m.voetY, m.voetDikte||0.3, m.voetLijn||m.lijn);
+    if(!PM) return;
+    const regels = wrapBreedte(m.voetTekst.replace('%jaar%', String(new Date().getFullYear())), m.voetBreedte, m.voetPt, {});
+    regels.forEach((r,i)=> tekst(m.voetX2, m.voetBasis + i*m.voetRegel, m.voetPt, r, {color:m.voetKleur, align:'right'}));
   }
   function nieuwePagina(eerste){
     beginPage(true);
     kopbalk();
-    line(M.voetX1, M.voetY, M.voetX2, M.voetY, 0.3, M.lijn);
-    y = eerste ? M.titel1 : M.kopbalkH+40;
+    voetregel();
+    y = eerste ? m.titel1 : (m.vlakH||m.kopbalkH)+40;
   }
   /* Ruimte houden: past het niet meer, dan een nieuwe pagina met dezelfde kop. */
-  function ruimte(h){ if(y+h > M.voetY-20){ nieuwePagina(false); } }
+  function ruimte(h){ if(y+h > m.voetY-20){ nieuwePagina(false); } }
 
   function sectiekop(t){
-    ruimte(M.naSectiekop+M.rij);
-    tekst(M.x, y, M.sectiePt, String(t).toUpperCase(), {bold:true, cond:true, color:M.tekst});
-    y += M.naSectiekop;
+    ruimte(m.naSectiekop+m.rij);
+    tekst(m.x, y, m.sectiePt, String(t).toUpperCase(), {bold:true, cond:true, color:m.tekst});
+    /* Pragmalux: de grijze lijn onder de kop, tot de tabelrand als foto 1 ernaast staat */
+    if(PM) line(m.lijnX, y+m.sectieLijn, sectieLijnRechts(hoofd && pg===paginas[0]), y+m.sectieLijn, m.sectieLijnDikte, m.lijn);
+    y += m.naSectiekop;
   }
+  /* Groeps- en kolomkoppen: op het DLC-blad in Poppins (cond), op het Pragmalux-blad in
+     de vette lopende letter - het smalle koplettertype is op 6 pt niet te lezen. */
+  const KOPJE = {bold:true, cond:!PM, color:m.tekst};
   function groepskop(t){
-    ruimte(M.naGroepskop+M.rij);
-    tekst(M.xLabel, y, M.groepPt, t, {bold:true, cond:true, color:M.tekst});
-    y += M.naGroepskop;
+    ruimte(m.naGroepskop+m.rij);
+    tekst(m.xLabel, y, m.groepPt, t, KOPJE);
+    y += m.naGroepskop;
   }
   /* Haarlijn boven de regel, in twee stukken met een naad tussen de kolommen -
      precies zoals in het ontwerp. */
   function haarlijn(labelB, waardeX, waardeB, basislijn){
-    const yy = (basislijn==null?y:basislijn) - M.lijnBoven;
-    rect(M.lijnX, yy, labelB, 0.2, M.tekst);
-    rect(waardeX, yy, waardeB, 0.2, M.tekst);
+    const yy = (basislijn==null?y:basislijn) - m.lijnBoven;
+    rect(m.lijnX, yy, labelB, 0.2, m.tekst);
+    rect(waardeX, yy, waardeB, 0.2, m.tekst);
   }
   function regel(label, waarde, kolommen){
-    const k = kolommen || {labelB:M.lijnLabelB, waardeX:M.lijnWaardeX, waardeB:M.lijnWaardeB,
-                           xWaarde:M.xWaarde, breedte:M.lijnWaardeB-5};
-    const regels = wrapBreedte(String(waarde), k.breedte, M.rijPt, {});
-    ruimte(M.rij + (regels.length-1)*M.wikkel);
+    const k = kolommen || {labelB:m.lijnLabelB, waardeX:m.lijnWaardeX, waardeB:m.lijnWaardeB,
+                           xWaarde:m.xWaarde, breedte:m.lijnWaardeB-5};
+    const regels = wrapBreedte(String(waarde), k.breedte, m.rijPt, {});
+    ruimte(m.rij + (regels.length-1)*m.wikkel);
     haarlijn(k.labelB, k.waardeX, k.waardeB);
-    tekst(M.xLabel, y, M.rijPt, label, {color:M.tekst});
-    regels.forEach((r,i)=> tekst(k.xWaarde, y+i*M.wikkel, M.rijPt, r, {color:M.tekst}));
-    y += M.rij + (regels.length-1)*M.wikkel;
+    tekst(m.xLabel, y, m.rijPt, label, {color:m.tekst});
+    regels.forEach((r,i)=> tekst(k.xWaarde, y+i*m.wikkel, m.rijPt, r, {color:m.tekst}));
+    y += m.rij + (regels.length-1)*m.wikkel;
   }
   /* Sluit een groep af: dezelfde haarlijn, op de plek waar de volgende regel
      gestaan zou hebben. */
-  function slotlijn(){ haarlijn(M.lijnLabelB, M.lijnWaardeX, M.lijnWaardeB); }
-
-  /* --- pagina 1 --- */
-  nieuwePagina(true);
-  if(S.titelDun) tekst(M.x, M.titel1, M.titelPt, S.titelDun, {cond:true, bold:false, color:M.tekst});
-  tekst(M.x, M.titel2, M.titelPt, S.titelVet||'Special', {cond:true, bold:true, color:M.tekst});
-  y = M.sectiekop;
-
-  /* bestelgegevens */
-  if(S.artikelcode.trim() || S.omschrijving.trim()){
-    sectiekop('Bestelgegevens');
-    const kol={labelB:M.bestelLabelB, waardeX:M.bestelWaardeX, waardeB:M.bestelWaardeB,
-               xWaarde:M.xBestelWaarde, breedte:M.bestelWaardeB-5};
-    /* kopregel van de tabel */
-    haarlijn(kol.labelB, kol.waardeX, kol.waardeB);
-    tekst(M.xLabel, y, M.rijPt, 'Artikelcode', {bold:true, cond:true, color:M.tekst});
-    tekst(kol.xWaarde, y, M.rijPt, 'Omschrijving', {bold:true, cond:true, color:M.tekst});
-    y += M.naKoprij;
-    const regels=wrapBreedte(S.omschrijving, kol.breedte, M.rijPt, {});
-    tekst(M.xLabel, y, M.rijPt, S.artikelcode, {color:M.tekst});
-    regels.forEach((r,i)=> tekst(kol.xWaarde, y+i*M.wikkel, M.rijPt, r, {color:M.tekst}));
-    y += (regels.length-1)*M.wikkel + M.naBestel;
-  }
-
-  /* productgegevens */
-  const groepen = SCHEMA.map(g=>{
-    const rijen=[];
-    g.velden.forEach(v=>{ const f=S.velden[v.id]; if(f && f.w.trim() && f.l.trim()) rijen.push(f); });
-    S.extra.forEach(e=>{ if(e.kop===g.kop && e.w.trim() && e.l.trim()) rijen.push(e); });
-    return {kop:g.kop, rijen};
-  }).filter(g=>g.rijen.length);
-
-  if(groepen.length){
-    sectiekop('Productgegevens');
-    groepen.forEach((g,i)=>{
-      if(i) y += M.groepGat - M.rij;
-      groepskop(g.kop);
-      g.rijen.forEach(r=> regel(r.l, r.w));
-      slotlijn();
-    });
-  }
+  function slotlijn(){ haarlijn(m.lijnLabelB, m.lijnWaardeX, m.lijnWaardeB); }
 
   /* --- beeld: het raster van FOTO (zie hoofdfotoPlek en onderzone) ---
      Foto 1 staat op pagina 1 naast de specificaties. De onderzone komt onder de tabel
      - op de pagina waar die eindigt - en onder foto 1; past hij daar niet meer, dan
-     in zijn geheel bovenaan een nieuwe pagina. */
-  const onderGrens = M.voetY - 20;
+     in zijn geheel bovenaan een nieuwe pagina. De plek van foto 1 wordt hier al
+     bepaald: de sectiekoppen van het Pragmalux-blad houden er rekening mee. */
+  const onderGrens = m.voetY - 20;
   const vorm = {};
   BEELDVAKKEN.forEach(b=>{ vorm[b.id] = beeld[b.id] ? beeld[b.id].width / beeld[b.id].height : 0; });
   /* De uitsnede per vak (zie uitsneden): de hele foto verandert het vak, verschuiven en
@@ -1629,12 +1674,55 @@ async function bouwBlad(){
     if(!u || u.zoom === 1 && (!p.snijden || u.x === .5 && u.y === .5))
       return p.snijden ? metUitsnede(hoeken(p), ()=>beeldVullend(img, p.x, p.y, p.b, p.h))
                        : beeldPassend(img, p.x, p.y, p.b, p.h);
-    const m = uitsnedeMaat(img.width, img.height, p.b, p.h, u);
-    metUitsnede(hoeken(p), ()=>pg.drawImage(img, {x:p.x+m.x, y:H-p.y-m.y-m.h, width:m.b, height:m.h}));
+    const maat = uitsnedeMaat(img.width, img.height, p.b, p.h, u);
+    metUitsnede(hoeken(p), ()=>pg.drawImage(img, {x:p.x+maat.x, y:H-p.y-maat.y-maat.h, width:maat.b, height:maat.h}));
   };
-  const hoofd = hoofdfotoPlek(vorm.hoofdfoto, heel.hoofdfoto);
+  const hoofd = hoofdfotoPlek(vorm.hoofdfoto, heel.hoofdfoto, m.fotoBoven);
+
+  /* --- pagina 1 --- */
+  nieuwePagina(true);
+  if(S.titelDun) tekst(m.x, m.titel1, m.titelDunPt||m.titelPt, S.titelDun, {cond:true, bold:false, color:m.tekst});
+  /* Pragmalux zet zijn titels in kapitalen (SPECIAL op het sjabloon) */
+  tekst(m.x, m.titel2, m.titelPt, PM ? String(S.titelVet||'Special').toUpperCase() : (S.titelVet||'Special'), {cond:true, bold:true, color:m.tekst});
+  y = m.sectiekop;
+
+  /* bestelgegevens */
+  if(S.artikelcode.trim() || S.omschrijving.trim()){
+    sectiekop('Bestelgegevens');
+    const kol={labelB:m.bestelLabelB, waardeX:m.bestelWaardeX, waardeB:m.bestelWaardeB,
+               xWaarde:m.xBestelWaarde, breedte:m.bestelWaardeB-5};
+    /* kopregel van de tabel */
+    haarlijn(kol.labelB, kol.waardeX, kol.waardeB);
+    tekst(m.xLabel, y, m.rijPt, 'Artikelcode', KOPJE);
+    tekst(kol.xWaarde, y, m.rijPt, 'Omschrijving', KOPJE);
+    y += m.naKoprij;
+    const regels=wrapBreedte(S.omschrijving, kol.breedte, m.rijPt, {});
+    tekst(m.xLabel, y, m.rijPt, S.artikelcode, {color:m.tekst});
+    regels.forEach((r,i)=> tekst(kol.xWaarde, y+i*m.wikkel, m.rijPt, r, {color:m.tekst}));
+    y += (regels.length-1)*m.wikkel + m.naBestel;
+  }
+
+  /* productgegevens */
+  const groepen = SCHEMA.map(g=>{
+    const rijen=[];
+    g.velden.forEach(v=>{ const f=S.velden[v.id]; if(f && f.w.trim() && f.l.trim()) rijen.push(f); });
+    S.extra.forEach(e=>{ if(e.kop===g.kop && e.w.trim() && e.l.trim()) rijen.push(e); });
+    return {kop:g.kop, rijen};
+  }).filter(g=>g.rijen.length);
+
+  if(groepen.length){
+    sectiekop('Productgegevens');
+    groepen.forEach((g,i)=>{
+      if(i) y += m.groepGat - m.rij;
+      groepskop(g.kop);
+      g.rijen.forEach(r=> regel(r.l, r.w));
+      slotlijn();
+    });
+  }
+
+  /* --- de foto's tekenen: de onderzone, dan foto 1 op pagina 1 --- */
   if(['toepassing','detail1','detail2','afmetingen'].some(id=>vorm[id])){
-    let zone = onderzone(vorm, onderzoneBoven(y - M.lijnBoven, paginas.length===1 ? hoofd : null), onderGrens, false, heel);
+    let zone = onderzone(vorm, onderzoneBoven(y - m.lijnBoven, paginas.length===1 ? hoofd : null), onderGrens, false, heel);
     if(!zone){ nieuwePagina(false); zone = onderzone(vorm, y, onderGrens, true, heel); }
     Object.entries(zone.plek).forEach(([id, p])=>teken(beeld[id], p, id));
   }
@@ -1770,6 +1858,7 @@ function specialLeeg(){
   const kaal = leegBlad();
   if((S.titelVet||'') !== kaal.titelVet || (S.titelDun||'') !== kaal.titelDun) return false;
   if((S.artikelcode||'') !== kaal.artikelcode || (S.omschrijving||'').trim()) return false;
+  if(bladMerk(S) !== bladMerk(kaal)) return false;
   if(aantalBeelden() || (S.beelden||[]).length || (S.extra||[]).length) return false;
   return !Object.keys(S.velden||{}).some(k=> ((S.velden[k]||{}).w||'').toString().trim());
 }

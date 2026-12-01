@@ -52,6 +52,23 @@ const SCENARIOS = [
     }) },
   /* het voorbeeld uit het werkboek van de binnendienst; ?demo zet de datum zelf vast */
   { naam: 'lichtlijn', url: 'lichtlijn.html?demo', knop: '#llPreview' },
+  /* Een DLC-special met het voorbeeld van inside sales en twee getekende foto's (een
+     verloop op een canvas, dus elke keer dezelfde bytes): de tabel, de omschrijving en
+     het fotoraster in een keer. */
+  { naam: 'dlc', url: 'dlc.html', knop: '#btnPdf',
+    start: async (page) => page.evaluate(() => {
+      const foto = (b, h, kleur) => {
+        const c = document.createElement('canvas'); c.width = b; c.height = h;
+        const ctx = c.getContext('2d'), g = ctx.createLinearGradient(0, 0, b, h);
+        g.addColorStop(0, kleur); g.addColorStop(1, '#ffffff'); ctx.fillStyle = g; ctx.fillRect(0, 0, b, h);
+        return c.toDataURL('image/jpeg', 0.8);
+      };
+      S.titelDun = 'Norma Track';
+      Object.entries({merk: 'Voorbeeld', ip: 'IP 20', ik: '02', wattage: '15 W', lumen: '1500 lm', kelvin: '3000 K',
+        ugr: '<19', lengte: '300', breedte: '600', hoogte: '60'}).forEach(([k, w]) => { S.velden[k].w = w; });
+      S.hoofdfoto = foto(800, 600, '#3E8EDE'); S.toepassing = foto(900, 600, '#888888');
+      tekenPaneel(); plan();
+    }) },
   { naam: 'vergelijker', url: 'vergelijking.html', knop: '#btnPdf',
     start: async (page) => page.evaluate(() => {
       S.project = { nr: 'P-001', naam: 'Testproject', inst: 'Installateur BV', datum: '2026-08-20', lagen: ['BG'], type: 'nieuwbouw' };
