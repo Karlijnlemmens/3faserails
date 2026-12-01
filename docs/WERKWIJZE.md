@@ -86,7 +86,8 @@ werkboek van een collega eerst door `python3 tools/schoon-werkboek.py`.
 
 ## F. Een nieuwe tool begint met een opdracht
 
-Lichtlijn, intake en snoerenplan zijn nog placeholders. Elk begint met
+Intake en snoerenplan zijn nog placeholders (de lichtlijn is in december 2026 gebouwd
+op het oude systeem, naar `docs/OPDRACHT-lichtlijn.md`). Elk begint met
 `docs/OPDRACHT-<tool>.md` naar `docs/OPDRACHT-SJABLOON.md`: wat de binnendienst nu
 doet (met een echt voorbeeldbestand), wat de tool moet opleveren, de bronnen, wat
 "klaar" is, en wat er *niet* in komt. Pas als dat staat wordt er gebouwd. De

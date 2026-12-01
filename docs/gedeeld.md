@@ -59,6 +59,8 @@ Entry points: `ProjectOpslag.koppel({bewaar})` once at start-up; `ProjectOpslag.
 
 **`rail-figuren.js`** — `window.RAIL_FIGUREN`: the dimension drawings of the adapters and other rail articles, cut from `presenters/rail.js`. Loaded by `index.html` only, for the info icons behind "Adapters & overig".
 
+**`lichtlijn-data.js`** — `window.LICHTLIJN_DATA`: the article list of the PRX-Line lichtlijnsysteem per group (code, description, length, BU). Loaded by `lichtlijn.html` only; generated, see below.
+
 **`bandraster-beelden.js`** — `window.BANDRASTER_BEELDEN`: the photos per ceiling type, base fixture, optic, connection and plenum. Loaded by `bandrasters.html` only; the user supplied the set as it stands.
 
 **`merk/merk-data.js`** — `window.MERK_FONTS`, `window.MERK_LOGOS`, `window.MERK_BEELDEN`: the brand fonts, logos and cover images as base64. Never in a `<head>`: `PdfHuisstijl.merkData()` injects it when a PDF is made.
@@ -73,12 +75,13 @@ Entry points: `ProjectOpslag.koppel({bewaar})` once at start-up; `ProjectOpslag.
 | `rail-figuren.js` | `node tools/maak-rail-figuren.mjs` | `presenters/rail.js` |
 | `merk/merk-data.js` | `node tools/maak-merkbestanden.mjs` | the fonts and images in `merk/` |
 | `medewerker-fotos.js` | `node tools/maak-medewerker-fotos.mjs` | `docs/bronnen/medewerkers/` |
+| `lichtlijn-data.js` | `node tools/maak-lichtlijn-data.mjs` | `docs/bronnen/lichtlijn/artikellijst.csv` |
 | `catalogus-data.js` | `node tools/maak-catalogus-data.mjs` | `vergelijker/data/bron/catalogus.csv` + the inside-sales lists and `aanvullingen.csv` |
 | `armaturen-data.js` | `python3 vergelijker/bouw-armaturen-data.py` | `vergelijker/data/armaturen.json` (+ `families.json`) |
 | `vergelijking.html` | `python3 vergelijker/bouw-tool.py` | `vergelijker/index-template.html` + `vergelijker/data/` |
 | `fonts/` | `node tools/haal-schermfonts.mjs` | Google Fonts (dev machine only) |
 
-`armaturen-data.js`, `catalogus-data.js` and `vergelijking.html` carry a `bron-vingerafdruk` of their sources in the header; `tools/controleer-suite.mjs` (part of `node tools/controleer-alles.mjs`) recomputes it and fails when the generated file no longer matches. `tools/controleer-presenters.mjs` checks `presenters/` against `presenters-data.js`.
+`armaturen-data.js`, `catalogus-data.js`, `lichtlijn-data.js` and `vergelijking.html` carry a `bron-vingerafdruk` of their sources in the header; `tools/controleer-suite.mjs` (part of `node tools/controleer-alles.mjs`) recomputes it and fails when the generated file no longer matches. `tools/controleer-presenters.mjs` checks `presenters/` against `presenters-data.js`.
 
 ### Where to look
 

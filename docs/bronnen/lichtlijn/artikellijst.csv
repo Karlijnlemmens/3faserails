@@ -1,0 +1,320 @@
+groep;artikelcode;omschrijving;lengte_mm;bu
+draagprofielen;1027685;Voorbedraad draagprofiel 7-aderig 1528mm    (1 Unit);1528;
+draagprofielen;1027692;Voorbedraad draagprofiel 7-aderig 3056mm    (2 Units);3056;
+draagprofielen;1027708;Voorbedraad draagprofiel 7-aderig 4584mm    (3 Units);4584;
+elektrisch;1027715;Invoer draagprofiel incl. 25cm profiel (begin) 7-aderig;250;
+elektrisch;1027722;Afdekking draagprofiel incl. 25cm profiel (einde);250;
+elektrisch;1006406;Afsluitkap draagprofiel;0;
+elektrisch;1006376;Elektro feed-in 7-aderig (begin);0;
+elektrisch;1006390;Elektro feed-out 7-aderig (alleen nodig voor doorlussen);0;
+elektrisch;1007458-M1;Doorvoerstuk 7-aderig 540mm (fase onderbreking);540;
+elektrisch;1007472-M2;Middenvoeding 7-aderig 540mm 1/2 groepen (v.a.50m);540;
+montage;1006413;Bevestigingsklembeugel voor directe plafondmontage;;
+montage;1006444;Kettingophanging 2m + bevestigingsklembeugel (set);;
+montage;1006420;Staalkabelophanging 2m + bevestigingsklembeugel (set);;
+montage;1006437;Staalkabelophanging 4m + bevestigingsklembeugel (set);;
+montage;1088204;Damwandhaak hard verzinkte draad Ø 4.0mm;;
+montage;1044965;Verstelbare bevestigingsklembeugel ketting (4cm correctie);;
+modules;50120-O-L-DA;Pragmalux PRX-Line LED module 1528mm 60 W 8235lm 5000K 120D opaal DALI;1528;1
+modules;50120-O-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 W 8235lm 5000K 120D opaal DALI noodverlichting 3h 600lm;1528;1
+modules;65120-O-L-DA;Pragmalux PRX-Line LED module 1528mm 60 W 8235lm 6500K 120D opaal DALI;1528;1
+modules;65120-O-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 W 8235lm 6500K 120D opaal DALI noodverlichting 3h 600lm;1528;1
+modules;40120-O-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt 8235lm 4000k 120D opaal DALI;1528;1
+modules;40120-O-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt 8235lm 4000k 120D opaal DALI noodverlichting 3h 600lm;1528;1
+modules;30120-O-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 7650lm 3000k 120D opaal DALI;1528;1
+modules;30120-O-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 7650lm 3000k 120D opaal DALI noodverlichting 3h 600lm;1528;1
+modules;40120-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 8235 lumen 4000k 120 gr. DALI;1528;1
+modules;40120-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 8235 lumen 4000k 120 gr. DALI noodverlichting 3h 600lm;1528;1
+modules;30D25-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 8500lm 3000k asymmetrisch dubbel 25D DALI;1528;1
+modules;30D25-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 8500lm 3000k asymmetrisch dubbel 25D DALI noodverlichting 3h 600lm;1528;1
+modules;4030-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150 lumen 4000k 30 gr. DALI;1528;1
+modules;4030-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150 lumen 4000k 30 gr. DALI noodverlichting 3h 600lm;1528;1
+modules;4060-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150 lumen 4000k 60 gr. DALI;1528;1
+modules;4060-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150 lumen 4000k 60 gr. DALI noodverlichting 3h 600lm;1528;1
+modules;4090-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150 lumen 4000k 90 gr. DALI;1528;1
+modules;4090-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150 lumen 4000k 90 gr. DALI noodverlichting 3h 600lm;1528;1
+modules;40D25-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150lm 4000k asymmetrisch dubbel 25D DALI;1528;1
+modules;40D25-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150lm 4000k asymmetrisch dubbel 25D DALI noodverlichting 3h 600lm;1528;1
+modules;50D25-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150lm 5000k asymmetrisch dubbel 25D DALI;1528;1
+modules;50D25-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150lm 5000k asymmetrisch dubbel 25D DALI noodverlichting 3h 600lm;1528;1
+modules;65D25-L-DA;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150lm 6500k asymmetrisch dubbel 25D DALI;1528;1
+modules;65D25-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60 Watt max 9150lm 6500k asymmetrisch dubbel 25D DALI noodverlichting 3h 600lm;1528;1
+modules;50120-O-L-N;Pragmalux PRX-Line LED module 1528mm 60-32 W 8235 lumen 5000K 120D opaal noodverlichting 3h 600lm;1528;1
+modules;65120-O-L;Pragmalux PRX-Line LED module 1528mm 60-32 W 8235 lumen 6500K 120D opaal;1528;1
+modules;65120-O-L-N;Pragmalux PRX-Line LED module 1528mm 60-32 W 8235 lumen 6500K 120D opaal noodverlichting 3h 600lm;1528;1
+modules;40120-O-L;Pragmalux PRX-Line LED module 1528mm 60-32W 8235 lumen 4000k 120D opaal;1528;1
+modules;40120-O-L-N;Pragmalux PRX-Line LED module 1528mm 60-32W 8235 lumen 4000k 120D opaal noodverlichting 3h 600lm;1528;1
+modules;30120-O-L;Pragmalux PRX-Line LED module 1528mm 60-32W max 7650 lumen 3000k 120D opaal;1528;1
+modules;30120-O-L-N;Pragmalux PRX-Line LED module 1528mm 60-32W max 7650 lumen 3000k 120D opaal noodverlichting 3h 600lm;1528;1
+modules;30D25-L;Pragmalux PRX-Line LED module 1528mm 60-32W max 8500 lumen 3000k asymmetrisch dubbel 25D;1528;1
+modules;30D25-L-N;Pragmalux PRX-Line LED module 1528mm 60-32W max 8500 lumen 3000k asymmetrisch dubbel 25D noodverlichting 3h 600lm;1528;1
+modules;40D25-L;Pragmalux PRX-Line LED module 1528mm 60-32W max 9150 lumen 4000k asymmetrisch dubbel 25D;1528;1
+modules;40D25-L-N;Pragmalux PRX-Line LED module 1528mm 60-32W max 9150 lumen 4000k asymmetrisch dubbel 25D noodverlichting 3h 600lm;1528;1
+modules;50D25-L;Pragmalux PRX-Line LED module 1528mm 60-32W max 9150 lumen 5000k asymmetrisch dubbel 25D;1528;1
+modules;50D25-L-N;Pragmalux PRX-Line LED module 1528mm 60-32W max 9150 lumen 5000k asymmetrisch dubbel 25D noodverlichting 3h 600lm;1528;1
+modules;65D25-L;Pragmalux PRX-Line LED module 1528mm 60-32W max 9150 lumen 6500k asymmetrisch dubbel 25D;1528;1
+modules;65D25-L-N;Pragmalux PRX-Line LED module 1528mm 60-32W max 9150 lumen 6500k asymmetrisch dubbel 25D noodverlichting 3h 600lm;1528;1
+modules;30120-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 8235lm 3000k 120D DALI;1528;1
+modules;30120-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 8235lm 3000k 120D DALI noodverlichting 3h 600lm;1528;1
+modules;50120-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 8235lm 5000K 120D DALI;1528;1
+modules;50120-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 8235lm 5000K 120D DALI noodverlichting 3h 600lm;1528;1
+modules;65120-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 8235lm 6500K 120D DALI;1528;1
+modules;65120-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 8235lm 6500K 120D DALI noodverlichting 3h 600lm;1528;1
+modules;3030-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 3000k 30D DALI;1528;1
+modules;3030-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 3000k 30D DALI noodverlichting 3h 600lm;1528;1
+modules;3060-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 3000k 60D DALI;1528;1
+modules;3060-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 3000k 60D DALI noodverlichting 3h 600lm;1528;1
+modules;3090-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 3000k 90D DALI;1528;1
+modules;3090-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 3000k 90D DALI noodverlichting 3h 600lm;1528;1
+modules;3015-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 3000k asymmetrisch Links 15D DALI;1528;1
+modules;3015-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 3000k asymmetrisch Links 15D DALI noodverlichting 3h 600lm;1528;1
+modules;4015-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 4000K asymmetrisch Links 15D DALI;1528;1
+modules;4015-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 4000K asymmetrisch Links 15D DALI noodverlichting 3h 600lm;1528;1
+modules;5030-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 5000K 30D DALI;1528;1
+modules;5030-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 5000K 30D DALI noodverlichting 3h 600lm;1528;1
+modules;5060-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 5000K 60D DALI;1528;1
+modules;5060-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 5000K 60D DALI noodverlichting 3h 600lm;1528;1
+modules;5090-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 5000K 90D DALI;1528;1
+modules;5090-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 5000K 90D DALI noodverlichting 3h 600lm;1528;1
+modules;5015-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 5000K asymetrisch Links 15D DALI;1528;1
+modules;5015-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 5000K asymetrisch Links 15D DALI noodverlichting 3h 600lm;1528;1
+modules;6530-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 6500K 30D DALI;1528;1
+modules;6530-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 6500K 30D DALI noodverlichting 3h 600lm;1528;1
+modules;6560-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 6500K 60D DALI;1528;1
+modules;6560-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 6500K 60D DALI noodverlichting 3h 600lm;1528;1
+modules;6590-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 6500K 90D DALI;1528;1
+modules;6590-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 6500K 90D DALI noodverlichting 3h 600lm;1528;1
+modules;6515-L-DA;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 6500K asymetrisch Links 15D DALI;1528;1
+modules;6515-L-DA-N;Pragmalux PRX-Line LED module 1528mm 60W 9150lm 6500K asymetrisch Links 15D DALI noodverlichting 3h 600lm;1528;1
+modules;50120-O-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 W max 8235 lumen 5000K 120 gr opaal;1528;1
+modules;40120-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 Watt max 8235 lumen 4000k 120 gr.;1528;1
+modules;40120-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 Watt max 8235 lumen 4000k 120 gr. noodverlichting 3h 600lm;1528;1
+modules;4030-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 Watt max 9150 lumen 4000k 30 gr.;1528;1
+modules;4030-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 Watt max 9150 lumen 4000k 30 gr. noodverlichting 3h 600lm;1528;1
+modules;4060-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 Watt max 9150 lumen 4000k 60 gr.;1528;1
+modules;4060-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 Watt max 9150 lumen 4000k 60 gr. noodverlichting 3h 600lm;1528;1
+modules;4090-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 Watt max 9150 lumen 4000k 90 gr.;1528;1
+modules;4090-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32 Watt max 9150 lumen 4000k 90 gr. noodverlichting 3h 600lm;1528;1
+modules;65120-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 8235-4392lm 6500K 120D;1528;1
+modules;65120-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 8235-4392lm 6500K 120D noodverlichting 3h 600lm;1528;1
+modules;30120-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 8235lm 3000k 120D;1528;1
+modules;30120-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 8235lm 3000k 120D noodverlichting 3h 600lm;1528;1
+modules;50120-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 8235lm 5000K 120D;1528;1
+modules;50120-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 8235lm 5000K 120D noodverlichting 3h 600lm;1528;1
+modules;4015-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 4000K asymmetrisch Links 15D;1528;1
+modules;4015-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 4000K asymmetrisch Links 15D noodverlichting 3h 600lm;1528;1
+modules;6530-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 6500K 30D;1528;1
+modules;6530-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 6500K 30D noodverlichting 3h 600lm;1528;1
+modules;6560-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 6500K 60D;1528;1
+modules;6560-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 6500K 60D noodverlichting 3h 600lm;1528;1
+modules;6590-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 6500K 90D;1528;1
+modules;6590-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 6500K 90D noodverlichting 3h 600lm;1528;1
+modules;6515-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 6500K asymetrisch Links 15D;1528;1
+modules;6515-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150-4880lm 6500K asymetrisch Links 15D noodverlichting 3h 600lm;1528;1
+modules;3030-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 3000k 30D;1528;1
+modules;3030-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 3000k 30D noodverlichting 3h 600lm;1528;1
+modules;3060-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 3000k 60D;1528;1
+modules;3060-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 3000k 60D noodverlichting 3h 600lm;1528;1
+modules;3090-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 3000k 90D;1528;1
+modules;3090-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 3000k 90D noodverlichting 3h 600lm;1528;1
+modules;3015-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 3000k asymmetrisch Links 15D;1528;1
+modules;3015-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 3000k asymmetrisch Links 15D noodverlichting 3h 600lm;1528;1
+modules;5030-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 5000K 30D;1528;1
+modules;5030-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 5000K 30D noodverlichting 3h 600lm;1528;1
+modules;5060-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 5000K 60D;1528;1
+modules;5060-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 5000K 60D noodverlichting 3h 600lm;1528;1
+modules;5090-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 5000K 90D;1528;1
+modules;5090-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 5000K 90D noodverlichting 3h 600lm;1528;1
+modules;5015-L;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 5000K asymetrisch Links 15D;1528;1
+modules;5015-L-N;Pragmalux PRX-Line LED module 1528mm dipswitch 60-32W 9150lm 5000K asymetrisch Links 15D noodverlichting 3h 600lm;1528;1
+modules;30120-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 16400lm 3000K 120D DALI;2039;=1+(1/3)
+modules;30120-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 16400lm 3000K 120D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;3030-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 16400lm 3000K 30D DALI;2039;=1+(1/3)
+modules;3030-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 16400lm 3000K 30D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;3060-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 16400lm 3000K 60D DALI;2039;=1+(1/3)
+modules;3060-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 16400lm 3000K 60D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;3090-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 16400lm 3000K 90D DALI;2039;=1+(1/3)
+modules;3090-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 16400lm 3000K 90D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;40120-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 4000K 120D DALI;2039;=1+(1/3)
+modules;40120-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 4000K 120D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;4030-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 4000K 30D DALI;2039;=1+(1/3)
+modules;4030-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 4000K 30D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;4060-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 4000K 60D DALI;2039;=1+(1/3)
+modules;4060-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 4000K 60D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;4090-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 4000K 90D DALI;2039;=1+(1/3)
+modules;4090-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 4000K 90D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;50120-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 5000K 120D DALI;2039;=1+(1/3)
+modules;50120-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 5000K 120D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;5030-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 5000K 30D DALI;2039;=1+(1/3)
+modules;5030-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 5000K 30D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;5060-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 5000K 60D DALI;2039;=1+(1/3)
+modules;5060-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 5000K 60D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;5090-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 5000K 90D DALI;2039;=1+(1/3)
+modules;5090-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 5000K 90D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;65120-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 6500K 120D DALI;2039;=1+(1/3)
+modules;65120-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 6500K 120D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;6530-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 6500K 30D DALI;2039;=1+(1/3)
+modules;6530-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 6500K 30D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;6560-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 6500K 60D DALI;2039;=1+(1/3)
+modules;6560-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 6500K 60D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;6590-UO-L-DA;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 6500K 90D DALI;2039;=1+(1/3)
+modules;6590-UO-L-DA-N;Pragmalux PRX-Line UO LED module-wit 2039mm 110W max 17500lm 6500K 90D DALI noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;30120-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 17000-13000lm 3000K 120D;2039;=1+(1/3)
+modules;30120-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 17000-13000lm 3000K 120D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;3030-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 17000-13000lm 3000K 30D;2039;=1+(1/3)
+modules;3030-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 17000-13000lm 3000K 30D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;3060-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 17000-13000lm 3000K 60D;2039;=1+(1/3)
+modules;3060-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 17000-13000lm 3000K 60D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;3090-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 17000-13000lm 3000K 90D;2039;=1+(1/3)
+modules;3090-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 17000-13000lm 3000K 90D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;40120-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 4000K 120D;2039;=1+(1/3)
+modules;40120-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 4000K 120D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;4030-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 4000K 30D;2039;=1+(1/3)
+modules;4030-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 4000K 30D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;4060-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 4000K 60D;2039;=1+(1/3)
+modules;4060-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 4000K 60D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;4090-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 4000K 90D;2039;=1+(1/3)
+modules;4090-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 4000K 90D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;50120-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 5000K 120D;2039;=1+(1/3)
+modules;50120-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 5000K 120D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;5030-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 5000K 30D;2039;=1+(1/3)
+modules;5030-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 5000K 30D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;5060-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 5000K 60D;2039;=1+(1/3)
+modules;5060-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 5000K 60D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;5090-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 5000K 90D;2039;=1+(1/3)
+modules;5090-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 5000K 90D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;65120-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 6500K 120D;2039;=1+(1/3)
+modules;65120-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 6500K 120D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;6530-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 6500K 30D;2039;=1+(1/3)
+modules;6530-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 6500K 30D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;6560-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 6500K 60D;2039;=1+(1/3)
+modules;6560-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 6500K 60D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;6590-UO-L;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 6500K 90D;2039;=1+(1/3)
+modules;6590-UO-L-N;Pragmalux PRX-Line UO LED module-wit 2039mm dipswitch 115-83W 18000-14000lm 6500K 90D noodverlichting 3h 600lm;2039;=1+(1/3)
+modules;30120-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K 120D DALI;1528;1
+modules;30120-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K 120D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;30120-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K 120D;1528;1
+modules;30120-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K 120D +noodmodule HO 1uur zelftest;1528;1
+modules;30120-O-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 11400-3345Lm 3000K 120D opaal DALI;1528;1
+modules;30120-O-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 11400-3345Lm 3000K 120D opaal DALI +noodmodule HO 1uur zelftest;1528;1
+modules;3015-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K asymmetrisch Links 15D DALI;1528;1
+modules;3015-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K asymmetrisch Links 15D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;3015-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K asymmetrisch Links 15D;1528;1
+modules;3015-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K asymmetrisch Links 15D +noodmodule HO 1uur zelftest;1528;1
+modules;3030-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K 30D DALI;1528;1
+modules;3030-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K 30D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;3030-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K 30D;1528;1
+modules;3030-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K 30D +noodmodule HO 1uur zelftest;1528;1
+modules;3060-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K 60D DALI;1528;1
+modules;3060-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K 60D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;3060-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K 60D;1528;1
+modules;3060-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K 60D +noodmodule HO 1uur zelftest;1528;1
+modules;3090-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K 90D DALI;1528;1
+modules;3090-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K 90D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;3090-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K 90D;1528;1
+modules;3090-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12000-3520Lm 3000K 90D +noodmodule HO 1uur zelftest;1528;1
+modules;30D25-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K asymmetrisch dubbel 25D DALI;1528;1
+modules;30D25-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K asymmetrisch dubbel 25D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;30D25-L-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K asymmetrisch dubbel 25D;1528;1
+modules;30D25-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12000-3520Lm 3000K asymmetrisch dubbel 25D +noodmodule HO 1uur zelftest;1528;1
+modules;40120-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 120D gr. DALI;1528;1
+modules;40120-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 120D gr. DALI +noodmodule HO 1uur zelftest;1528;1
+modules;40120-L-DA-HO-TN;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 120D gr. DALI Tridonic noodmodule HO 1 uur manueel 600lm;1528;1
+modules;40120-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 120D gr.;1528;1
+modules;40120-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 120D + noodmodule HO 1uur zelftest;1528;1
+modules;40120-L-HO-PN;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785lm 4000K 120D Philips noodverlichting 3h 600lm;1528;1
+modules;40120-L-HO-TN;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 120D gr. Tridonic noodmodule HO 1 uur manueel 600lm;1528;1
+modules;40120-O-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 11850-3475Lm 4000K 120D opaal DALI;1528;1
+modules;40120-O-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 11850-3475Lm 4000K 120D opaal DALI +noodmodule HO 1uur zelftest;1528;1
+modules;4015-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K asymmetrisch Links 15D DALI;1528;1
+modules;4015-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K asymmetrisch Links 15D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;4015-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K asymmetrisch Links 15D;1528;1
+modules;4015-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K asymmetrisch Links 15D +noodmodule HO 1uur zelftest;1528;1
+modules;4030-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 30D gr. DALI;1528;1
+modules;4030-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 30D gr. DALI +noodmodule HO 1uur zelftest;1528;1
+modules;4030-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 30D gr.;1528;1
+modules;4030-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 30D gr. +noodmodule HO 1uur zelftest;1528;1
+modules;4060-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 60D gr. DALI;1528;1
+modules;4060-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 60D gr. DALI +noodmodule HO 1uur zelftest;1528;1
+modules;4060-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 60D gr.;1528;1
+modules;4060-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 60D gr. +noodmodule HO 1uur zelftest;1528;1
+modules;4060-L-HO-TN;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 60D gr. Tridonic noodmodule HO 1 uur manueel 600lm;1528;1
+modules;4090-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 90D gr. DALI;1528;1
+modules;4090-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K 90D gr. DALI +noodmodule HO 1uur zelftest;1528;1
+modules;4090-L-G-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm Geel 90D gr.;1528;1
+modules;4090-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 90D gr.;1528;1
+modules;4090-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 90D gr. + noodmodule HO 1uur zelftest;1528;1
+modules;4090-L-HO-PN;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 90D Philips noodverlichting 3h 600lm;1528;1
+modules;4090-L-HO-TN;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 4000K 90D gr. Tridonic noodmodule HO 1 uur manueel 600lm;1528;1
+modules;40D25-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K asymmetrisch dubbel 25D DALI;1528;1
+modules;40D25-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K asymmetrisch dubbel 25D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;40D25-L-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K asymmetrisch dubbel 25D;1528;1
+modules;40D25-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 4000K asymmetrisch dubbel 25D +noodmodule HO 1uur zelftest;1528;1
+modules;50120-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K 120D DALI;1528;1
+modules;50120-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K 120D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;50120-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K 120D;1528;1
+modules;50120-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K 120D +noodmodule HO 1uur zelftest;1528;1
+modules;50120-O-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 11850-3475Lm 5000K 120D opaal DALI;1528;1
+modules;50120-O-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 11850-3475Lm 5000K 120D opaal DALI +noodmodule HO 1uur zelftest;1528;1
+modules;5015-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K asymetrisch Links 15D DALI;1528;1
+modules;5015-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K asymetrisch Links 15D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;5015-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K asymetrisch Links 15D;1528;1
+modules;5015-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K asymetrisch Links 15D +noodmodule HO 1uur zelftest;1528;1
+modules;5030-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K 30D DALI;1528;1
+modules;5030-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K 30D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;5030-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K 30D;1528;1
+modules;5030-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K 30D +noodmodule HO 1uur zelftest;1528;1
+modules;5060-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K 60D DALI;1528;1
+modules;5060-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K 60D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;5060-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K 60D;1528;1
+modules;5060-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K 60D +noodmodule HO 1uur zelftest;1528;1
+modules;5090-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K 90D DALI;1528;1
+modules;5090-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K 90D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;5090-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K 90D;1528;1
+modules;5090-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 5000K 90D +noodmodule HO 1uur zelftest;1528;1
+modules;50D25-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K asymmetrisch dubbel 25D DALI;1528;1
+modules;50D25-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K asymmetrisch dubbel 25D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;50D25-L-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K asymmetrisch dubbel 25D;1528;1
+modules;50D25-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 5000K asymmetrisch dubbel 25D +noodmodule HO 1uur zelftest;1528;1
+modules;65120-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K 120D DALI;1528;1
+modules;65120-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K 120D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;65120-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K 120D;1528;1
+modules;65120-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K 120D +noodmodule HO 1uur zelftest;1528;1
+modules;65120-O-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 11850-3475Lm 6500K 120D opaal DALI;1528;1
+modules;65120-O-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 11850-3475Lm 6500K 120D opaal DALI +noodmodule HO 1uur zelftest;1528;1
+modules;6515-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K asymetrisch Links 15D DALI;1528;1
+modules;6515-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K asymetrisch Links 15D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;6515-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K asymetrisch Links 15D;1528;1
+modules;6515-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K asymetrisch Links 15D +noodmodule HO 1uur zelftest;1528;1
+modules;6530-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K 30D DALI;1528;1
+modules;6530-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K 30D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;6530-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K 30D;1528;1
+modules;6530-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K 30D +noodmodule HO 1uur zelftest;1528;1
+modules;6560-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K 60D DALI;1528;1
+modules;6560-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K 60D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;6560-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K 60D;1528;1
+modules;6560-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K 60D +noodmodule HO 1uur zelftest;1528;1
+modules;6590-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K 90D DALI;1528;1
+modules;6590-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K 90D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;6590-L-HO;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K 90D;1528;1
+modules;6590-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm dipswitch 75-22W 12900-3785Lm 6500K 90D +noodmodule HO 1uur zelftest;1528;1
+modules;65D25-L-DA-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K asymmetrisch dubbel 25D DALI;1528;1
+modules;65D25-L-DA-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K asymmetrisch dubbel 25D DALI +noodmodule HO 1uur zelftest;1528;1
+modules;65D25-L-HO;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K asymmetrisch dubbel 25D;1528;1
+modules;65D25-L-HO-NA;Pragmalux PRX-Line LED module HO 1528mm 75-22W 12900-3785Lm 6500K asymmetrisch dubbel 25D +noodmodule HO 1uur zelftest;1528;1
+modules;30120-O-L-HO;Pragmalux PRX-Line LED module 1528mm 75-22W 11400-3345Lm 3000K 120D opaal;1528;1
+modules;30120-O-L-HO-NA;Pragmalux PRX-Line LED module 1528mm 75-22W 11400-3345Lm 3000K 120D opaal +noodmodule 1uur zelftest;1528;1
+modules;40120-O-L-HO;Pragmalux PRX-Line LED module 1528mm 75-22W 11850-3475Lm 4000K 120D opaal;1528;1
+modules;40120-O-L-HO-NA;Pragmalux PRX-Line LED module 1528mm 75-22W 11850-3475Lm 4000K 120D opaal +noodmodule 1uur zelftest;1528;1
+modules;50120-O-L-HO;Pragmalux PRX-Line LED module 1528mm 75-22W  11850-3475Lm 5000K 120D opaal;1528;1
+modules;50120-O-L-HO-NA;Pragmalux PRX-Line LED module 1528mm 75-22W 11850-3475Lm 5000K 120D opaal +noodmodule 1uur zelftest;1528;1
+modules;65120-O-L-HO;Pragmalux PRX-Line LED module 1528mm 75-22W 11850-3475Lm 6500K 120D opaal;1528;1
+modules;65120-O-L-HO-NA;Pragmalux PRX-Line LED module 1528mm 75-22W 11850-3475Lm 6500K 120D opaal +noodmodule 1uur zelftest;1528;1
+blindplaten;1006314;Kunststof Blindplaatafdekking (1-unit);1528;1
+blindplaten;1036342;Kunststof Blindplaatafdekking 505mm (0.5 Units);505;1/3
+blindplaten;1006321;Kunststof Blindplaatafdekking 1015mm (0.5 Units);1015;2/3
+blindplaten;1005065;Aluminium Blindplaatafdekking (1-unit);1528;1
+sensoren_nood;1005065-M;Pragmalux Blindplaat + Maximus;1528;
+sensoren_nood;1005065-EB;Pragmalux Blindplaat + Esylux Basic 360i/24;1528;
+sensoren_nood;1005065-ED;Pragmalux Blindplaat + Esylux DUO DALI;1528;
+sensoren_nood;1005065-ES;Pragmalux Blindplaat + Esylux Slave;1528;

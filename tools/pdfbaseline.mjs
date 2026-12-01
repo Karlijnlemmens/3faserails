@@ -50,6 +50,8 @@ const SCENARIOS = [
       document.getElementById('abProjNr').value = st.projNr;
       buildArmList(); updateSummary();
     }) },
+  /* het voorbeeld uit het werkboek van de binnendienst; ?demo zet de datum zelf vast */
+  { naam: 'lichtlijn', url: 'lichtlijn.html?demo', knop: '#llPreview' },
   { naam: 'vergelijker', url: 'vergelijking.html', knop: '#btnPdf',
     start: async (page) => page.evaluate(() => {
       S.project = { nr: 'P-001', naam: 'Testproject', inst: 'Installateur BV', datum: '2026-08-20', lagen: ['BG'], type: 'nieuwbouw' };

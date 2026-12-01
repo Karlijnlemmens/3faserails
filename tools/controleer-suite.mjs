@@ -14,7 +14,8 @@
  *   4. niemand haalt nog iets van het netwerk (geen http(s) in een src/href);
  *   5. de gedeelde scripts worden overal ingeladen waar ze gebruikt worden;
  *   6. de GROEPEN-tabel van maak-presenters.mjs kent elke groep uit armatuur-groepen.js;
- *   7. armaturen-data.js en vergelijking.html zijn gebouwd uit de huidige bronnen.
+ *   7. armaturen-data.js, catalogus-data.js, lichtlijn-data.js en vergelijking.html zijn
+ *      gebouwd uit de huidige bronnen.
  *
  * Eindigt met afsluitcode 1 als er iets niet klopt. Geen pakketten nodig, alleen Node.
  */
@@ -248,6 +249,8 @@ PAGINAS.forEach(p => {
                           ['opbouwarmaturen.csv', 'vergelijker/data/bron/opbouwarmaturen.csv'],
                           ['noodverlichting-skyline.csv', 'vergelijker/data/bron/noodverlichting-skyline.csv'],
                           ['aanvullingen.csv', 'vergelijker/data/bron/aanvullingen.csv'], 'node tools/maak-catalogus-data.mjs'],
+    /* de artikellijst van het lichtlijnsysteem, uit het rekenwerkboek van de binnendienst */
+    'lichtlijn-data.js': [['artikellijst.csv', 'docs/bronnen/lichtlijn/artikellijst.csv'], 'node tools/maak-lichtlijn-data.mjs'],
   };
   for(const [bestand, lijst] of Object.entries(bronnen)){
     const kop = lees(bestand).slice(0, 2000);

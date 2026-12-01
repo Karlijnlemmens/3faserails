@@ -31,3 +31,7 @@ verzameld uit de docs en uit "Nog vast te leggen" in de code.*
 | 21 | vergelijker | WP6.4: productdata los laden (`armaturen-data.js`) in plaats van ingebakken — een opgeslagen project toont dan de *huidige* catalogus, niet die van het moment van opslaan | gebruiker beslist | ingebakken; een opgeslagen project is 1,8 MB |
 | 22 | vergelijker | 14 families zonder lichtstroom in de prijslijst (LED-strips, modules, spots) | prijslijst | bekend en toegestaan in `controleer-alles` (`DATA_BEKEND = 14`) |
 | 23 | presenters | Vier presenters boven 2 MB (ag34 4,6 MB, ag58 3,0, ag54 2,1, ag114 2,1) maken een boek zwaar; comprimeren kan alleen met de bron-PDF's | binnendienst (bron-PDF's) | `pdf-verkleinen.js` houdt het boek onder 10 MB |
+| 24 | lichtlijn | Montagepunten: het werkboek rekent lengte/2 + 1 en de collega rondde 20,35 af naar 20; de tool rondt naar boven (21) omdat het kennisblad "minstens één per 2 m" zegt | binnendienst | naar boven afgerond, het verschil staat in `docs/lichtlijn.md` |
+| 25 | lichtlijn | De "extra montagekit" bij een module met nood (familieblad, vanwege het gewicht): welk artikel is dat? | Pragmalux | de tool telt één extra set van de gekozen montage per noodmodule |
+| 26 | lichtlijn | De UO/Highlum-modules (2039 mm) en de blindplaten van 505 en 1015 mm: welke combinaties zijn toegestaan? Het configuratieblad toont er twee | Pragmalux / binnendienst | niet aan te kiezen |
+| 27 | lichtlijn | Het nieuwe lichtlijnsysteem: artikellijst, maten en regels | binnendienst / leverancier | de tool rekent met de PRX-Line |

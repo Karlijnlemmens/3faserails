@@ -2933,6 +2933,113 @@ function is(wat, gekregen, verwacht){
   is('koude opbouw in de PDF', r.montageTekst({wijze:'koud'}), 'Koude opbouw, de rail direct tegen het plafond, zonder montagemateriaal');
 }
 
+/* ======================= lichtlijn: het voorbeeld uit het werkboek ======================= */
+{
+  /* December 2026: de lichtlijntool rekent wat de binnendienst tot nu toe met de hand deed
+     in Lichtlijn_Materialen_V6 (docs/bronnen/lichtlijn/). De artikellijst komt uit
+     lichtlijn-data.js; de rekenkern knippen we uit lichtlijn.html. */
+  const venster = {};
+  runInNewContext(readFileSync(join(root, 'lichtlijn-data.js'), 'utf8'), {window: venster});
+  globalThis.__lichtlijnData = venster.LICHTLIJN_DATA;
+  const m = await laadUit('lichtlijn.html',
+    ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
+     'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN',
+     'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
+     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde', 'projectArtikelen',
+     'lijnMeldingen', 'mTekst', 'lijnRijen'],
+    'const DATA = globalThis.__lichtlijnData;');
+  delete globalThis.__lichtlijnData;
+  console.log('\nlichtlijn: het voorbeeld uit het werkboek');
+
+  /* Het voorbeeld (voorbeeld-berekening.csv): ruimte A twee lijnen L1/L2 van 25 BU om en
+     om met module 40120-L-HO en drie Maximus-sensoren, ruimte B een lijn L3 van 16 BU met
+     40120-O-L op een armatuur per twee blindplaten en drie Maximus-sensoren; ketting 2 m
+     met verstelbare beugel en damwandhaak. */
+  const lijnA = Object.assign(m.leegLijn(), {ruimte:'A', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true,
+    module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}, sensoren:{3:'M', 11:'M', 19:'M'}});
+  const lijnB = Object.assign(m.leegLijn(), {ruimte:'B', aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true,
+    module:{kelvin:'40', bundel:'120', opaal:true, dali:false, ho:false, code:''}, sensoren:{1:'M', 7:'M', 13:'M'}});
+  const A = m.lijnOpbouw(lijnA), B = m.lijnOpbouw(lijnB);
+  const tel = (ob, f) => ob.posities.filter(f).length;
+  const profielen = ob => ob.profielen.map(p => p.bu).join('');
+  is('L1: 25 BU in 38,7 m, precies vol', [A.n, A.lengteMm, A.rest], [25, 38700, 0]);
+  is('L1: 13 armaturen, 9 blindplaten, 3 met sensor', [tel(A, p => p.soort === 'module'), tel(A, p => p.soort === 'blind' && !p.sensor), tel(A, p => p.sensor)], [13, 9, 3]);
+  is('L1: acht profielen van 3 BU en een van 1 BU, zoals in het werkboek', profielen(A), '333333331');
+  is('L3: 16 BU in 24,95 m, 6 armaturen op 7 + 3 blindplaten', [B.n, tel(B, p => p.soort === 'module'), tel(B, p => p.soort === 'blind' && !p.sensor), tel(B, p => p.sensor)], [16, 6, 7, 3]);
+  is('L3: vijf profielen van 3 BU en een van 1 BU', profielen(B), '333331');
+  /* De montagepunten: het werkboek rekent lengte/2 + 1 (20,35 en 13,47) en de collega nam
+     20 en 13; de tool rondt naar boven (minstens een per 2 m), dus 21 en 14 - het enige
+     verschil met het werkboek, zie docs/lichtlijn.md en docs/OPEN-PUNTEN.md. */
+  is('montagepunten: ceil(lengte/2) + 1', [A.montagepunten, B.montagepunten], [21, 14]);
+  is('montagepunten liggen van begin tot eind, gelijk verdeeld', [A.montagePlekken[0], A.montagePlekken[20], A.montagePlekken[1]], [0, 38700, 1935]);
+
+  /* Het hele project: de totalen uit kolom Totaal van het werkboek, de montage uitgezonderd. */
+  const pa = m.projectArtikelen([lijnA, lijnB]);
+  const aantal = code => (pa.totaal.find(a => a.code === code) || {}).aantal || 0;
+  const werkboek = {'1027685':3, '1027708':21, '1027692':0, '1027715':3, '1027722':3, '40120-L-HO':26, '40120-O-L':6, '1006314':25, '1005065-M':9};
+  is('het werkboek: profielen, invoer, afdekking, modules, blindplaten en sensoren', Object.keys(werkboek).map(aantal), Object.values(werkboek));
+  is('montage per punt: set, verstelbare beugel en damwandhaak (werkboek 53 met 20/20/13)', [aantal('1006444'), aantal('1044965'), aantal('1088204')], [56, 56, 56]);
+  is('per ruimte: A twee lijnen, B een', pa.ruimtes.map(r => [r.naam, r.lijnen.reduce((s, l) => s + l.keer, 0)]), [['A', 2], ['B', 1]]);
+  is('de volgorde van de bestellijst volgt de groepen van het werkboek', pa.totaal.map(a => a.groep).filter((g, i, l) => l.indexOf(g) === i),
+    ['draagprofielen', 'elektrisch', 'modules', 'blindplaten', 'sensoren_nood', 'montage']);
+  /* de BU-check van het werkboek: profielen = modules + blindplaten */
+  const buProf = ob => ob.profielen.reduce((s, p) => s + p.bu, 0);
+  is('check: BU profielen = BU modules + blindplaten', [buProf(A), buProf(B)], [A.posities.length, B.posities.length]);
+
+  /* ---- de regels ---- */
+  const ob = (l, extra) => m.lijnOpbouw(Object.assign(m.leegLijn(), l, extra || {}));
+  is('aan beide uiteinden een armatuur: om en om is oneven (24 BU beschikbaar -> 23)', ob({lengte:'37,2', patroon:'half'}).n, 23);
+  is('1 op 2: 1 modulo 3 (24 BU -> 22; 25 -> 25)', [ob({lengte:'37,2', patroon:'derde'}).n, ob({lengte:'38,7', patroon:'derde'}).n], [22, 25]);
+  is('1 op 3: 1 modulo 4 (25 BU -> 25; 24 -> 21)', [ob({lengte:'38,7', patroon:'kwart'}).n, ob({lengte:'37,2', patroon:'kwart'}).n], [25, 21]);
+  is('vol: alles een armatuur', ob({lengte:'10', patroon:'vol'}).posities.map(p => p.soort[0]).join(''), 'mmmmmm');
+  is('te kort, of geen lengte: n = 0 met een reden', [ob({lengte:'1,5'}).n, !!ob({lengte:'1,5'}).fout, ob({lengte:''}).n, !!ob({lengte:''}).fout], [0, true, 0, true]);
+  is('zelfbouw: geen 2 x 25 cm, dus 25 BU in 38,2 m', [ob({lengte:'38,2', aansluiting:'zelfbouw'}).n, ob({lengte:'38,2'}).n], [25, 23]);
+  const zb = Object.assign(m.leegLijn(), {lengte:'10', aansluiting:'zelfbouw', doorlussen:true});
+  is('zelfbouw: feed-in, afsluitkap en bij doorlussen de feed-out', m.lijnArtikelen(zb).filter(a => a.groep === 'elektrisch').map(a => a.code).sort(), ['1006376', '1006390', '1006406']);
+  is('plug & play: invoer en afdekking', m.lijnArtikelen(Object.assign(m.leegLijn(), {lengte:'10'})).filter(a => a.groep === 'elektrisch').map(a => a.code).sort(), ['1027715', '1027722']);
+
+  /* nood: de module wordt zijn noodvariant, -N waar die bestaat en -NA bij de HO-modules */
+  is('noodvariant: -N, bij HO -NA, en niets als hij er niet is', [m.noodCode('40120-O-L'), m.noodCode('40120-L-HO'), m.noodCode('40120-L-DA'), m.noodCode('bestaat-niet')],
+    ['40120-O-L-N', '40120-L-HO-NA', '40120-L-DA-N', null]);
+  const metNood = ob({lengte:'38,7', patroon:'half', nood:[0, 24, 1], module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}});
+  is('nood op positie 1 en 25; op een blindplaat (2) telt hij niet', metNood.posities.filter(p => p.nood).map(p => p.i), [0, 24]);
+  is('de noodmodules krijgen de noodcode, de rest de gewone', [metNood.posities[0].code, metNood.posities[2].code], ['40120-L-HO-NA', '40120-L-HO']);
+  const noodArt = m.lijnArtikelen(Object.assign(m.leegLijn(), {lengte:'38,7', patroon:'half', nood:[0, 24], montage:'opbouw', module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}}));
+  const noodAantal = code => (noodArt.find(a => a.code === code) || {}).aantal || 0;
+  is('bestellijst: 11 gewone en 2 noodmodules, en per noodmodule een extra montageset (familieblad)', [noodAantal('40120-L-HO'), noodAantal('40120-L-HO-NA'), noodAantal('1006413')], [11, 2, 23]);
+
+  /* sensoren alleen op een blindplaat; aluminium blindplaat als keuze */
+  const sens = ob({lengte:'38,7', patroon:'half', sensoren:{0:'ED', 1:'ED', 3:'ES'}, blindplaat:'aluminium'});
+  is('sensor op een armatuur (1) telt niet, op een blindplaat (2, 4) wel; de overige blindplaten aluminium',
+    [sens.posities[0].code, sens.posities[1].code, sens.posities[3].code, sens.posities[5].code], ['40120-L', '1005065-ED', '1005065-ES', '1005065']);
+
+  /* tussenstukken op een naad: 54 cm erbij, de lijn wordt korter, de profielen breken daar */
+  const mv = ob({lengte:'38,7', patroon:'half', tussen:{12:'midden'}});
+  is('middenvoeding op naad 12: 23 BU, 36,184 m, profielen breken op de naad', [mv.n, mv.lengteMm, profielen(mv), mv.tussen.map(t => [t.i, t.van, t.code])],
+    [23, 36184, '33331' + '3331', [[12, 20114, '1007472-M2']]]);
+  is('een tussenstuk voorbij de laatste naad vervalt', ob({lengte:'38,7', patroon:'half', tussen:{30:'doorvoer'}}).tussen, []);
+  is('fase-onderbreking: het doorvoerstuk', ob({lengte:'20', tussen:{2:'doorvoer'}}).tussen.map(t => t.code), ['1007458-M1']);
+  is('posities meten vanaf het begin: invoer 25 cm, een tussenstuk schuift de rest 54 cm op', [mv.posities[0].van, mv.posities[12].van, mv.posities[13].van], [250, 250 + 12 * 1528, 250 + 13 * 1528 + 540]);
+
+  /* de modulecode uit de keuzes, alleen als hij in de lijst staat */
+  is('modulecode uit de keuzes', [m.moduleCode({kelvin:'40', bundel:'120', opaal:false, dali:true, ho:true}), m.moduleCode({kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false})],
+    ['40120-L-DA-HO', null]);
+  is('modulecode terug naar velden', m.moduleVelden('65120-O-L-DA-HO-NA'), {kelvin:'65', bundel:'120', opaal:true, dali:true, ho:true, nood:'NA'});
+  is('een zelf getypte code wint, maar alleen uit de lijst', [m.lijnModule(Object.assign(m.leegLijn(), {module:{code:' 4090-l-da '}})), m.lijnModule(Object.assign(m.leegLijn(), {module:{code:'4090-X'}}))], ['4090-L-DA', null]);
+
+  /* de meldingen */
+  const meld = (l, extra) => m.lijnMeldingen(Object.assign(m.leegLijn(), l, extra || {})).map(x => x.soort + ':' + x.tekst.slice(0, 80));
+  is('boven de 50 m zonder middenvoeding: let op; met middenvoeding niet', [meld({lengte:'60'}).some(x => /middenvoeding/.test(x)), meld({lengte:'60', tussen:{10:'midden'}}).some(x => /middenvoeding/.test(x))], [true, false]);
+  is('13 armaturen op een sensor: meer dan 10 per sensor', meld({lengte:'38,7', sensoren:{1:'M'}}).some(x => /^letop:13 modules/.test(x)), true);
+  is('DALI-sensor zonder DALI-modules, en een slave zonder master', [meld({lengte:'10', sensoren:{1:'ED'}}).some(x => /Esylux DUO DALI op/.test(x)), meld({lengte:'10', sensoren:{1:'ES'}}).some(x => /Slave zonder master/.test(x))], [true, true]);
+  is('een combinatie die niet bestaat is een fout', meld({lengte:'10', module:{kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false, code:''}}).some(x => /^fout:/.test(x)), true);
+
+  /* de tekening: rijen van hoogstens maxMm, de montagepunten en profielen per rij */
+  const rijen = m.lijnRijen(A, 16600);
+  is('25 BU in drie rijen, de laatste met de afdekking', [rijen.length, rijen[2].el[rijen[2].el.length - 1].soort, rijen.map(r => r.el.filter(e => e.soort === 'pos').length)], [3, 'eind', [10, 10, 5]]);
+  is('elke montagepunt in precies een rij', rijen.reduce((s, r) => s + r.montage.length, 0), 21);
+}
+
 /* ---------------------------------------------------------------- verslag ---- */
 console.log('\n' + gedaan + ' controles, ' + (mis ? mis + ' MIS' : 'alles goed') + '.');
 process.exit(mis ? 1 : 0);
