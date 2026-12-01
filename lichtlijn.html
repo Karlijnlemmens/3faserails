@@ -85,8 +85,13 @@
   .veldnoot{font-size:11.5px; color:var(--slate); margin-top:4px; line-height:1.4;}
   .veldnoot.fout{color:var(--red); font-weight:700;}
 
-  /* --- lijnen --- */
-  .lijnlijst{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;}
+  /* --- ruimtes en lijnen --- */
+  .ruimteblok{border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:8px; background:#FBFCFE;}
+  .ruimtekop{display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;}
+  .ruimtekop .nr{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--blue-dark); font-weight:600; letter-spacing:.06em; white-space:nowrap;}
+  .ruimtekop input{max-width:280px;}
+  .ruimtekop .rek{flex:1;}
+  .lijnlijst{display:flex; gap:6px; flex-wrap:wrap; align-items:center;}
   .lijntab{
     border:1px solid var(--border); background:var(--white); border-radius:999px; padding:5px 12px;
     font-size:12px; font-weight:700; color:var(--navy-900); cursor:pointer; font-family:inherit;
@@ -208,13 +213,11 @@
 
       <div class="kaart">
         <span class="eyebrow">Stap 2</span>
-        <h2>Lijnen</h2>
-        <p class="uitleg">Elke lijn is één rechte lichtlijn van invoer tot afdekking. Ligt dezelfde lijn vaker in een ruimte, vul dan het aantal in; de bestellijst telt hem zo vaak mee.</p>
-        <div class="lijnlijst" id="lijnlijst"></div>
-        <div class="balk" style="margin-bottom:12px">
-          <button class="knop klein" id="knopNieuw">+ Nieuwe lijn</button>
-          <button class="knop klein" id="knopDup">Dupliceer</button>
-          <button class="knop klein" id="knopWeg">Verwijder</button>
+        <h2>Ruimtes en lijnen</h2>
+        <p class="uitleg">Per ruimte de lijnen die erin liggen; de nummering loopt door over het project. Elke lijn is één rechte lichtlijn van invoer tot afdekking. Ligt dezelfde lijn vaker in een ruimte, vul dan het aantal in: hij krijgt dan meer nummers en de bestellijst telt hem zo vaak mee.</p>
+        <div id="ruimtevak"></div>
+        <div class="balk" style="margin-bottom:14px">
+          <button class="knop klein" id="knopRuimte">+ Nieuwe ruimte</button>
         </div>
         <div id="lijnvak"></div>
       </div>
@@ -374,7 +377,7 @@ const KELVIN_NAAM = {'30':'3000 K warm', '40':'4000 K neutraal', '50':'5000 K he
 let volgnummer = 1;
 function leegLijn(){
   return {
-    id:'l' + (volgnummer++), naam:'', ruimte:'', aantal:1, lengte:'',
+    id:'l' + (volgnummer++), naam:'', ruimte:null /* id van de ruimte */, aantal:1, lengte:'',
     patroon:'half',
     module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:false, code:''},
     aansluiting:'plug', doorlussen:false,
@@ -526,26 +529,50 @@ function groepVolgorde(code, groep){
   const ai = lijst.findIndex(a => a.code === code);
   return (gi < 0 ? 99 : gi) * 10000 + (ai < 0 ? 9999 : ai);
 }
+/* De ruimtes van het project (P.ruimtes: {id, naam}) met hun lijnen: de ruimtes in hun
+   volgorde, daarbinnen de lijnen in de volgorde van het project. Een lijn zonder
+   bestaande ruimte komt achteraan onder "Zonder ruimte". */
+function ruimteNaam(r, i){ return ((r && r.naam) || '').trim() || ('Ruimte ' + (i + 1)); }
+function lijnenPerRuimte(lijnen, ruimtes){
+  const uit = (ruimtes || []).map((r, i) => ({id:r.id, naam:ruimteNaam(r, i), lijnen:lijnen.filter(l => l.ruimte === r.id)}));
+  const los = lijnen.filter(l => !(ruimtes || []).some(r => r.id === l.ruimte));
+  if(los.length) uit.push({id:null, naam:'Zonder ruimte', lijnen:los});
+  return uit;
+}
+/* De nummering loopt door over het project: Bedrijfshal 1 lijn 1 t/m 4, Bedrijfshal 2
+   lijn 5 t/m 11. Een lijn met aantal 7 neemt zeven nummers in. */
+function lijnNummers(lijnen, ruimtes){
+  const uit = {}; let n = 1;
+  lijnenPerRuimte(lijnen, ruimtes).forEach(r => r.lijnen.forEach(l => {
+    const k = Math.max(1, Math.round(Number(l.aantal) || 1));
+    uit[l.id] = {van:n, tot:n + k - 1}; n += k;
+  }));
+  return uit;
+}
+function nummerTekst(nr){ return !nr ? 'Lijn' : nr.van === nr.tot ? 'Lijn ' + nr.van : 'Lijn ' + nr.van + ' t/m ' + nr.tot; }
+
 /* Alle artikelen van het project: het totaal en per ruimte, elke lijn maal zijn aantal. */
-function projectArtikelen(lijnen){
-  const totaal = {}, ruimtes = [];
+function projectArtikelen(lijnen, ruimtes){
+  const totaal = {}, uitRuimtes = [];
   const telOp = (vak, art, keer) => {
     if(!vak[art.code]) vak[art.code] = Object.assign({}, art, {aantal:0});
     vak[art.code].aantal += art.aantal * keer;
   };
-  lijnen.forEach(lijn => {
-    const ob = lijnOpbouw(lijn);
-    if(!ob.n) return;
-    const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
-    const arts = lijnArtikelen(lijn, ob);
-    const naam = (lijn.ruimte || '').trim() || 'Zonder ruimte';
-    let r = ruimtes.find(x => x.naam === naam);
-    if(!r){ r = {naam, lijnen:[], artikelen:{}}; ruimtes.push(r); }
-    r.lijnen.push({lijn, ob, keer});
-    arts.forEach(a => { telOp(totaal, a, keer); telOp(r.artikelen, a, keer); });
+  const nummers = lijnNummers(lijnen, ruimtes);
+  lijnenPerRuimte(lijnen, ruimtes).forEach(r => {
+    const vak = {naam:r.naam, lijnen:[], artikelen:{}};
+    r.lijnen.forEach(lijn => {
+      const ob = lijnOpbouw(lijn);
+      if(!ob.n) return;
+      const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
+      vak.lijnen.push({lijn, ob, keer, nr:nummers[lijn.id]});
+      lijnArtikelen(lijn, ob).forEach(a => { telOp(totaal, a, keer); telOp(vak.artikelen, a, keer); });
+    });
+    if(vak.lijnen.length) uitRuimtes.push(vak);
   });
   const sorteer = vak => Object.values(vak).sort((a, b) => groepVolgorde(a.code, a.groep) - groepVolgorde(b.code, b.groep));
-  return {totaal:sorteer(totaal), ruimtes:ruimtes.map(r => ({naam:r.naam, lijnen:r.lijnen, artikelen:sorteer(r.artikelen)}))};
+  return {totaal:sorteer(totaal), ruimtes:uitRuimtes.map(r => ({naam:r.naam, lijnen:r.lijnen, artikelen:sorteer(r.artikelen),
+    nummers:r.lijnen.length ? {van:r.lijnen[0].nr.van, tot:r.lijnen[r.lijnen.length - 1].nr.tot} : null}))};
 }
 
 /* Wat er aan een lijn opvalt. soort: 'fout' (de lijn telt niet mee), 'letop', 'info'. */
@@ -611,9 +638,12 @@ function vandaag(){
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
+let ruimteNummer = 1;
+function leegRuimte(naam){ return {id:'r' + (ruimteNummer++), naam:naam || ''}; }
 function leegProject(){
-  const l = leegLijn();
-  return {project:{nr:'', naam:'', inst:'', datum:vandaag()}, lijnen:[l], actief:l.id};
+  const r = leegRuimte(), l = leegLijn();
+  l.ruimte = r.id;
+  return {project:{nr:'', naam:'', inst:'', datum:vandaag()}, ruimtes:[r], lijnen:[l], actief:l.id};
 }
 /* Wordt bij "Project opslaan" (zie slaProjectOp()) volgeschreven met het huidige
    project - blijft null in de originele tool. */
@@ -623,9 +653,23 @@ let startKlaar = false;
 
 function herstelProject(bron){
   const leeg = leegProject();
-  P = {project:Object.assign(leeg.project, (bron && bron.project) || {}), lijnen:[], actief:null};
+  P = {project:Object.assign(leeg.project, (bron && bron.project) || {}), ruimtes:[], lijnen:[], actief:null};
+  ((bron && bron.ruimtes) || []).forEach(r => {
+    if(!r || !r.id) return;
+    P.ruimtes.push({id:String(r.id), naam:String(r.naam || '')});
+    const nr = parseInt(String(r.id).replace(/\D/g, ''), 10);
+    if(nr >= ruimteNummer) ruimteNummer = nr + 1;
+  });
   ((bron && bron.lijnen) || []).forEach(l => {
     const n = Object.assign(leegLijn(), l);
+    /* de eerste versie had per lijn een ruimtenaam in plaats van een ruimte: dan wordt
+       elke naam een ruimte, in de volgorde waarin hij voorkomt */
+    if(!P.ruimtes.some(x => x.id === l.ruimte)){
+      const naam = String(l.ruimte || '').trim();
+      let r = P.ruimtes.find(x => x.naam.trim() === naam);
+      if(!r){ r = leegRuimte(naam); P.ruimtes.push(r); }
+      n.ruimte = r.id;
+    }
     n.module = Object.assign(leegLijn().module, l.module || {});
     n.nood = Array.isArray(l.nood) ? l.nood.slice() : [];
     n.sensoren = Object.assign({}, l.sensoren || {});
@@ -637,14 +681,17 @@ function herstelProject(bron){
     const nr = parseInt(String(n.id).replace(/\D/g, ''), 10);
     if(nr >= volgnummer) volgnummer = nr + 1;
   });
-  if(!P.lijnen.length) P.lijnen.push(leegLijn());
+  if(!P.ruimtes.length) P.ruimtes.push(leegRuimte());
+  P.lijnen.forEach(l => { if(!P.ruimtes.some(r => r.id === l.ruimte)) l.ruimte = P.ruimtes[0].id; });
+  if(!P.lijnen.length){ const l = leegLijn(); l.ruimte = P.ruimtes[0].id; P.lijnen.push(l); }
   P.actief = P.lijnen.some(l => l.id === (bron && bron.actief)) ? bron.actief : P.lijnen[0].id;
 }
-function projectPayload(){ return {versie:PROJECT_VERSIE, project:P.project, lijnen:P.lijnen, actief:P.actief}; }
+function projectPayload(){ return {versie:PROJECT_VERSIE, project:P.project, ruimtes:P.ruimtes, lijnen:P.lijnen, actief:P.actief}; }
 function projectLeeg(){
   const pr = P.project;
   if((pr.nr || '').trim() || (pr.naam || '').trim() || (pr.inst || '').trim()) return false;
-  return P.lijnen.every(l => !lengteMm(l) && !(l.ruimte || '').trim() && !(l.naam || '').trim());
+  if(P.ruimtes.some(r => (r.naam || '').trim())) return false;
+  return P.lijnen.every(l => !lengteMm(l) && !(l.naam || '').trim());
 }
 if(OPGESLAGEN_PROJECT){
   try{
@@ -656,7 +703,44 @@ if(OPGESLAGEN_PROJECT){
   }
 }
 function actieveLijn(){ return P.lijnen.find(l => l.id === P.actief) || P.lijnen[0]; }
-function lijnNaam(lijn, i){ return (lijn.naam || '').trim() || ('Lijn ' + (i + 1)); }
+/* Hoe een lijn heet: de eigen naam, anders zijn nummer(s) in het project. */
+function lijnNaam(lijn){ return (lijn.naam || '').trim() || nummerTekst(lijnNummers(P.lijnen, P.ruimtes)[lijn.id]); }
+function ruimteVan(lijn){ const i = P.ruimtes.findIndex(r => r.id === lijn.ruimte); return i < 0 ? '' : ruimteNaam(P.ruimtes[i], i); }
+function nieuweLijn(ruimteId, naar){
+  const l = leegLijn();
+  const vorige = naar || P.lijnen.filter(x => x.ruimte === ruimteId).slice(-1)[0] || actieveLijn();
+  if(vorige){ l.module = Object.assign({}, vorige.module); l.montage = vorige.montage; l.aansluiting = vorige.aansluiting; l.blindplaat = vorige.blindplaat; l.verstelbaar = vorige.verstelbaar; l.damwand = vorige.damwand; l.patroon = vorige.patroon; l.lengte = vorige.lengte; }
+  l.ruimte = ruimteId;
+  /* achter de laatste lijn van die ruimte, zodat de nummering klopt */
+  const laatste = P.lijnen.map((x, i) => x.ruimte === ruimteId ? i : -1).filter(i => i >= 0).pop();
+  P.lijnen.splice(laatste == null ? P.lijnen.length : laatste + 1, 0, l);
+  P.actief = l.id; ververs(); tekenLijn();
+}
+function dupliceerLijn(){
+  const v = actieveLijn(); if(!v) return;
+  const l = Object.assign(leegLijn(), JSON.parse(JSON.stringify(v)));
+  l.id = 'l' + (volgnummer++); l.naam = '';
+  P.lijnen.splice(P.lijnen.indexOf(v) + 1, 0, l); P.actief = l.id; ververs(); tekenLijn();
+}
+function verwijderLijn(){
+  const v = actieveLijn(); if(!v || P.lijnen.length < 2) return;
+  const i = P.lijnen.indexOf(v);
+  P.lijnen.splice(i, 1); P.actief = P.lijnen[Math.max(0, i - 1)].id; ververs(); tekenLijn();
+}
+function nieuweRuimte(){
+  const r = leegRuimte(); P.ruimtes.push(r);
+  nieuweLijn(r.id, actieveLijn());
+}
+function verwijderRuimte(r){
+  if(P.ruimtes.length < 2) return;
+  const lijnen = P.lijnen.filter(l => l.ruimte === r.id);
+  if(lijnen.length && !confirm('Ruimte "' + ruimteNaam(r, P.ruimtes.indexOf(r)) + '" met ' + lijnen.length + ' lijn' + (lijnen.length === 1 ? '' : 'en') + ' verwijderen?')) return;
+  P.lijnen = P.lijnen.filter(l => l.ruimte !== r.id);
+  P.ruimtes.splice(P.ruimtes.indexOf(r), 1);
+  if(!P.lijnen.length){ const l = leegLijn(); l.ruimte = P.ruimtes[0].id; P.lijnen.push(l); }
+  if(!P.lijnen.some(l => l.id === P.actief)) P.actief = P.lijnen[0].id;
+  ververs(); tekenLijn();
+}
 
 /* =================== SCHERM =================== */
 const $ = id => document.getElementById(id);
@@ -680,15 +764,31 @@ function ververs(){
 function tekenAlles(){ tekenLijnlijst(); tekenLijn(); tekenSamenvatting(); }
 
 function tekenLijnlijst(){
-  const vak = $('lijnlijst'); vak.innerHTML = '';
-  P.lijnen.forEach((l, i) => {
-    const ob = lijnOpbouw(l);
-    const txt = lijnNaam(l, i) + (l.ruimte ? ' · ' + l.ruimte : '') + (ob.n ? ' · ' + mTekst(ob.lengteMm) + ' m' : '')
-      + ((Number(l.aantal) || 1) > 1 ? ' · ×' + l.aantal : '');
-    vak.appendChild(el('button', {class:'lijntab' + (l.id === P.actief ? ' actief' : '') + (ob.fout ? ' fout' : ''), text:txt, type:'button',
-      onclick:() => { P.actief = l.id; tekenAlles(); }}));
+  const vak = $('ruimtevak'); vak.innerHTML = '';
+  const nummers = lijnNummers(P.lijnen, P.ruimtes);
+  lijnenPerRuimte(P.lijnen, P.ruimtes).forEach((r, ri) => {
+    const ruimte = P.ruimtes.find(x => x.id === r.id);
+    const van = r.lijnen.length ? nummers[r.lijnen[0].id].van : null, tot = r.lijnen.length ? nummers[r.lijnen[r.lijnen.length - 1].id].tot : null;
+    const kop = el('div', {class:'ruimtekop'});
+    if(ruimte){
+      const inp = el('input', {type:'text', value:ruimte.naam, placeholder:'Ruimte ' + (ri + 1) + ' — bijv. Bedrijfshal 1'});
+      inp.addEventListener('input', () => { ruimte.naam = inp.value; tekenSamenvatting(); if(startKlaar) ProjectOpslag.gewijzigd(); });
+      kop.appendChild(inp);
+    } else kop.appendChild(el('strong', {text:r.naam}));
+    kop.appendChild(el('span', {class:'nr', text:van == null ? 'nog geen lijn' : van === tot ? 'lijn ' + van : 'lijn ' + van + ' t/m ' + tot}));
+    kop.appendChild(el('span', {class:'rek'}));
+    if(ruimte) kop.appendChild(el('button', {class:'knop klein', type:'button', text:'+ Lijn', onclick:() => nieuweLijn(ruimte.id)}));
+    if(ruimte && P.ruimtes.length > 1) kop.appendChild(el('button', {class:'knop klein', type:'button', text:'Ruimte verwijderen', onclick:() => verwijderRuimte(ruimte)}));
+    const lijst = el('div', {class:'lijnlijst'});
+    r.lijnen.forEach(l => {
+      const ob = lijnOpbouw(l);
+      const txt = lijnNaam(l) + (ob.n ? ' · ' + mTekst(ob.lengteMm) + ' m' : '') + ((Number(l.aantal) || 1) > 1 ? ' · ×' + l.aantal : '');
+      lijst.appendChild(el('button', {class:'lijntab' + (l.id === P.actief ? ' actief' : '') + (ob.fout ? ' fout' : ''), text:txt, type:'button',
+        onclick:() => { P.actief = l.id; tekenAlles(); }}));
+    });
+    if(!r.lijnen.length) lijst.appendChild(el('span', {class:'veldnoot', text:'Nog geen lijn in deze ruimte.'}));
+    vak.appendChild(el('div', {class:'ruimteblok'}, [kop, lijst]));
   });
-  $('knopWeg').disabled = P.lijnen.length < 2;
 }
 
 function keuze(label, waarde, opties, bijWijziging, noot){
@@ -722,14 +822,26 @@ function tekenLijn(){
   const lijn = actieveLijn();
   const vak = $('lijnvak'); vak.innerHTML = '';
   if(!lijn) return;
-  const idx = P.lijnen.indexOf(lijn);
   const wijzig = (fn) => { fn(); ververs(); tekenLijn(); };
   const wijzigLicht = (fn) => { fn(); ververs(); };  /* zonder het formulier opnieuw te bouwen */
 
   /* --- de lijn zelf --- */
+  const kop = el('div', {class:'balk', style:'margin-bottom:10px'}, [
+    el('strong', {text:lijnNaam(lijn) + (ruimteVan(lijn) ? ' — ' + ruimteVan(lijn) : '')}),
+    el('span', {class:'rek'}),
+    el('button', {class:'knop klein', type:'button', text:'Dupliceer', onclick:dupliceerLijn}),
+    el('button', {class:'knop klein', type:'button', text:'Verwijder', onclick:verwijderLijn}),
+  ]);
+  if(P.lijnen.length < 2) kop.lastChild.disabled = true;
+  vak.appendChild(kop);
   vak.appendChild(el('div', {class:'raster r4'}, [
-    tekst('Naam van de lijn', lijn.naam, v => wijzigLicht(() => { lijn.naam = v; }), {placeholder:'Lijn ' + (idx + 1)}),
-    tekst('Ruimte', lijn.ruimte, v => wijzigLicht(() => { lijn.ruimte = v; }), {placeholder:'bijv. Magazijn'}),
+    tekst('Naam van de lijn', lijn.naam, v => wijzigLicht(() => { lijn.naam = v; }), {placeholder:nummerTekst(lijnNummers(P.lijnen, P.ruimtes)[lijn.id])}),
+    keuze('Ruimte', lijn.ruimte, P.ruimtes.map((r, i) => [r.id, ruimteNaam(r, i)]), v => wijzig(() => {
+      /* verplaatsen: achter de laatste lijn van de nieuwe ruimte */
+      P.lijnen.splice(P.lijnen.indexOf(lijn), 1);
+      const laatste = P.lijnen.map((x, i) => x.ruimte === v ? i : -1).filter(i => i >= 0).pop();
+      lijn.ruimte = v; P.lijnen.splice(laatste == null ? P.lijnen.length : laatste + 1, 0, lijn);
+    })),
     tekst('Aantal identieke lijnen', lijn.aantal, v => wijzigLicht(() => { lijn.aantal = Math.max(1, Math.round(Number(v) || 1)); }), {type:'number', min:1, step:1}),
     tekst('Beschikbare lengte (m)', lijn.lengte, v => wijzig(() => { lijn.lengte = v; }), {placeholder:'bijv. 38,7', noot:'De ruimte voor de hele lijn, invoer en afdekking meegerekend.'}),
   ]));
@@ -959,7 +1071,7 @@ function koppelSlepen(vak, lijn, ob){
 function tekenSamenvatting(){
   const vak = $('samenvatting'); vak.innerHTML = '';
   const meld = $('meldingen'); meld.innerHTML = '';
-  const pa = projectArtikelen(P.lijnen);
+  const pa = projectArtikelen(P.lijnen, P.ruimtes);
   if(!pa.totaal.length){
     vak.appendChild(el('p', {class:'leegmelding', text:'Nog geen lijn met een lengte.'}));
   } else {
@@ -975,14 +1087,14 @@ function tekenSamenvatting(){
     t.appendChild(tb); vak.appendChild(t);
   }
   P.lijnen.forEach((l, i) => {
-    lijnMeldingen(l).filter(m => m.soort !== 'info').forEach(m => meld.appendChild(el('li', {class:m.soort, text:lijnNaam(l, i) + ': ' + m.tekst})));
+    lijnMeldingen(l).filter(m => m.soort !== 'info').forEach(m => meld.appendChild(el('li', {class:m.soort, text:lijnNaam(l) + ': ' + m.tekst})));
   });
 }
 
 /* =================== PDF =================== */
 const PDF_MAILGRENS_MB = 10;
 async function buildPdf(){
-  const pa = projectArtikelen(P.lijnen);
+  const pa = projectArtikelen(P.lijnen, P.ruimtes);
   const doc = await PDFLib.PDFDocument.create();
   doc.setTitle('Lichtlijn ' + (P.project.naam || P.project.nr || ''));
   doc.setProducer('Distrilight lichtlijn');
@@ -1026,8 +1138,8 @@ async function buildPdf(){
     paginaKop('Onderdelen per ruimte', projectTxt);
     pa.ruimtes.forEach((r, ri) => {
       if(ri) y += 6;
-      h2(r.naam);
-      para(r.lijnen.map(l => lijnNaam(l.lijn, P.lijnen.indexOf(l.lijn)) + ' (' + mTekst(l.ob.lengteMm) + ' m' + (l.keer > 1 ? ', ' + l.keer + '×' : '') + ')').join('   ·   '), 8.5, C.tekst);
+      h2(r.naam + (r.nummers ? '  —  ' + nummerTekst(r.nummers).toLowerCase() : ''));
+      para(r.lijnen.map(l => lijnNaam(l.lijn) + ((l.lijn.naam || '').trim() ? ' (' + nummerTekst(l.nr).toLowerCase() + ')' : '') + ': ' + mTekst(l.ob.lengteMm) + ' m' + (l.keer > 1 ? ', ' + l.keer + '×' : '')).join('   ·   '), 8.5, C.tekst);
       artikelTabel(r.artikelen, true);
     });
     flush();
@@ -1080,17 +1192,19 @@ async function buildPdf(){
     });
     y += hoog + 6;
   }
-  const lijnenMetOpbouw = P.lijnen.map((lijn, i) => ({lijn, i, ob:lijnOpbouw(lijn)})).filter(x => x.ob.n);
+  const nummers = lijnNummers(P.lijnen, P.ruimtes);
+  const lijnenMetOpbouw = [].concat.apply([], lijnenPerRuimte(P.lijnen, P.ruimtes).map(r => r.lijnen)).map(lijn => ({lijn, ob:lijnOpbouw(lijn)})).filter(x => x.ob.n);
   if(lijnenMetOpbouw.length){
     zetSectie('Installatieoverzicht');
     beginPage(true);
     paginaKop('Installatieoverzicht', 'PRX-Line lichtlijn  —  ' + ((P.project.naam || '').trim() || 'Projectnaam') + '  —  ' + datum);
     lijnenMetOpbouw.forEach((x, k) => {
-      const {lijn, i, ob} = x;
+      const {lijn, ob} = x;
       if(k) { flush(); beginPage(false); }
       const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
       need(40);
-      text(Mg, y, 12.5, (lijnNaam(lijn, i) + ((lijn.ruimte || '').trim() ? '  —  ' + lijn.ruimte.trim() : '')).toUpperCase(), {bold:true, cond:true, color:C.hoofd}); y += 17;
+      const nrTxt = (lijn.naam || '').trim() ? ' (' + nummerTekst(nummers[lijn.id]).toLowerCase() + ')' : '';
+      text(Mg, y, 12.5, (lijnNaam(lijn) + nrTxt + (ruimteVan(lijn) ? '  —  ' + ruimteVan(lijn) : '')).toUpperCase(), {bold:true, cond:true, color:C.hoofd}); y += 17;
       const modules = ob.posities.filter(p => p.soort === 'module').length, noodN = ob.posities.filter(p => p.nood && p.soort === 'module').length;
       const noodB = ob.posities.filter(p => p.nood && p.soort === 'blind').length;
       const sens = ob.posities.filter(p => p.sensor).length, blind = ob.posities.filter(p => p.soort === 'blind').length;
@@ -1183,10 +1297,10 @@ function meldPdfGrootte(r, vak){
 }
 async function maakPdfBytes(){
   const fouten = [];
-  P.lijnen.forEach((l, i) => lijnMeldingen(l).filter(m => m.soort === 'fout').forEach(m => fouten.push('  • ' + lijnNaam(l, i) + ': ' + m.tekst)));
+  P.lijnen.forEach(l => lijnMeldingen(l).filter(m => m.soort === 'fout').forEach(m => fouten.push('  • ' + lijnNaam(l) + ': ' + m.tekst)));
   if(!P.lijnen.some(l => lijnOpbouw(l).n)){ Melding.letop('Vul eerst bij een lijn de beschikbare lengte in.'); return null; }
   const letop = [];
-  P.lijnen.forEach((l, i) => lijnMeldingen(l).filter(m => m.soort === 'letop').forEach(m => letop.push('  • ' + lijnNaam(l, i) + ': ' + m.tekst)));
+  P.lijnen.forEach(l => lijnMeldingen(l).filter(m => m.soort === 'letop').forEach(m => letop.push('  • ' + lijnNaam(l) + ': ' + m.tekst)));
   const meldingen = [];
   if(fouten.length) meldingen.push('Deze lijnen komen niet in het boek:\n' + fouten.join('\n'));
   if(letop.length) meldingen.push('Let op:\n' + letop.join('\n'));
@@ -1265,23 +1379,7 @@ function bindProject(){
   [['pNr', 'nr'], ['pNaam', 'naam'], ['pInst', 'inst'], ['pDatum', 'datum']].forEach(([id, k]) => {
     $(id).addEventListener('input', () => { P.project[k] = $(id).value; ververs(); });
   });
-  $('knopNieuw').addEventListener('click', () => {
-    const l = leegLijn();
-    const vorige = actieveLijn();
-    if(vorige){ l.module = Object.assign({}, vorige.module); l.montage = vorige.montage; l.aansluiting = vorige.aansluiting; l.blindplaat = vorige.blindplaat; l.verstelbaar = vorige.verstelbaar; l.damwand = vorige.damwand; l.ruimte = vorige.ruimte; l.patroon = vorige.patroon; }
-    P.lijnen.push(l); P.actief = l.id; ververs(); tekenLijn();
-  });
-  $('knopDup').addEventListener('click', () => {
-    const v = actieveLijn(); if(!v) return;
-    const l = Object.assign(leegLijn(), JSON.parse(JSON.stringify(v)));
-    l.id = 'l' + (volgnummer++); l.naam = '';
-    P.lijnen.splice(P.lijnen.indexOf(v) + 1, 0, l); P.actief = l.id; ververs(); tekenLijn();
-  });
-  $('knopWeg').addEventListener('click', () => {
-    const v = actieveLijn(); if(!v || P.lijnen.length < 2) return;
-    const i = P.lijnen.indexOf(v);
-    P.lijnen.splice(i, 1); P.actief = P.lijnen[Math.max(0, i - 1)].id; ververs(); tekenLijn();
-  });
+  $('knopRuimte').addEventListener('click', nieuweRuimte);
   $('llPreview').addEventListener('click', previewPdf);
   $('llPdf').addEventListener('click', exportPdf);
   $('llOpslaan').addEventListener('click', slaProjectOp);
@@ -1299,12 +1397,14 @@ function bindProject(){
 function vulDemo(){
   P = leegProject();
   P.project = {nr:'P.00000', naam:'Voorbeeld uit het werkboek', inst:'Installateur BV', datum:'2026-01-15'};
+  P.ruimtes[0].naam = 'Ruimte A';
+  const rb = leegRuimte('Ruimte B'); P.ruimtes.push(rb);
   const a = P.lijnen[0];
-  Object.assign(a, {naam:'Lijn A', ruimte:'Ruimte A', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true});
+  Object.assign(a, {naam:'Lijn A', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true});
   a.module = {kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''};
   a.nood = [3, 11, 19];   /* blindplaten met de Maximus-noodarmatuur */
   const b = leegLijn();
-  Object.assign(b, {naam:'Lijn B', ruimte:'Ruimte B', aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true});
+  Object.assign(b, {naam:'Lijn B', ruimte:rb.id, aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true});
   b.module = {kelvin:'40', bundel:'120', opaal:true, dali:false, ho:false, code:''};
   b.nood = [1, 7, 13];
   P.lijnen.push(b);

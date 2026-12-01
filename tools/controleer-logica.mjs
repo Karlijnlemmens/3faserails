@@ -2945,7 +2945,8 @@ function is(wat, gekregen, verwacht){
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
      'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
-     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde', 'projectArtikelen',
+     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
+     'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen',
      'lijnMeldingen', 'mTekst', 'lijnRijen'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
@@ -2955,9 +2956,10 @@ function is(wat, gekregen, verwacht){
      om met module 40120-L-HO en drie blindplaten met de Maximus-noodarmatuur, ruimte B een
      lijn L3 van 16 BU met 40120-O-L op een armatuur per twee blindplaten en drie Maximus;
      ketting 2 m met verstelbare beugel en damwandhaak. */
-  const lijnA = Object.assign(m.leegLijn(), {ruimte:'A', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true,
+  const ruimtes = [{id:'ra', naam:'A'}, {id:'rb', naam:'B'}];
+  const lijnA = Object.assign(m.leegLijn(), {ruimte:'ra', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true,
     module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}, nood:[3, 11, 19]});
-  const lijnB = Object.assign(m.leegLijn(), {ruimte:'B', aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true,
+  const lijnB = Object.assign(m.leegLijn(), {ruimte:'rb', aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true,
     module:{kelvin:'40', bundel:'120', opaal:true, dali:false, ho:false, code:''}, nood:[1, 7, 13]});
   const A = m.lijnOpbouw(lijnA), B = m.lijnOpbouw(lijnB);
   const tel = (ob, f) => ob.posities.filter(f).length;
@@ -2974,13 +2976,26 @@ function is(wat, gekregen, verwacht){
   is('montagepunten liggen van begin tot eind, gelijk verdeeld', [A.montagePlekken[0], A.montagePlekken[20], A.montagePlekken[1]], [0, 38700, 1935]);
 
   /* Het hele project: de totalen uit kolom Totaal van het werkboek, de montage uitgezonderd. */
-  const pa = m.projectArtikelen([lijnA, lijnB]);
+  const pa = m.projectArtikelen([lijnA, lijnB], ruimtes);
   const aantal = code => (pa.totaal.find(a => a.code === code) || {}).aantal || 0;
   const werkboek = {'1027685':3, '1027708':21, '1027692':0, '1027715':3, '1027722':3, '40120-L-HO':26, '40120-O-L':6, '1006314':25, '1005065-M':9};
   is('het werkboek: profielen, invoer, afdekking, modules, blindplaten en Maximus', Object.keys(werkboek).map(aantal), Object.values(werkboek));
   is('de Maximus op een blindplaat kost geen extra montageset (die is voor het gewicht van een noodmodule)', aantal('1006444'), 56);
   is('montage per punt: set, verstelbare beugel en damwandhaak (werkboek 53 met 20/20/13)', [aantal('1006444'), aantal('1044965'), aantal('1088204')], [56, 56, 56]);
   is('per ruimte: A twee lijnen, B een', pa.ruimtes.map(r => [r.naam, r.lijnen.reduce((s, l) => s + l.keer, 0)]), [['A', 2], ['B', 1]]);
+  is('per ruimte de nummers: A lijn 1 t/m 2, B lijn 3', pa.ruimtes.map(r => m.nummerTekst(r.nummers)), ['Lijn 1 t/m 2', 'Lijn 3']);
+
+  /* ruimtes en de doorlopende nummering: bedrijfshal 1 lijn 1 t/m 4, bedrijfshal 2 lijn 5 t/m 11 */
+  const hal = [{id:'h1', naam:'Bedrijfshal 1'}, {id:'h2', naam:''}];
+  const l = (id, ruimte, aantal) => Object.assign(m.leegLijn(), {id, ruimte, aantal, lengte:'10'});
+  const halLijnen = [l('a', 'h1', 1), l('b', 'h2', 7), l('c', 'h1', 1), l('d', 'h1', 2), l('e', 'onbekend', 1)];
+  const nrs = m.lijnNummers(halLijnen, hal);
+  is('nummering per ruimte in volgorde van de ruimtes, daarbinnen van het project; aantal telt mee',
+    ['a', 'c', 'd', 'b', 'e'].map(id => m.nummerTekst(nrs[id])), ['Lijn 1', 'Lijn 2', 'Lijn 3 t/m 4', 'Lijn 5 t/m 11', 'Lijn 12']);
+  is('een ruimte zonder naam heet naar zijn plek; een lijn zonder ruimte staat achteraan onder "Zonder ruimte"',
+    m.lijnenPerRuimte(halLijnen, hal).map(r => [r.naam, r.lijnen.map(x => x.id).join('')]), [['Bedrijfshal 1', 'acd'], ['Ruimte 2', 'b'], ['Zonder ruimte', 'e']]);
+  is('de bestellijst per ruimte volgt die volgorde', m.projectArtikelen(halLijnen, hal).ruimtes.map(r => r.naam + ' ' + m.nummerTekst(r.nummers)),
+    ['Bedrijfshal 1 Lijn 1 t/m 4', 'Ruimte 2 Lijn 5 t/m 11', 'Zonder ruimte Lijn 12']);
   is('de volgorde van de bestellijst volgt de groepen van het werkboek', pa.totaal.map(a => a.groep).filter((g, i, l) => l.indexOf(g) === i),
     ['draagprofielen', 'elektrisch', 'modules', 'blindplaten', 'sensoren_nood', 'montage']);
   /* de BU-check van het werkboek: profielen = modules + blindplaten */

@@ -28,7 +28,20 @@ or zelfbouw), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERST
 and `DAMWANDHAAK`, `BLINDPLATEN`, `NOOD_BLINDPLAAT` (blindplaat + Maximus, the emergency luminaire on a
 blind plate), `SENSOREN` (blindplaat + Esylux Basic / Esylux DUO DALI / Esylux Slave), `TUSSENSTUKKEN` and `GROEPEN` (the order of the bill of materials).
 
-**A line** (`leegLijn()`): `naam`, `ruimte`, `aantal` (identical lines), `lengte`
+**Rooms.** `P.ruimtes` is the list of rooms (`{id, naam}`, `leegRuimte()`); a line
+carries the `id` of its room in `ruimte`. `lijnenPerRuimte(lijnen, ruimtes)` gives the
+rooms in their order with their lines in project order (a line whose room is gone lands
+under "Zonder ruimte"), `lijnNummers()` numbers the lines **continuously over the
+project** — Bedrijfshal 1 lijn 1 t/m 4, Bedrijfshal 2 lijn 5 t/m 11 — where a line with
+`aantal` 7 takes seven numbers; `nummerTekst()` prints "Lijn 5 t/m 11", `ruimteNaam(r, i)`
+falls back to "Ruimte 2" for a nameless room. `lijnNaam(lijn)` is the typed name or that
+number text. On screen every room is a block with its name, its number range, its line
+tabs and "+ Lijn" (`nieuweLijn(ruimteId)`: after the last line of that room, copying the
+settings of that line); "+ Nieuwe ruimte" (`nieuweRuimte()`), "Ruimte verwijderen"
+(`verwijderRuimte()`, asks when it still has lines), and in the line editor a Ruimte
+select that moves the line (`dupliceerLijn()` / `verwijderLijn()` sit there too).
+
+**A line** (`leegLijn()`): `naam`, `ruimte` (room id), `aantal` (identical lines), `lengte`
 (available metres, text with comma or point), `patroon`, `armaturen` (free pattern only:
 the positions the user clicked into an armature; `null` until the first click), `module` (kelvin, bundel, opaal,
 dali, ho, or a typed `code` that wins when it is in the list — `lijnModule()`),
@@ -64,9 +77,9 @@ the aansluiting (plus the feed-out when doorlussen with zelfbouw), the tussenstu
 article per position, and the mounting: the set of the chosen montage × montagepunten
 **plus one set per nood module** (the familieblad: an extra mounting kit for the weight
 of a nood module; a Maximus on a blind plate gets none), the verstelbare beugel per point with ketting, the damwandhaak per
-point with a pendant. `projectArtikelen(lijnen)` multiplies by `aantal` and gives
-`totaal` and `ruimtes` (name, lines, articles), sorted by `GROEPEN` and the data order
-(`groepVolgorde()`). `lijnMeldingen(lijn, ob)` gives `fout` (the line does not count),
+point with a pendant. `projectArtikelen(lijnen, ruimtes)` multiplies by `aantal` and gives
+`totaal` and `ruimtes` (name, lines with their numbers, the room's number range,
+articles), in room order, sorted by `GROEPEN` and the data order (`groepVolgorde()`). `lijnMeldingen(lijn, ob)` gives `fout` (the line does not count),
 `letop` and `info`: no module in the list, nood asked but no nood variant, longer than
 50 m without middenvoeding, more than 10 modules per sensor, a slave without master,
 a DALI sensor on a non-DALI line, the kortsluitvast note above 45 m, a BU left over.
@@ -95,8 +108,9 @@ Vanaf (m), Lengte (mm), Onderdeel, Artikelnummer, and "Draagprofielen in volgord
 other tools; the file is `<nr> - <installateur> - <naam> - Lichtlijn.pdf`.
 
 **Project save/restore** as in `bandrasters.html`: `slaProjectOp()` bakes
-`projectPayload()` into a copy of the page (`OPGESLAGEN_PROJECT`, `<base href>`),
-`herstelProject()` merges a payload over `leegLijn()` defaults, `ProjectOpslag.koppel()`
+`projectPayload()` (project, ruimtes, lijnen, actief) into a copy of the page
+(`OPGESLAGEN_PROJECT`, `<base href>`), `herstelProject()` merges a payload over
+`leegLijn()` defaults and turns the first version's per-line room *names* into rooms, `ProjectOpslag.koppel()`
 gives the dirty flag, the restore bar and Ctrl+S. `lichtlijn.html?demo` fills the
 workbook example (fixed date), `?demo=pdf` also opens the preview — that is what
 `tools/pdfbaseline.mjs` uses.
@@ -172,6 +186,17 @@ armature, and every position becomes clickable. The clicked set lives in
 nothing but the free layout (choosing `vrij` starts afresh from the ends). A line
 without any armature is allowed and gets a let-op. Six proofs in
 `controleer-logica.mjs`, one made red on purpose.
+
+**Rooms with their lines** (1-12-2026, the user: "ik wil dat je lijnen kunt toevoegen
+aan een ruimte, dus bijvoorbeeld dat bedrijfshal 1 lijn 1 t/m 4 heeft en bedrijfshal 2
+lijn 5 t/m 11"). The first version had a free text "Ruimte" on every line and grouped
+by that text, with lines numbered by their place in the list. Now a room is a thing of
+its own with its lines under it, and the numbering runs on over the rooms; a line's
+"aantal" takes as many numbers as it has copies, so one line ×7 is "Lijn 5 t/m 11" and
+seven separate lines are 5, 6, … 11 — both read the same in the book. The PDF names
+each room with its range ("Bedrijfshal 2 — lijn 5 t/m 11") and each line by its name or
+number, and the installation overview follows the room order. Five proofs, one made red
+on purpose.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the UO modules, the new system
