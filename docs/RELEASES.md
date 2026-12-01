@@ -19,6 +19,19 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-b — 1-12-2026
+
+Nieuwe en vernieuwde Pragmalux-bladen; de codezoeker kent de Juno-accessoires.
+
+- **Armaturenboek en railtool**: de **Juno** vluchtroute-noodarmatuur heeft een eigen
+  blad. De negen armatuurcodes (2036161 en de pijlversies) en de zeven accessoires
+  (pictogrammen, ophangketting, vlagbevestiging, batterij) worden herkend en krijgen
+  het blad in het boek; de accessoires vullen nu ook hun naam in bij een getypte code.
+- **Skyline**: het blad is versie 1.7, met het tussenstuk en de eindkap met easy air
+  sensor module erop. De codes zaten al in de codezoeker.
+- **Downlight Essence G2**: het blad is versie 1.6 (vier pagina's).
+- Verder niets: alle andere PDF's zijn gelijk aan release-2026-12.
+
 ## release-2026-12 — 1-12-2026
 
 De eerste release met een tag. Voor de collega's verandert er **niets** aan de
