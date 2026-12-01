@@ -24,6 +24,29 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-d — 1-12-2026 — `02ae293`
+
+De **Lichtlijn** is geen placeholder meer: het tabblad opent de lichtlijnconfigurator,
+gebouwd op de oude PRX-Line omdat het nieuwe lichtlijnsysteem er nog niet is (het
+tabblad heet daarom "in ontwikkeling"). Alle andere tools en PDF's zijn gelijk aan
+release-2026-12-c (PDF-regressie: 4 gelijk, 0 anders).
+
+- **Lichtlijn**: per ruimte de lijnen, doorlopend genummerd (bedrijfshal 1 lijn 1 t/m
+  4, bedrijfshal 2 lijn 5 t/m 11). Per lijn de beschikbare lengte, het patroon (vol,
+  om en om, 1 armatuur op 2 of 3 blindplaten, of zelf vormgeven door posities aan te
+  klikken; aan de uiteinden altijd een armatuur), de module uit de artikellijst,
+  plug & play of zelfbouw, de montage en het soort blindplaat. Nood sleep je op een
+  armatuur (de noodvariant van de module) of op een blindplaat (blindplaat + Maximus);
+  een sensor (Esylux Basic, DUO DALI, Slave, BEG Master, Master DALI-2, Slave) op een
+  blindplaat; een fase-onderbreking of middenvoeding tussen twee posities. De tool
+  rekent het aantal BU, de draagprofielen, de montagepunten en de artikelcodes uit en
+  waarschuwt (middenvoeding vanaf 50 m, te veel modules per sensor, slave zonder
+  master, DALI-sensor zonder DALI). De PDF: voorblad, bestelgegevens, onderdelen per
+  ruimte, installatieoverzicht per lijn met tekening en opbouwtabel, het familieblad
+  van de PRX-Line. Project opslaan en Ctrl+S zoals in de andere tools.
+- Let op: de montagepunten ronden naar boven (minstens één per 2 m), waar het oude
+  werkboek 20,35 als 20 nam. Zie `docs/OPEN-PUNTEN.md`, punt 24.
+
 ## release-2026-12-c — 1-12-2026 — `8a30511`
 
 Dezelfde inhoud als release-2026-12-b, maar de drie nieuwe bladen (Juno, Skyline,
