@@ -33,8 +33,12 @@ async function vinger(pad) {
     const res = page.node.Resources();
     const merken = [];
     for (const soort of ['XObject', 'Font']) {
-      const d = res && res.lookup(PDFName.of(soort), PDFDict);
-      if (!d) continue;
+      /* Niet res.lookup(naam, PDFDict): dat gooit een fout zodra een XObject- of
+         Font-verwijzing naar niets wijst, en dat komt voor in een samengevoegde PDF
+         (het Essence G2-blad V1.6, november 2026) zonder dat een lezer er iets van
+         merkt. Een verwijzing naar niets telt hier als "geen resources". */
+      const d = res && ctx.lookup(res.get(PDFName.of(soort)));
+      if (!(d instanceof PDFDict)) continue;
       const stukken = [];
       for (const [, ref] of d.entries()) {
         const o = ctx.lookup(ref);

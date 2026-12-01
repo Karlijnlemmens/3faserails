@@ -229,6 +229,11 @@ function is(wat, gekregen, verwacht){
     .map(r => r.match(/^([^,]*),[^,]*,(.*)$/)).filter(Boolean).map(m => [m[1], m[2].replace(/^"|"$/g, '')]));
   const junoCodes = ['2036161', '2036161-EB', '2036161-EL', '2036161-EO', '2036161-ER', '2036161-DB', '2036161-DL', '2036161-DO', '2036161-DR'];
   const junoAcc = ['2036208', '2036215', '2036192', '2036178', '2036321', '2036185', '2036222'];
+  /* Skyline V1.7 (november 2026): het blad noemt de sensor-tussenstukken en -eindkappen
+     (easy air sensor module), die al in de noodverlichtingslijst stonden; ze horen bij het
+     Skyline-blad, zoals de andere accessoires. */
+  is('Skyline: tussenstuk en eindkap met sensormodule krijgen het Skyline-blad',
+    ['2019744', '2019751', '2027985', '2027992'].map(c => groep(spotOms[c] || '')), ['ag05', 'ag05', 'ag05', 'ag05']);
   is('Juno: de 9 armaturen en de 7 accessoires krijgen het Juno-blad, ook getypt',
     [junoCodes.filter(c => groep(spotOms[c] || '') !== 'ag130'), junoAcc.filter(c => groep(junoOms[c] || '') !== 'ag130'),
      groep('Juno'), groep('Noodverlichting Juno pijl links'), groep('Pragmalux Juno vluchtroute noodarmatuur 4,5W 40lm LiFePO4 3uur wit dubbelzijdig pijl rechts')],
@@ -1765,7 +1770,7 @@ function is(wat, gekregen, verwacht){
   const bronCodes = ['catalogus.csv', 'spots.csv', 'wandarmaturen.csv', 'opbouwarmaturen.csv', 'noodverlichting-skyline.csv', 'aanvullingen.csv'].flatMap(f => readFileSync(join(root, 'vergelijker/data/bron/' + f), 'utf8')
     .split(/\r?\n/).slice(1).filter(Boolean).map(r => r.split(',')[0].trim().toUpperCase()));
   is('elke artikelcode uit de bronnen staat erin, en niets anders', Object.keys(CAT).sort(), [...new Set(bronCodes)].sort());
-  is('codes: ondergrens 6160 (5283, 499 spots, 80 wandarmaturen, 35 Valento, 248 noodverlichting en Skyline, 15 aanvullingen)', Object.keys(CAT).length >= 6160, true);
+  is('codes: ondergrens 6167 (5283, 499 spots, 80 wandarmaturen, 35 Valento, 248 noodverlichting en Skyline, 22 aanvullingen)', Object.keys(CAT).length >= 6167, true);
   const r0 = c => Object.prototype.hasOwnProperty.call(CAT, c) ? CAT[c] : null;
   /* De spots die in een echte projectlijst niets vonden (oktober 2026), en de uitgefaseerde
      die op verzoek van de binnendienst niet zijn meegenomen */
