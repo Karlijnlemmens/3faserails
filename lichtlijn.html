@@ -299,11 +299,14 @@ const BLINDPLATEN = [
   {id:'kunststof', naam:'Kunststof', code:'1006314'},
   {id:'aluminium', naam:'Aluminium', code:'1005065'},
 ];
+/* Nood op een blindplaat: de blindplaat met de Maximus-noodarmatuur erop, één artikel in
+   de plaats van de blindplaat. (Nood op een armatuur is de noodvariant van de module,
+   zie noodCode().) */
+const NOOD_BLINDPLAAT = '1005065-M';
 /* Blindplaat + sensor: één artikel, in de plaats van de blindplaat. Het sensorblad:
-   Maximus en Esylux Basic schakelen aan/uit, de DUO stuurt DALI (broadcast), de Slave
-   hangt aan een master. */
+   Esylux Basic schakelt aan/uit, de DUO stuurt DALI (broadcast), de Slave hangt aan een
+   master. */
 const SENSOREN = [
-  {id:'M',  code:'1005065-M',  naam:'Maximus',              kort:'MX', dali:false},
   {id:'EB', code:'1005065-EB', naam:'Esylux Basic 360i/24', kort:'EB', dali:false},
   {id:'ED', code:'1005065-ED', naam:'Esylux DUO DALI',      kort:'ED', dali:true},
   {id:'ES', code:'1005065-ES', naam:'Esylux Slave',         kort:'ES', slave:true},
@@ -318,7 +321,7 @@ const GROEPEN = [
   ['elektrisch',     'Elektrische aansluiting, kappen en connectoren'],
   ['modules',        'LED-modules'],
   ['blindplaten',    'Blindplaten'],
-  ['sensoren_nood',  'Blindplaten met sensor'],
+  ['sensoren_nood',  'Blindplaten met nood of sensor'],
   ['montage',        'Montage'],
 ];
 
@@ -399,7 +402,9 @@ function lijnModule(lijn){
      uiteinden zit altijd een armatuur, dus n is 1 modulo de patroonlengte
      (om en om: oneven; 1 op 2: 1, 4, 7, ...). Bij het vrije patroon past alles wat past,
      en zegt lijn.armaturen welke posities een armatuur zijn (vrijeArmaturen()).
-   - posities: per BU wat er zit, met de afstand vanaf het begin van de lijn.
+   - posities: per BU wat er zit, met de afstand vanaf het begin van de lijn. Nood op
+     een armatuur maakt de module zijn noodvariant, nood op een blindplaat maakt hem de
+     blindplaat + Maximus; een sensor hoort alleen op een blindplaat, en nood gaat voor.
    - tussen: de tussenstukken op de naden (naad i zit tussen positie i en i+1); een
      tussenstuk dat door het korter worden van de lijn geen naad meer heeft, vervalt.
    - profielen: per stuk tussen twee tussenstukken de verdeling 3 BU -> 2 BU -> 1 BU.
@@ -441,6 +446,9 @@ function lijnOpbouw(lijn){
       pos.nood = (lijn.nood || []).includes(i) && !!nood;
       pos.noodGevraagd = (lijn.nood || []).includes(i);
       pos.code = pos.nood ? nood : basis;
+    } else if((lijn.nood || []).includes(i)){
+      pos.nood = true; pos.noodGevraagd = true;
+      pos.code = NOOD_BLINDPLAAT;
     } else {
       const s = sensor((lijn.sensoren || {})[i]);
       pos.sensor = s;
@@ -505,7 +513,7 @@ function lijnArtikelen(lijn, ob){
   ob.tussen.forEach(t => plus(t.code, 1));
   ob.posities.forEach(pos => plus(pos.code, 1));
   const mo = montage(lijn.montage);
-  const noodModules = ob.posities.filter(pos => pos.nood).length;
+  const noodModules = ob.posities.filter(pos => pos.nood && pos.soort === 'module').length;
   /* het familieblad: bij modules met noodverlichting een extra montagekit vanwege het gewicht */
   plus(mo.set, ob.montagepunten + noodModules);
   if(mo.ketting && lijn.verstelbaar) plus(VERSTELBAAR, ob.montagepunten);
@@ -547,7 +555,7 @@ function lijnMeldingen(lijn, ob){
   if(ob.fout){ uit.push({soort:'fout', tekst:ob.fout}); return uit; }
   if(!ob.module) uit.push({soort:'fout', tekst:'Deze modulecombinatie staat niet in de artikellijst; kies een andere of typ een code uit de lijst.'});
   if(!ob.posities.some(p => p.soort === 'module')) uit.push({soort:'letop', tekst:'Geen armatuur in de lijn: klik in de tekening de posities aan die een armatuur moeten worden.'});
-  const noodGevraagd = ob.posities.filter(p => p.noodGevraagd).length;
+  const noodGevraagd = ob.posities.filter(p => p.noodGevraagd && p.soort === 'module').length;
   if(noodGevraagd && !ob.noodModule) uit.push({soort:'letop', tekst:'Van ' + ob.module + ' staat geen noodvariant in de artikellijst; de noodmodules tellen als gewone modules.'});
   const lengteM = ob.lengteMm / 1000;
   if(lengteM > MIDDENVOEDING_VANAF_M && !ob.tussen.some(t => t.soort === 'midden'))
@@ -621,6 +629,8 @@ function herstelProject(bron){
     n.module = Object.assign(leegLijn().module, l.module || {});
     n.nood = Array.isArray(l.nood) ? l.nood.slice() : [];
     n.sensoren = Object.assign({}, l.sensoren || {});
+    /* de Maximus was in de eerste versie een "sensor"; het is een noodarmatuur */
+    Object.keys(n.sensoren).forEach(i => { if(n.sensoren[i] === 'M'){ delete n.sensoren[i]; if(!n.nood.includes(Number(i))) n.nood.push(Number(i)); } });
     n.tussen = Object.assign({}, l.tussen || {});
     n.armaturen = Array.isArray(l.armaturen) ? l.armaturen.slice() : null;
     P.lijnen.push(n);
@@ -772,7 +782,7 @@ function tekenLijn(){
       c.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', data); e.dataTransfer.effectAllowed = 'copy'; });
       return c;
     };
-    palet.appendChild(chip('nood', 'N', 'Nood', 'nood', 'Op een armatuur: de module wordt de noodvariant'));
+    palet.appendChild(chip('nood', 'N', 'Nood', 'nood', 'Op een armatuur: de module wordt de noodvariant. Op een blindplaat: blindplaat + Maximus noodarmatuur'));
     SENSOREN.forEach(s => palet.appendChild(chip('sensor' + (s.dali ? ' dali' : ''), s.kort, s.naam, 'sensor:' + s.id, 'Op een blindplaat: blindplaat + ' + s.naam)));
     TUSSENSTUKKEN.forEach(t => palet.appendChild(chip(t.id, t.kort, t.naam, 'tussen:' + t.id, 'Op een naad tussen twee posities (54 cm extra)')));
     tk.appendChild(palet);
@@ -794,20 +804,21 @@ function tekenLijn(){
     tk.appendChild(tv);
     tk.appendChild(el('div', {class:'legenda', html:
       '<span><i class="module"></i> armatuur</span><span><i class="blind"></i> blindplaat</span>'
-      + '<span><i class="rond"></i> nood</span><span><i class="sensor"></i> sensor</span>'
+      + '<span><i class="rond"></i> nood (noodmodule, of blindplaat + Maximus)</span><span><i class="sensor"></i> sensor</span>'
       + '<span><i class="kop"></i> invoer / afdekking</span><span><i class="profiel"></i> draagprofiel (mm)</span>'
       + '<span><i class="stip"></i> montagepunt</span>'}));
 
     /* --- de uitkomst van deze lijn --- */
     const modules = ob.posities.filter(p => p.soort === 'module').length;
-    const noodN = ob.posities.filter(p => p.nood).length;
-    const blind = ob.posities.filter(p => p.soort === 'blind' && !p.sensor).length;
+    const noodN = ob.posities.filter(p => p.nood && p.soort === 'module').length;
+    const noodB = ob.posities.filter(p => p.nood && p.soort === 'blind').length;
+    const blind = ob.posities.filter(p => p.soort === 'blind' && !p.sensor && !p.nood).length;
     const sens = ob.posities.filter(p => p.sensor).length;
     const profTxt = (() => { const t = {}; ob.profielen.forEach(p => { t[p.bu] = (t[p.bu] || 0) + 1; }); return Object.keys(t).sort((a, b) => b - a).map(bu => t[bu] + ' × ' + bu + ' BU').join(', '); })();
     const u = el('div', {class:'uitkomst', style:'margin-top:12px'}, [
       el('div', {}, [el('b', {text:ob.n + ' BU'}), el('span', {text:'werkelijk ' + mTekst(ob.lengteMm) + ' m, ' + mTekst(ob.rest) + ' m over'})]),
       el('div', {}, [el('b', {text:String(modules)}), el('span', {text:'armaturen' + (noodN ? ', waarvan ' + noodN + ' met nood' : '')})]),
-      el('div', {}, [el('b', {text:String(blind + sens)}), el('span', {text:'blindplaten' + (sens ? ', waarvan ' + sens + ' met sensor' : '')})]),
+      el('div', {}, [el('b', {text:String(blind + sens + noodB)}), el('span', {text:'blindplaten' + (noodB ? ', waarvan ' + noodB + ' met nood (Maximus)' : '') + (sens ? (noodB ? ' en ' : ', waarvan ') + sens + ' met sensor' : '')})]),
       el('div', {}, [el('b', {text:String(ob.profielen.length)}), el('span', {text:'draagprofielen: ' + profTxt})]),
       el('div', {}, [el('b', {text:String(ob.montagepunten)}), el('span', {text:'montagepunten (min. 1 per 2 m)' + (noodN ? ' + ' + noodN + ' extra set bij nood' : '')})]),
     ]);
@@ -847,6 +858,8 @@ function lijnSvg(ob, vrij){
         if(p.soort === 'module'){
           s += '<rect x="' + (x + 6) + '" y="' + (yBar + 13) + '" width="' + (w - 12) + '" height="8" rx="2" fill="#F2C94C" opacity=".9"/>';
           if(p.nood) s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
+        } else if(p.nood){
+          s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
         } else if(p.sensor){
           s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="10" fill="' + (p.sensor.dali ? '#2C72BA' : '#26365E') + '"/>'
              + '<text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">' + p.sensor.kort + '</text>';
@@ -891,7 +904,7 @@ function koppelSlepen(vak, lijn, ob){
   const mag = (doel, data) => {
     if(doel.dataset.pos != null){
       const p = ob.posities[Number(doel.dataset.pos)];
-      if(data === 'nood') return p.soort === 'module';
+      if(data === 'nood') return true;
       if(data.indexOf('sensor:') === 0) return p.soort === 'blind';
       return false;
     }
@@ -910,13 +923,13 @@ function koppelSlepen(vak, lijn, ob){
       e.preventDefault(); doel.classList.remove('over');
       const data = e.dataTransfer.getData('text/plain');
       if(!mag(doel, data)){
-        Melding.letop(data === 'nood' ? 'Nood hoort op een armatuur.' : data.indexOf('sensor:') === 0 ? 'Een sensor hoort op een blindplaat.' : 'Een tussenstuk hoort op een naad tussen twee posities.');
+        Melding.letop(data.indexOf('sensor:') === 0 ? 'Een sensor hoort op een blindplaat.' : 'Een tussenstuk hoort op een naad tussen twee posities.');
         return;
       }
       if(doel.dataset.pos != null){
         const i = Number(doel.dataset.pos);
-        if(data === 'nood'){ if(!lijn.nood.includes(i)) lijn.nood.push(i); }
-        else lijn.sensoren[i] = data.slice(7);
+        if(data === 'nood'){ if(!lijn.nood.includes(i)) lijn.nood.push(i); delete lijn.sensoren[i]; }
+        else { lijn.sensoren[i] = data.slice(7); lijn.nood = lijn.nood.filter(x => x !== i); }
       } else {
         lijn.tussen[Number(doel.dataset.naad)] = data.slice(7);
       }
@@ -1044,10 +1057,9 @@ async function buildPdf(){
           const p = e.pos;
           rect(x, yBar, w, hBar, p.soort === 'module' ? '#FFF3C4' : '#E3E8EF', C.hoofd, 0.7);
           text(x + w / 2, yBar - 8, 6, String(p.i + 1), {bold:true, color:C.grey, align:'center'});
-          if(p.soort === 'module'){
-            rect(x + 3, yBar + 7, w - 6, 4, '#F2C94C');
-            if(p.nood){ circle(x + w / 2, yBar + hBar / 2, 5, '#22935F'); text(x + w / 2, yBar + hBar / 2 - 3, 5.5, 'N', {bold:true, color:C.wit, align:'center'}); }
-          } else if(p.sensor){
+          if(p.soort === 'module') rect(x + 3, yBar + 7, w - 6, 4, '#F2C94C');
+          if(p.nood){ circle(x + w / 2, yBar + hBar / 2, 5, '#22935F'); text(x + w / 2, yBar + hBar / 2 - 3, 5.5, 'N', {bold:true, color:C.wit, align:'center'}); }
+          else if(p.sensor){
             circle(x + w / 2, yBar + hBar / 2, 5.5, p.sensor.dali ? '#2C72BA' : '#26365E');
             text(x + w / 2, yBar + hBar / 2 - 2.6, 4.6, p.sensor.kort, {bold:true, color:C.wit, align:'center'});
           }
@@ -1079,11 +1091,13 @@ async function buildPdf(){
       const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
       need(40);
       text(Mg, y, 12.5, (lijnNaam(lijn, i) + ((lijn.ruimte || '').trim() ? '  —  ' + lijn.ruimte.trim() : '')).toUpperCase(), {bold:true, cond:true, color:C.hoofd}); y += 17;
-      const modules = ob.posities.filter(p => p.soort === 'module').length, noodN = ob.posities.filter(p => p.nood).length;
+      const modules = ob.posities.filter(p => p.soort === 'module').length, noodN = ob.posities.filter(p => p.nood && p.soort === 'module').length;
+      const noodB = ob.posities.filter(p => p.nood && p.soort === 'blind').length;
       const sens = ob.posities.filter(p => p.sensor).length, blind = ob.posities.filter(p => p.soort === 'blind').length;
+      const blindTxt = [noodB ? noodB + ' met nood' : '', sens ? sens + ' met sensor' : ''].filter(Boolean).join(', ');
       para((keer > 1 ? keer + ' identieke lijnen.   ' : '') + ob.n + ' BU, werkelijke lengte ' + mTekst(ob.lengteMm) + ' m van ' + mTekst(ob.lengteBeschikbaar) + ' m beschikbaar'
         + '   ·   ' + patroon(lijn.patroon).naam.toLowerCase() + '   ·   ' + modules + ' armaturen' + (noodN ? ' (' + noodN + ' met nood)' : '')
-        + ', ' + blind + ' blindplaten' + (sens ? ' (' + sens + ' met sensor)' : '') + '.', 8.5, C.tekst);
+        + ', ' + blind + ' blindplaten' + (blindTxt ? ' (' + blindTxt + ')' : '') + '.', 8.5, C.tekst);
       tekenLijnPdf(ob);
       const mo = montage(lijn.montage);
       para('Montage: ' + mo.naam.toLowerCase() + ' — ' + ob.montagepunten + ' montagepunten, minstens een per 2 m, gelijk verdeeld over ' + mTekst(ob.lengteMm) + ' m'
@@ -1093,7 +1107,7 @@ async function buildPdf(){
       para('Aansluiting: ' + aansluiting(lijn.aansluiting).naam.toLowerCase() + '. Maten zijn gemeten vanaf het begin van de lijn (de invoer meegerekend); de profielen liggen in de getekende volgorde.', 8, C.grey);
 
       /* de legenda */
-      const leg = [['module', 'Armatuur (LED-module)'], ['blind', 'Blindplaat'], ['nood', 'Nood: module met noodverlichting'], ['sensor', 'Blindplaat met sensor'], ['kop', 'Invoer / afdekking'], ['profiel', 'Draagprofiel, lengte in mm'], ['mount', 'Montagepunt']];
+      const leg = [['module', 'Armatuur (LED-module)'], ['blind', 'Blindplaat'], ['nood', 'Nood: noodmodule of blindplaat + Maximus'], ['sensor', 'Blindplaat met sensor'], ['kop', 'Invoer / afdekking'], ['profiel', 'Draagprofiel, lengte in mm'], ['mount', 'Montagepunt']];
       need(16);
       let lx = Mg;
       leg.forEach(([k, naam]) => {
@@ -1118,7 +1132,7 @@ async function buildPdf(){
       tableRow(T, ['', '0', aan.kop ? String(KOP) : '0', naam(aan.begin), aan.begin]);
       ob.posities.forEach(p => {
         tableRow(T, [String(p.i + 1), mTekst(p.van), String(p.mm),
-          (p.soort === 'module' ? (p.nood ? 'Armatuur met nood — ' : 'Armatuur — ') : (p.sensor ? 'Blindplaat + sensor — ' : 'Blindplaat — ')) + naam(p.code), p.code || '']);
+          (p.soort === 'module' ? (p.nood ? 'Armatuur met nood — ' : 'Armatuur — ') : (p.nood ? 'Blindplaat met nood — ' : p.sensor ? 'Blindplaat + sensor — ' : 'Blindplaat — ')) + naam(p.code), p.code || '']);
         const t = ob.tussen.find(t => t.i === p.i);
         if(t) tableRow(T, ['', mTekst(t.van), String(t.mm), t.naam + ' — ' + naam(t.code), t.code]);
       });
@@ -1288,11 +1302,11 @@ function vulDemo(){
   const a = P.lijnen[0];
   Object.assign(a, {naam:'Lijn A', ruimte:'Ruimte A', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true});
   a.module = {kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''};
-  a.sensoren = {3:'M', 11:'M', 19:'M'};
+  a.nood = [3, 11, 19];   /* blindplaten met de Maximus-noodarmatuur */
   const b = leegLijn();
   Object.assign(b, {naam:'Lijn B', ruimte:'Ruimte B', aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true});
   b.module = {kelvin:'40', bundel:'120', opaal:true, dali:false, ho:false, code:''};
-  b.sensoren = {1:'M', 7:'M', 13:'M'};
+  b.nood = [1, 7, 13];
   P.lijnen.push(b);
   P.actief = a.id;
 }

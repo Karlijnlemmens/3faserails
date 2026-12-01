@@ -52,9 +52,9 @@ lijnen er zijn, de beschikbare lengte, het patroon (vol, om en om, 1 armatuur op
 2 blindplaten, 1 op 3), de module (kelvin, bundel, opaal, HO, DALI), de aansluiting
 (plug & play met invoer en afdekking, of zelfbouw met feed-in en afsluitkap), de
 montage (opbouw, ketting 2 m, staalkabel 2 of 4 m, met verstelbare beugel en
-damwandhaak) en het soort blindplaat. Daarna **sleept** hij een noodmodule op een
-armatuur en een sensor (Maximus, Esylux Basic, Esylux DUO DALI, Esylux Slave) op
-een blindplaat, en een fase-onderbreking of middenvoeding tussen twee posities.
+damwandhaak) en het soort blindplaat. Daarna **sleept** hij nood op een armatuur (de
+noodvariant van de module) of op een blindplaat (blindplaat + Maximus) en een
+sensor (Esylux Basic, Esylux DUO DALI, Esylux Slave) op een blindplaat, en een fase-onderbreking of middenvoeding tussen twee posities.
 
 De tool leidt af: het aantal BU dat in de lengte past (aan beide uiteinden altijd
 een armatuur, dus het aantal is 1 modulo de patroonlengte), de werkelijke lengte

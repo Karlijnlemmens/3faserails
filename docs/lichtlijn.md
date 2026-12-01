@@ -25,8 +25,8 @@ rules sit as constants at the top of the script: `UNIT`, `KOP` (25 cm of profile
 the invoer and the afdekking bring), `DOORVOER` (54 cm for a doorvoerstuk or
 middenvoeding), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
 or zelfbouw), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERSTELBAAR`
-and `DAMWANDHAAK`, `BLINDPLATEN`, `SENSOREN` (blindplaat + Maximus / Esylux Basic / Esylux
-DUO DALI / Esylux Slave), `TUSSENSTUKKEN` and `GROEPEN` (the order of the bill of materials).
+and `DAMWANDHAAK`, `BLINDPLATEN`, `NOOD_BLINDPLAAT` (blindplaat + Maximus, the emergency luminaire on a
+blind plate), `SENSOREN` (blindplaat + Esylux Basic / Esylux DUO DALI / Esylux Slave), `TUSSENSTUKKEN` and `GROEPEN` (the order of the bill of materials).
 
 **A line** (`leegLijn()`): `naam`, `ruimte`, `aantal` (identical lines), `lengte`
 (available metres, text with comma or point), `patroon`, `armaturen` (free pattern only:
@@ -44,8 +44,9 @@ was dragged in: `nood` (position indices), `sensoren` (index → sensor id), `tu
   blind plates; `vrijeArmaturen(lijn, n)` says which positions are an armature: the ones
   in `lijn.armaturen`, or the two ends while that is still `null`. A tussenstuk whose
   seam no longer exists after that drops out (iterated).
-- `posities[]`: per BU `soort` module/blind, `nood` (only on a module, and only when the
-  module has a nood variant), `sensor` (only on a blind), `code`, and `van` (mm from the
+- `posities[]`: per BU `soort` module/blind, `nood` (on a module: the module's nood
+  variant, only when it has one; on a blind plate: blindplaat + Maximus), `sensor` (only
+  on a blind plate; nood goes first when both are set), `code`, and `van` (mm from the
   start of the line, the invoer included).
 - `profielen[]`: per run between tussenstukken the split 3 BU → 2 BU → 1 BU
   (`draagprofielen` from the data by length).
@@ -62,7 +63,7 @@ null when the list does not have it; `moduleVelden(code)` is the inverse;
 the aansluiting (plus the feed-out when doorlussen with zelfbouw), the tussenstukken, one
 article per position, and the mounting: the set of the chosen montage × montagepunten
 **plus one set per nood module** (the familieblad: an extra mounting kit for the weight
-of a nood module), the verstelbare beugel per point with ketting, the damwandhaak per
+of a nood module; a Maximus on a blind plate gets none), the verstelbare beugel per point with ketting, the damwandhaak per
 point with a pendant. `projectArtikelen(lijnen)` multiplies by `aantal` and gives
 `totaal` and `ruimtes` (name, lines, articles), sorted by `GROEPEN` and the data order
 (`groepVolgorde()`). `lijnMeldingen(lijn, ob)` gives `fout` (the line does not count),
@@ -74,8 +75,9 @@ a DALI sensor on a non-DALI line, the kortsluitvast note above 45 m, a BU left o
 row of line tabs, `tekenLijn()` the editor of the active line (fields, the module
 choice, the palette of draggable chips, the SVG from `lijnSvg()` and the readout),
 `tekenSamenvatting()` the totals and warnings on the right, `ververs()` the per-change
-hook. **Dragging:** `koppelSlepen()` accepts `nood` on a module, `sensor:<id>` on a
-blind plate and `tussen:<id>` on a seam (`[data-naad]`, drawn after the positions so it
+hook. **Dragging:** `koppelSlepen()` accepts `nood` on any position (a module becomes
+its nood variant, a blind plate the blindplaat + Maximus; a sensor on that plate goes),
+`sensor:<id>` on a blind plate (a nood on it goes) and `tussen:<id>` on a seam (`[data-naad]`, drawn after the positions so it
 lies on top); a wrong target gets a `Melding`. A click on a placed nood, sensor or
 tussenstuk removes it; in the free pattern a click on a plain position toggles it
 between armature and blind plate (a nood or sensor on it goes first), and four quick
@@ -136,8 +138,12 @@ the sheet as PDF and show a help text; they carry nothing of the calculation.
 **Decisions.**
 - The module is chosen **per line**, not per project: the workbook example has
   40120-L-HO in room A and 40120-O-L in room B.
-- Nood is a property of the **module** (`-N` / `-NA`), so "Nood" is dragged onto an
-  armature, a sensor onto a blind plate; the old system has no "blind plate with nood".
+- "Nood" is one chip for two articles: on an armature the module's nood variant (`-N`
+  / `-NA`), on a blind plate the **blindplaat + Maximus** (1005065-M), the emergency
+  luminaire that the workbook listed under "Sensoren/Nood". The first version took the
+  Maximus for a sensor; the user corrected that the same day ("Nood kan ook op
+  blindplaat, dat is die blindplaat met Maximus"). A saved project from that version
+  is converted on load (`herstelProject()`: sensor `M` → nood).
 - Mounting points round **up** (`ceil(lengte/2) + 1`): "at least one per 2 m". The
   workbook's colleague rounded 20,35 to 20 and 13,47 to 13; the tool says 21 and 14.
   That is the only difference with the worked example (open point).
@@ -149,7 +155,7 @@ the sheet as PDF and show a help text; they carry nothing of the calculation.
 
 **Measured on the workbook example** (`docs/bronnen/lichtlijn/voorbeeld-berekening.csv`,
 `lichtlijn.html?demo`): room A two lines of 25 BU om en om (13 × 40120-L-HO, 9 kunststof
-blind plates, 3 × blindplaat + Maximus; 8 profiles of 3 BU and 1 of 1 BU; 38,7 m), room B
+blind plates, 3 × blindplaat + Maximus as nood; 8 profiles of 3 BU and 1 of 1 BU; 38,7 m), room B
 one line of 16 BU with one armature per two blind plates (6 × 40120-O-L, 7 + 3 blind
 plates; 5 × 3 BU + 1 × 1 BU; 24,948 m). The tool's Bestelgegevens equal the workbook's
 Totaal column for every article but the mounting (56 against 53, see above). The proofs

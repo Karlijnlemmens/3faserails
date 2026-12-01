@@ -2943,7 +2943,7 @@ function is(wat, gekregen, verwacht){
   globalThis.__lichtlijnData = venster.LICHTLIJN_DATA;
   const m = await laadUit('lichtlijn.html',
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
-     'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN',
+     'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde', 'projectArtikelen',
      'lijnMeldingen', 'mTekst', 'lijnRijen'],
@@ -2952,20 +2952,20 @@ function is(wat, gekregen, verwacht){
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
 
   /* Het voorbeeld (voorbeeld-berekening.csv): ruimte A twee lijnen L1/L2 van 25 BU om en
-     om met module 40120-L-HO en drie Maximus-sensoren, ruimte B een lijn L3 van 16 BU met
-     40120-O-L op een armatuur per twee blindplaten en drie Maximus-sensoren; ketting 2 m
-     met verstelbare beugel en damwandhaak. */
+     om met module 40120-L-HO en drie blindplaten met de Maximus-noodarmatuur, ruimte B een
+     lijn L3 van 16 BU met 40120-O-L op een armatuur per twee blindplaten en drie Maximus;
+     ketting 2 m met verstelbare beugel en damwandhaak. */
   const lijnA = Object.assign(m.leegLijn(), {ruimte:'A', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true,
-    module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}, sensoren:{3:'M', 11:'M', 19:'M'}});
+    module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}, nood:[3, 11, 19]});
   const lijnB = Object.assign(m.leegLijn(), {ruimte:'B', aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true,
-    module:{kelvin:'40', bundel:'120', opaal:true, dali:false, ho:false, code:''}, sensoren:{1:'M', 7:'M', 13:'M'}});
+    module:{kelvin:'40', bundel:'120', opaal:true, dali:false, ho:false, code:''}, nood:[1, 7, 13]});
   const A = m.lijnOpbouw(lijnA), B = m.lijnOpbouw(lijnB);
   const tel = (ob, f) => ob.posities.filter(f).length;
   const profielen = ob => ob.profielen.map(p => p.bu).join('');
   is('L1: 25 BU in 38,7 m, precies vol', [A.n, A.lengteMm, A.rest], [25, 38700, 0]);
-  is('L1: 13 armaturen, 9 blindplaten, 3 met sensor', [tel(A, p => p.soort === 'module'), tel(A, p => p.soort === 'blind' && !p.sensor), tel(A, p => p.sensor)], [13, 9, 3]);
+  is('L1: 13 armaturen, 9 blindplaten, 3 met nood (Maximus)', [tel(A, p => p.soort === 'module'), tel(A, p => p.soort === 'blind' && !p.nood), tel(A, p => p.soort === 'blind' && p.nood)], [13, 9, 3]);
   is('L1: acht profielen van 3 BU en een van 1 BU, zoals in het werkboek', profielen(A), '333333331');
-  is('L3: 16 BU in 24,95 m, 6 armaturen op 7 + 3 blindplaten', [B.n, tel(B, p => p.soort === 'module'), tel(B, p => p.soort === 'blind' && !p.sensor), tel(B, p => p.sensor)], [16, 6, 7, 3]);
+  is('L3: 16 BU in 24,95 m, 6 armaturen op 7 + 3 blindplaten', [B.n, tel(B, p => p.soort === 'module'), tel(B, p => p.soort === 'blind' && !p.nood), tel(B, p => p.soort === 'blind' && p.nood)], [16, 6, 7, 3]);
   is('L3: vijf profielen van 3 BU en een van 1 BU', profielen(B), '333331');
   /* De montagepunten: het werkboek rekent lengte/2 + 1 (20,35 en 13,47) en de collega nam
      20 en 13; de tool rondt naar boven (minstens een per 2 m), dus 21 en 14 - het enige
@@ -2977,7 +2977,8 @@ function is(wat, gekregen, verwacht){
   const pa = m.projectArtikelen([lijnA, lijnB]);
   const aantal = code => (pa.totaal.find(a => a.code === code) || {}).aantal || 0;
   const werkboek = {'1027685':3, '1027708':21, '1027692':0, '1027715':3, '1027722':3, '40120-L-HO':26, '40120-O-L':6, '1006314':25, '1005065-M':9};
-  is('het werkboek: profielen, invoer, afdekking, modules, blindplaten en sensoren', Object.keys(werkboek).map(aantal), Object.values(werkboek));
+  is('het werkboek: profielen, invoer, afdekking, modules, blindplaten en Maximus', Object.keys(werkboek).map(aantal), Object.values(werkboek));
+  is('de Maximus op een blindplaat kost geen extra montageset (die is voor het gewicht van een noodmodule)', aantal('1006444'), 56);
   is('montage per punt: set, verstelbare beugel en damwandhaak (werkboek 53 met 20/20/13)', [aantal('1006444'), aantal('1044965'), aantal('1088204')], [56, 56, 56]);
   is('per ruimte: A twee lijnen, B een', pa.ruimtes.map(r => [r.naam, r.lijnen.reduce((s, l) => s + l.keer, 0)]), [['A', 2], ['B', 1]]);
   is('de volgorde van de bestellijst volgt de groepen van het werkboek', pa.totaal.map(a => a.groep).filter((g, i, l) => l.indexOf(g) === i),
@@ -3011,8 +3012,9 @@ function is(wat, gekregen, verwacht){
   is('noodvariant: -N, bij HO -NA, en niets als hij er niet is', [m.noodCode('40120-O-L'), m.noodCode('40120-L-HO'), m.noodCode('40120-L-DA'), m.noodCode('bestaat-niet')],
     ['40120-O-L-N', '40120-L-HO-NA', '40120-L-DA-N', null]);
   const metNood = ob({lengte:'38,7', patroon:'half', nood:[0, 24, 1], module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}});
-  is('nood op positie 1 en 25; op een blindplaat (2) telt hij niet', metNood.posities.filter(p => p.nood).map(p => p.i), [0, 24]);
-  is('de noodmodules krijgen de noodcode, de rest de gewone', [metNood.posities[0].code, metNood.posities[2].code], ['40120-L-HO-NA', '40120-L-HO']);
+  is('nood op positie 1 en 25 maakt de module zijn noodvariant; op een blindplaat (2) de blindplaat + Maximus', metNood.posities.filter(p => p.nood).map(p => [p.i, p.code]), [[0, '40120-L-HO-NA'], [1, '1005065-M'], [24, '40120-L-HO-NA']]);
+  is('de andere modules houden de gewone code', metNood.posities[2].code, '40120-L-HO');
+  is('nood en sensor op dezelfde blindplaat: nood gaat voor', ob({lengte:'10', nood:[1], sensoren:{1:'EB'}}).posities[1].code, '1005065-M');
   const noodArt = m.lijnArtikelen(Object.assign(m.leegLijn(), {lengte:'38,7', patroon:'half', nood:[0, 24], montage:'opbouw', module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}}));
   const noodAantal = code => (noodArt.find(a => a.code === code) || {}).aantal || 0;
   is('bestellijst: 11 gewone en 2 noodmodules, en per noodmodule een extra montageset (familieblad)', [noodAantal('40120-L-HO'), noodAantal('40120-L-HO-NA'), noodAantal('1006413')], [11, 2, 23]);
@@ -3039,7 +3041,8 @@ function is(wat, gekregen, verwacht){
   /* de meldingen */
   const meld = (l, extra) => m.lijnMeldingen(Object.assign(m.leegLijn(), l, extra || {})).map(x => x.soort + ':' + x.tekst.slice(0, 80));
   is('boven de 50 m zonder middenvoeding: let op; met middenvoeding niet', [meld({lengte:'60'}).some(x => /middenvoeding/.test(x)), meld({lengte:'60', tussen:{10:'midden'}}).some(x => /middenvoeding/.test(x))], [true, false]);
-  is('13 armaturen op een sensor: meer dan 10 per sensor', meld({lengte:'38,7', sensoren:{1:'M'}}).some(x => /^letop:13 modules/.test(x)), true);
+  is('13 armaturen op een sensor: meer dan 10 per sensor', meld({lengte:'38,7', sensoren:{1:'EB'}}).some(x => /^letop:13 modules/.test(x)), true);
+  is('de Maximus is geen sensor: geen sensormelding bij nood op blindplaten', meld({lengte:'38,7', nood:[1, 3, 5]}).some(x => /sensor/.test(x)), false);
   is('DALI-sensor zonder DALI-modules, en een slave zonder master', [meld({lengte:'10', sensoren:{1:'ED'}}).some(x => /Esylux DUO DALI op/.test(x)), meld({lengte:'10', sensoren:{1:'ES'}}).some(x => /Slave zonder master/.test(x))], [true, true]);
   is('een combinatie die niet bestaat is een fout', meld({lengte:'10', module:{kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false, code:''}}).some(x => /^fout:/.test(x)), true);
 
