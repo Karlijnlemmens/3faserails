@@ -204,6 +204,10 @@ const ARM_GROEPEN = [
   {id:'ag128', naam:'Valento', zoektermen:[]},
   /* Waldo (oktober 2026): "Wandarmatuur Waldo", halfrond en rechthoek, 2026605 ... 2026698 */
   {id:'ag129', naam:'Wandarmatuur Waldo', zoektermen:['Waldo']},
+  /* Juno (december 2026): het blad "Juno Noodarmatuur" (versie V1.4 02112026), de
+     vluchtrouteaanduiding 2036161 met de acht pijlversies -EB/-EL/-EO/-ER en -DB/-DL/-DO/-DR
+     en de losse accessoires (pictogrammen, ophangketting, vlagbevestiging, batterij). */
+  {id:'ag130', naam:'Noodverlichting Juno', zoektermen:['Juno']},
   {id:'lichtlijn-prxline', naam:'Lichtlijn PRX-Line', zoektermen:['Line']},
   {id:'lichtlijn-uniline', naam:'Lichtlijn PRX-Uniline', zoektermen:['Uniline']},
   {id:'lichtlijn-retroline', naam:'Lichtlijn Retroline PRX', zoektermen:['Retroline']},

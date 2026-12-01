@@ -82,6 +82,8 @@ const GROEPEN = [
   ['ag122', 'Opus'], ['ag123', 'Wandarmatuur Verto'],
   ['ag124', 'Zena Rond'], ['ag125', 'Zena Rond 2V'], ['ag126', 'Zena Vierkant'], ['ag127', 'Zena Vierkant 2V'],
   ['ag128', 'Valento'], ['ag129', 'Wandarmatuur Waldo'],
+  /* december 2026 */
+  ['ag130', 'Noodverlichting Juno'],
   ['achterpaginas', 'AB Achterpaginas'],
   /* Het hoofdstukblad "Lichtberekening" van het totale projectboek: het armaturenboek zet
      het vóór een ingeladen lichtplan, direct na de introductie. Net als 'achterpaginas'
@@ -127,8 +129,13 @@ for (const bestand of pdfs) {
   gedaan.push({ id, bestand, mb: (statSync(pad).size / 1048576).toFixed(1) });
 }
 
-/* presenters-data.js herschrijven: alleen nog de lijst met beschikbare presenters. */
-const ids = gedaan.map((g) => g.id).sort();
+/* presenters-data.js herschrijven: de lijst met beschikbare presenters. Dat is wat er
+   nu geschreven is PLUS wat er al in presenters/ stond: de bron-PDF's staan niet in de
+   repo, dus wie één nieuw blad inbakt heeft de andere 130 niet op schijf, en een lijst
+   die alleen de nieuwe noemde liet de rest uit de tool vallen. Een presenter weghalen
+   doe je door presenters/<id>.js te verwijderen. */
+const alGebakken = readdirSync(uitDir).filter((f) => extname(f) === '.js').map((f) => basename(f, '.js'));
+const ids = [...new Set([...alGebakken, ...gedaan.map((g) => g.id)])].sort();
 const naamVan = Object.fromEntries(GROEPEN);
 writeFileSync(dataBestand,
 `/* Welke presenter-PDF's beschikbaar zijn voor de PDF-export van de Railconfigurator.
@@ -143,7 +150,12 @@ writeFileSync(dataBestand,
    index.html). Zo blijft de tool snel openen, ook met tientallen MB aan presenters.
 
    PRESENTER_DATA blijft bestaan voor presenters die je liever direct hier inplakt;
-   die worden bij het openen al meegeladen en gaan voor op het losse bestand. */
+   die worden bij het openen al meegeladen en gaan voor op het losse bestand.
+
+   De lijst is wat er in presenters/ staat. 'ag44' (Neo) ontbreekt bewust: die
+   presenter was een lege export (twee pagina's zonder tekenopdrachten, 42 MB) en is
+   weggegooid; de tool waarschuwt dat hij ontbreekt in plaats van blanco pagina's in
+   te voegen. Terugzetten door het juiste familieblad als ag44 in te bakken. */
 window.PRESENTER_FILES = [
 ${ids.map((id) => `  '${id}',   /* ${naamVan[id] || id} */`).join('\n')}
 ];

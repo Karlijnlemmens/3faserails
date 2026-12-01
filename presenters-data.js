@@ -12,8 +12,10 @@
    PRESENTER_DATA blijft bestaan voor presenters die je liever direct hier inplakt;
    die worden bij het openen al meegeladen en gaan voor op het losse bestand.
 
-   Let op bij het opnieuw draaien van het script: 'ag44' (Neo) is hieronder met de
-   hand weggelaten omdat die presenter leeg is - zie de opmerking op zijn plek. */
+   De lijst is wat er in presenters/ staat. 'ag44' (Neo) ontbreekt bewust: die
+   presenter was een lege export (twee pagina's zonder tekenopdrachten, 42 MB) en is
+   weggegooid; de tool waarschuwt dat hij ontbreekt in plaats van blanco pagina's in
+   te voegen. Terugzetten door het juiste familieblad als ag44 in te bakken. */
 window.PRESENTER_FILES = [
   'achterpaginas',   /* AB Achterpaginas */
   'ag01',   /* Punto */
@@ -47,6 +49,7 @@ window.PRESENTER_FILES = [
   'ag117',   /* Soladisc IP65 */
   'ag118',   /* Soladisc IP44 */
   'ag119',   /* Waterdicht Cyclone */
+  'ag12',   /* Altoflood */
   'ag120',   /* Portiekarmatuur Port-Nova */
   'ag121',   /* Rondisc */
   'ag122',   /* Opus */
@@ -57,8 +60,8 @@ window.PRESENTER_FILES = [
   'ag127',   /* Zena Vierkant 2V */
   'ag128',   /* Valento */
   'ag129',   /* Wandarmatuur Waldo */
-  'ag12',   /* Altoflood */
   'ag13',   /* Paneel Essence G3 */
+  'ag130',   /* Noodverlichting Juno */
   'ag14',   /* Downlight Essence G2 */
   'ag15',   /* Mondial Pir */
   'ag16',   /* Bandraster Miro */
@@ -89,11 +92,6 @@ window.PRESENTER_FILES = [
   'ag41',   /* Noodverlichting Uni */
   'ag42',   /* Waterdicht Hermes */
   'ag43',   /* Module Mico */
-  /* 'ag44' (Neo) staat er bewust NIET in: presenters/ag44.js was een lege export -
-     twee pagina's zonder tekenopdrachten, 42 MB aan ongebruikte bronnen - en is
-     daarom weggegooid. De tool waarschuwt nu dat de presenter ontbreekt in plaats
-     van blanco pagina's in te voegen. Terugzetten zodra het juiste familieblad is
-     ingebakken. */
   'ag45',   /* Auva G2 */
   'ag46',   /* Auva G2 Anticorrosie */
   'ag47',   /* Breedstraler Auva G3 */

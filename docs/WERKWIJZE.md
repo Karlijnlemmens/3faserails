@@ -103,8 +103,10 @@ collega's belangrijk vonden.
 
 ## H. De omgeving
 
-- De cloudomgeving installeert `pdfjs-dist` bij het starten, zodat alle vijf
-  controles draaien. Op een laptop: `npm install --global pdfjs-dist`.
+- De cloudomgeving installeert `pdfjs-dist` en Ghostscript bij het starten, zodat
+  alle vijf controles draaien en een nieuw presenter-PDF gecomprimeerd kan worden
+  (`node tools/comprimeer-presenters.mjs`, dan `maak-presenters.mjs`). Op een
+  laptop: `npm install --global pdfjs-dist` en Ghostscript installeren.
 - Ontbreekt het toch, dan zegt `controleer-alles` **OVERGESLAGEN** bij de
   presenters in plaats van MIS: niet rood, maar ook niet bewezen.
 
