@@ -24,6 +24,14 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-f — 1-12-2026 — `a25e4b4`
+
+Alleen de **Lichtlijn**: het lengteveld laat zich weer in één keer intypen. Het stopte
+na één cijfer, omdat elke toetsaanslag het formulier opnieuw opbouwde; nu blijft het
+veld staan en volgt alleen de tekening elke toetsaanslag. Hetzelfde voor een getypte
+modulecode. Verder is alles gelijk aan release-2026-12-e (PDF-regressie: 6 gelijk,
+0 anders).
+
 ## release-2026-12-e — 1-12-2026 — `7c0acc2`
 
 De **DLC specials** maken nu ook een **Pragmalux-blad**, en de **Lichtlijn** is op drie
