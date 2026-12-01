@@ -1383,10 +1383,11 @@ const M_PRAGMALUX = {
   ondertitel: 'PROFESSIONAL LIGHTING', ondertitelPt: 7.2, ondertitelB: 41.7, ondertitelRechts: 560.1, ondertitelTc: 0.55,
   titel1: 97, titelDunPt: 24,                 /* de naam, dun, boven de titel */
   titel2: 126.7, titelPt: 42,                 /* SPECIAL, in kapitalen: kapitaalhoogte 27,8 */
-  sectiePt: 18.5, sectiekop: 170.4,           /* BESTELGEGEVENS */
-  sectieLijn: 19, sectieLijnDikte: 0.8,       /* de grijze lijn onder een sectiekop, zoveel onder de basislijn (zie sectieLijnRechts) */
-  naSectiekop: 26.1,                          /* zo valt de haarlijn van de eerste tabelregel precies op die lijn */
-  fotoBoven: 158.2,                           /* kapitaalhoogte van BESTELGEGEVENS: daar begint foto 1 */
+  /* BESTELGEGEVENS en PRODUCTGEGEVENS staan uitgelijnd als op het DLC-blad (sectiePt,
+     sectiekop, naSectiekop en de bovenkant van foto 1 uit M), op verzoek van de gebruiker;
+     het sjabloon zet ze groter en lager. De grijze lijn van het sjabloon blijft en valt
+     precies op de haarlijn van de eerste tabelregel: naSectiekop - lijnBoven. */
+  sectieLijn: 6.5, sectieLijnDikte: 0.8,      /* de grijze lijn onder een sectiekop, zoveel onder de basislijn (zie sectieLijnRechts) */
   voetY: 786, voetX1: 29.9, voetX2: 561.8, voetDikte: 0.75, voetLijn: '#5B677E',
   voetTekst: '\u00a9%jaar% Pragmalux - PDL Lighting B.V. Alle rechten voorbehouden. Fouten en omissies voorbehouden. Alleen de technische gegevensbladen zijn van toepassing.',
   voetPt: 6.5, voetRegel: 8.4, voetBreedte: 400, voetBasis: 799.5, voetKleur: '#6D6E71',

@@ -2287,10 +2287,10 @@ function is(wat, gekregen, verwacht){
     console.log('DLC: het Pragmalux-blad');
     is('het logovlak heeft de schuine snede van de huisstijl (34 op 70)',
       Math.round((P.vlakX1 - P.vlakX0) / (P.vlakH - P.kopbalkH) * 70), 34);
-    is('de haarlijn van de eerste tabelregel valt precies op de lijn onder de sectiekop',
-      r1(P.naSectiekop - m.M.lijnBoven), r1(P.sectieLijn));
-    is('foto 1 begint op de kapitaalhoogte van BESTELGEGEVENS (Sofia Sans: 0,655 van de korpsgrootte)',
-      Math.abs(P.fotoBoven - (P.sectiekop - P.sectiePt * 0.655)) < 0.2, true);
+    is('de sectiekoppen en foto 1 staan als op het DLC-blad: niets ervan in M_PRAGMALUX',
+      ['sectiePt', 'sectiekop', 'naSectiekop', 'fotoBoven'].filter(k => k in P), []);
+    is('de lijn onder de sectiekop valt precies op de haarlijn van de eerste tabelregel',
+      r1(m.M.naSectiekop - m.M.lijnBoven), r1(P.sectieLijn));
     is('SPECIAL: kapitalen van 27,8 pt', r1(P.titelPt * 0.655), 27.5);
     is('de sectielijn loopt over het raster, of tot de tabel als foto 1 ernaast staat',
       [r1(m.sectieLijnRechts(false)), r1(m.sectieLijnRechts(true))], [r1(m.FOTO.rechts + m.FOTO.rechtsB), r1(m.FOTO.links + m.FOTO.linksB)]);

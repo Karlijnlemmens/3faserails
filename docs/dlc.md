@@ -21,15 +21,17 @@ December 2026, after the user's template): `fonts:'pragmalux'` and `zetThema('pr
 headings are Sofia Sans Extra Condensed and the tables Open Sans, in the navy of the Pragmalux theme; the header
 is drawn, not an image — one navy polygon (full-width band plus the logo block on the right with the
 house-style slant of 34 on 70) with the white wordmark `pmLicht` on it and the line PROFESSIONAL LIGHTING set
-in type under it, because the logo file is the wordmark alone; the title is set in capitals (SPECIAL); every
-section heading gets a grey rule under it (`sectieLijnRechts()`: across the whole grid, or only as wide as the
-table when photo 1 stands beside it on page 1); the footer is the Pragmalux line
+in type under it, because the logo file is the wordmark alone; the title is set in capitals (SPECIAL); the
+section headings BESTELGEGEVENS and PRODUCTGEGEVENS keep the DLC sheet's size, baselines and distance to the
+table (nothing of that in `M_PRAGMALUX`), and each gets the template's grey rule under it, exactly on the
+first hairline of its table (`sectieLijn` = `naSectiekop` − `lijnBoven`; `sectieLijnRechts()`: across the
+whole grid, or only as wide as the table when photo 1 stands beside it on page 1); the footer is the Pragmalux line
 "©<jaar> Pragmalux - PDL Lighting B.V. …", right-aligned and wrapped at `voetBreedte`; and the omschrijving
-starts with `Pragmalux -`. **The table and the photo grid are the same on both sheets**; only photo 1 starts
-at the cap height of the (larger) BESTELGEGEVENS on the Pragmalux sheet (`fotoBoven`, passed as the third
-argument of `hoofdfotoPlek()`). Every position on the sheet comes from the `M` table at the top of
-`bouwBlad()`; `M_PRAGMALUX` holds only what the Pragmalux sheet changes (header, titles, section headings,
-photo top, footer, colours) and is laid over `M` inside `bouwBlad()` as `m`. The `y` values in both are
+starts with `Pragmalux -`. **The table, the section headings and the photo grid are the same on both
+sheets** (photo 1 starts at the same height; `hoofdfotoPlek()` takes an optional third argument for another
+top, unused for now). Every position on the sheet comes from the `M` table at the top of `bouwBlad()`;
+`M_PRAGMALUX` holds only what the Pragmalux sheet changes (header, titles, the section rule, footer, colours)
+and is laid over `M` inside `bouwBlad()` as `m`. The `y` values in both are
 **baselines**, and the local `tekst()` helper inside `bouwBlad()` converts a baseline to pdf-lib's box top.
 Change `M` or `M_PRAGMALUX`, not the drawing code, when a measurement is off. The tick is a plain checkbox
 (`#merkPragmalux`) in the Kop card; a saved special carries `S.merk`, and `herstelSpecial()` makes an older
@@ -151,3 +153,17 @@ the photo top against the cap height, the rule ends and the footer position, and
 the given top and otherwise the old one; the prefix and the hairline check were made to fail once on purpose
 (a dash that is not a hyphen; 26.2 instead of 26.1). Open: whether inside sales writes a Pragmalux special as
 "Pragmalux - …", and whether the typeset PROFESSIONAL LIGHTING passes — `docs/OPEN-PUNTEN.md` 29.
+
+**The section headings align as on the DLC sheet** (December 2026, the user on seeing the first Pragmalux
+sheet: "bestelgegevens en productgegevens mag op dezelfde manier uitgelijnd worden als DLC presenter"). The
+template sets BESTELGEGEVENS at 18.5 pt on baseline 170.4 with the rule 19 under it, and photo 1 then began on
+that heading's cap height (158.2); the first version followed that. Now the Pragmalux sheet takes `sectiePt`,
+`sectiekop`, `naSectiekop` and the photo top from `M` — 9 pt on 147.5, the table 13.6 under it, photo 1 on
+141 — so a DLC special and a Pragmalux special of the same fixture have their headings, tables and photos in
+the same places; only the face differs (Sofia Sans Extra Condensed ExtraBold in navy against Poppins Bold).
+The template's grey rule stays, moved up to 6.5 under the heading baseline, which is exactly where the
+table's first hairline lands (`naSectiekop` 13.6 − `lijnBoven` 7.1), so under BESTELGEGEVENS the grey rule
+runs on under the dark hairline to the grid's right edge (or the table's edge beside photo 1) and under
+PRODUCTGEGEVENS it stands alone. The `fotoBoven` override is gone; `hoofdfotoPlek()` keeps its optional third
+argument. `controleer-logica.mjs` now checks that none of the four heading measures is in `M_PRAGMALUX` and
+that the rule offset equals `naSectiekop` − `lijnBoven`; the DLC sheet compares GELIJK as before.
