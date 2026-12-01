@@ -15,17 +15,22 @@ git push origin release-2026-12
 git push origin <commit>:release
 ```
 
+De tag gaat alleen vanaf een laptop: de cloudsessie van Claude pusht branches, geen
+tags (de tussenlaag naar GitHub weigert die met een 403). De branches kunnen dus uit
+de cloud, de tag zet je daarna zelf in de kloon op je laptop
+(`C:\Users\KarlijnLemmens\3faserails`, remote `https://github.com/Karlijnlemmens/3faserails.git`).
+
 Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone taal
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
-## release-2026-12-c — 1-12-2026
+## release-2026-12-c — 1-12-2026 — `8a30511`
 
 Dezelfde inhoud als release-2026-12-b, maar de drie nieuwe bladen (Juno, Skyline,
 Essence G2) zijn gecomprimeerd: samen 3,2 → 1,4 MB. Een boek met die bladen wordt
 dus kleiner; wat erop staat is gelijk.
 
-## release-2026-12-b — 1-12-2026
+## release-2026-12-b — 1-12-2026 — `cd4affc`
 
 Nieuwe en vernieuwde Pragmalux-bladen; de codezoeker kent de Juno-accessoires.
 
@@ -38,7 +43,7 @@ Nieuwe en vernieuwde Pragmalux-bladen; de codezoeker kent de Juno-accessoires.
 - **Downlight Essence G2**: het blad is versie 1.6 (vier pagina's).
 - Verder niets: alle andere PDF's zijn gelijk aan release-2026-12.
 
-## release-2026-12 — 1-12-2026
+## release-2026-12 — 1-12-2026 — `258561b`
 
 De eerste release met een tag. Voor de collega's verandert er **niets** aan de
 tools: elke pagina en elke PDF is gelijk aan die van 13 november (gemeten met de
