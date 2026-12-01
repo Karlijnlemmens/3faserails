@@ -2963,7 +2963,7 @@ function is(wat, gekregen, verwacht){
      'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
-     'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen',
+     'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
      'lijnMeldingen', 'mTekst', 'lijnRijen'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
@@ -3087,6 +3087,13 @@ function is(wat, gekregen, verwacht){
   const rijen = m.lijnRijen(A, 16600);
   is('25 BU in drie rijen, de laatste met de afdekking', [rijen.length, rijen[2].el[rijen[2].el.length - 1].soort, rijen.map(r => r.el.filter(e => e.soort === 'pos').length)], [3, 'eind', [10, 10, 5]]);
   is('elke montagepunt in precies een rij', rijen.reduce((s, r) => s + r.montage.length, 0), 21);
+  /* de tool tekent altijd op één regel (de gebruiker: "de lijn moet altijd op 1 lijn passen") */
+  is('zonder grens is het één rij met alles erin', [m.lijnRijen(A, Infinity).length, m.lijnRijen(A, Infinity)[0].montage.length], [1, 21]);
+  is('wordt een BU smal, dan elk vijfde nummer plus het eerste en het laatste', [m.nummerStap(30, 24), m.nummerStap(20, 24), [0, 1, 4, 9, 24, 23].map(i => m.toonNummer(i, 25, 5))], [1, 5, [true, false, true, true, true, false]]);
+  /* doorlussen: een keuze per lijn; het artikel kent de lijst alleen bij zelfbouw */
+  is('doorgelust met plug & play: geen feed-out, wel de noot met open punt 28',
+    [m.lijnArtikelen(Object.assign(m.leegLijn(), {lengte:'10', doorlussen:true})).some(a => a.code === '1006390'), meld({lengte:'10', doorlussen:true}).some(x => /^info:Doorgelust/.test(x))], [false, true]);
+  is('de BEG-melders staan vooraan in de sensorrij', m.SENSOREN.slice(0, 3).map(s => s.id), ['BM', 'BD', 'BS']);
 }
 
 /* ---------------------------------------------------------------- verslag ---- */

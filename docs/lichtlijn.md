@@ -42,6 +42,12 @@ settings of that line); "+ Nieuwe ruimte" (`nieuweRuimte()`), "Ruimte verwijdere
 (`verwijderRuimte()`, asks when it still has lines), and in the line editor a Ruimte
 select that moves the line (`dupliceerLijn()` / `verwijderLijn()` sit there too).
 
+**Doorlussen.** `doorlussen` is a choice on every line ("doorgelust naar de volgende
+lijn, samen geschakeld"). The article list knows one part for it, the elektro feed-out
+(1006390) of the zelfbouw aansluiting, so that is what `lijnArtikelen()` adds; with plug
+& play the line gets an info note and the PDF says "doorgelust" — what belongs between
+two plug & play lines is open point 28.
+
 **A line** (`leegLijn()`): `naam`, `ruimte` (room id), `aantal` (identical lines), `lengte`
 (available metres, text with comma or point), `patroon`, `armaturen` (free pattern only:
 the positions the user clicked into an armature; `null` until the first click), `module` (kelvin, bundel, opaal,
@@ -91,9 +97,13 @@ choice, the palette of draggable chips, the SVG from `lijnSvg()` and the readout
 `tekenSamenvatting()` the totals and warnings on the right, `ververs()` the per-change
 hook. **Dragging:** `koppelSlepen()` accepts `nood` on any position (a module becomes
 its nood variant, a blind plate the blindplaat + Maximus; a sensor on that plate goes),
-`sensor:<id>` on a blind plate (a nood on it goes) and `tussen:<id>` on a seam (`[data-naad]`, drawn after the positions so it
+`sensor:<id>` on a blind plate (a nood on it goes; the chips list the BEG melders
+first, they are the standard choice) and `tussen:<id>` on a seam (`[data-naad]`, drawn after the positions so it
 lies on top); a wrong target gets a `Melding`. A click on a placed nood, sensor or
-tussenstuk removes it; in the free pattern a click on a plain position toggles it
+tussenstuk removes it. The drawing is always **one row**: `lijnSvg()` scales to the
+line's length (a BU never wider than `SVG_BU_MAX`), and once a BU gets narrow only every
+fifth number is printed (`nummerStap()`, `toonNummer()`); the PDF's `tekenLijnPdf()` does
+the same with `PDF_BU_MAX`. In the free pattern a click on a plain position toggles it
 between armature and blind plate (a nood or sensor on it goes first), and four quick
 buttons set a start (alles blindplaat, alleen de uiteinden, om en om, alles armatuur).
 `lijnRijen(ob, maxMm)` breaks the line into rows and serves both the SVG and the PDF.
@@ -205,6 +215,16 @@ hoogte (max. 16 m) as Master, Master DALI-2 and Slave. Added to
 `docs/bronnen/lichtlijn/artikellijst.csv` (the data file is rebuilt from it) and to
 `SENSOREN`; the slave/master and DALI warnings cover them. The 10-modules-per-sensor rule
 is the Esylux sheet's and is applied to them as well until BEG says otherwise.
+
+**One row, BEG first, doorlussen** (1-12-2026, the user: "ik wil dat de lijn altijd op
+1 lijn past en dus niet afbreekt; esylux achter, BEG vooraan want die gebruiken we
+standaard; zijn de attributen voor doorlussen meegenomen?"). The drawing used to break
+into rows of about 16,6 m; now it scales to one row on screen and in the PDF, with every
+fifth number once a BU is narrower than 24 units on screen or 14 pt in the PDF (a 60 m
+line is still readable, a 100 m line shows 65 positions of 7 pt). The BEG melders moved
+to the front of the chips. Doorlussen was a checkbox that only showed with zelfbouw; it
+is now a choice on every line, with the honest answer in the tool: the sources only
+give the feed-out, open point 28 asks the rest. Four proofs, one made red on purpose.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the UO modules, the new system

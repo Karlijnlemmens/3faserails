@@ -310,13 +310,13 @@ const NOOD_BLINDPLAAT = '1005065-M';
    Esylux Basic schakelt aan/uit, de DUO stuurt DALI (broadcast), de Slave hangt aan een
    master. De BEG-melders voor grote hoogte (tot 16 m; aangeleverd door de binnendienst,
    1-12-2026): Master aan/uit, Master DALI-2, Slave. */
-const SENSOREN = [
-  {id:'EB', code:'1005065-EB', naam:'Esylux Basic 360i/24',  kort:'EB', dali:false},
-  {id:'ED', code:'1005065-ED', naam:'Esylux DUO DALI',       kort:'ED', dali:true},
-  {id:'ES', code:'1005065-ES', naam:'Esylux Slave',          kort:'ES', slave:true},
+const SENSOREN = [   /* de BEG vooraan: die is de standaardkeuze */
   {id:'BM', code:'1005065-BM', naam:'BEG Master (16 m)',     kort:'BM', dali:false},
   {id:'BD', code:'1005065-BD', naam:'BEG Master DALI-2 (16 m)', kort:'BD', dali:true},
   {id:'BS', code:'1005065-BS', naam:'BEG Slave (16 m)',      kort:'BS', slave:true},
+  {id:'EB', code:'1005065-EB', naam:'Esylux Basic 360i/24',  kort:'EB', dali:false},
+  {id:'ED', code:'1005065-ED', naam:'Esylux DUO DALI',       kort:'ED', dali:true},
+  {id:'ES', code:'1005065-ES', naam:'Esylux Slave',          kort:'ES', slave:true},
 ];
 const TUSSENSTUKKEN = [
   {id:'doorvoer', code:'1007458-M1', naam:'Fase-onderbreking (doorvoerstuk)', kort:'FO'},
@@ -603,6 +603,8 @@ function lijnMeldingen(lijn, ob){
     uit.push({soort:'letop', tekst:'Een DALI-sensor (Esylux DUO, BEG Master DALI-2) op een lijn zonder DALI-modules: die sensor stuurt DALI, de modules luisteren er niet naar.'});
   if(sensoren.some(p => p.sensor.dali === false) && dali)
     uit.push({soort:'info', tekst:'Een aan/uit-sensor op een DALI-lijn schakelt de hele lijn; voor dimmen en zones is een DALI-sensor (Esylux DUO, BEG Master DALI-2) de keuze.'});
+  if(lijn.doorlussen && aansluiting(lijn.aansluiting).kop)
+    uit.push({soort:'info', tekst:'Doorgelust met plug & play: de artikellijst kent voor doorlussen alleen de elektro feed-out van de zelfbouw-aansluiting; wat er bij plug & play tussen twee lijnen hoort staat er niet in (open punt 28).'});
   if(lengteM > 45) uit.push({soort:'info', tekst:'Kortsluitvast (kennisblad): 16AB tot 94,7 m, 16AC tot 68,8 m, 25AB tot 90 m, 25AC tot 45 m per lijn — kies de automaat erbij.'});
   if(ob.rest >= UNIT) uit.push({soort:'info', tekst:'Er blijft ' + mTekst(ob.rest) + ' m over: een BU past er alleen bij als het patroon dat toelaat (de uiteinden zijn altijd een armatuur).'});
   return uit;
@@ -859,7 +861,7 @@ function tekenLijn(){
   const vinken = el('div', {class:'balk'});
   if(mo.ketting) vinken.appendChild(vink('Verstelbare bevestigingsklembeugel ketting (4 cm correctie)', lijn.verstelbaar, v => wijzig(() => { lijn.verstelbaar = v; })));
   if(mo.pendel) vinken.appendChild(vink('Damwandhaak Ø 4,0 mm per montagepunt', lijn.damwand, v => wijzig(() => { lijn.damwand = v; })));
-  if(!aan.kop) vinken.appendChild(vink('Doorlussen naar een volgende lijn (elektro feed-out)', lijn.doorlussen, v => wijzig(() => { lijn.doorlussen = v; })));
+  vinken.appendChild(vink('Doorgelust naar de volgende lijn (samen geschakeld)' + (aan.kop ? '' : ' — elektro feed-out'), lijn.doorlussen, v => wijzig(() => { lijn.doorlussen = v; })));
   if(vinken.children.length) vak.appendChild(vinken);
 
   /* --- de module --- */
@@ -947,10 +949,16 @@ function tekenLijn(){
 
 /* De tekening op het scherm: een SVG met per rij de posities, de profielen eronder en de
    montagepunten. Schaal: MAX_MM per rij over 1000 eenheden breed. */
-const SVG_MAX_MM = 16600, SVG_B = 1000, SVG_RIJ_H = 124;
+/* Altijd op één regel: de schaal volgt de lengte van de lijn (een korte lijn wordt niet
+   groter dan een BU van 92 eenheden). Wordt een BU smaller dan 24, dan staat niet meer
+   elk nummer erboven maar elk vijfde (en het eerste en het laatste). */
+const SVG_B = 1000, SVG_RIJ_H = 124, SVG_BU_MAX = 92;
+function nummerStap(buBreedte, grens){ return buBreedte < grens ? 5 : 1; }
+function toonNummer(i, n, stap){ return stap === 1 || i === 0 || i === n - 1 || (i + 1) % stap === 0; }
 function lijnSvg(ob, vrij){
-  const rijen = lijnRijen(ob, SVG_MAX_MM);
-  const sc = (SVG_B - 20) / SVG_MAX_MM;
+  const rijen = lijnRijen(ob, Infinity);
+  const sc = Math.min((SVG_B - 20) / ob.lengteMm, SVG_BU_MAX / UNIT);
+  const stap = nummerStap(UNIT * sc, 24);
   const X = (rij, mm) => 10 + (mm - rij.van) * sc;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   let s = '';
@@ -963,14 +971,14 @@ function lijnSvg(ob, vrij){
       const x = X(rij, e.van), w = Math.max(e.mm * sc, e.mm ? 2 : 3);
       if(e.soort === 'kop' || e.soort === 'eind'){
         s += '<g><rect x="' + x + '" y="' + yBar + '" width="' + w + '" height="' + hBar + '" rx="2" fill="#1E2A4A"/>'
-           + '<text class="maat" x="' + (x + w / 2) + '" y="' + (yBar + hBar + 11) + '" text-anchor="middle">' + esc(e.naam) + '</text></g>';
+           + '<text class="maat" x="' + (e.soort === 'kop' ? x : x + w) + '" y="' + (yBar + hBar + 11) + '" text-anchor="' + (e.soort === 'kop' ? 'start' : 'end') + '">' + esc(e.naam) + '</text></g>';
       } else if(e.soort === 'pos'){
         const p = e.pos;
         const weg = p.nood || p.sensor;
         const titel = weg ? 'Klik om de ' + (p.nood ? 'nood' : 'sensor') + ' weg te halen' : vrij ? 'Klik om er een ' + (p.soort === 'module' ? 'blindplaat' : 'armatuur') + ' van te maken' : '';
         s += '<g class="pos ' + p.soort + (weg || vrij ? ' weg' : '') + '" data-pos="' + p.i + '"' + (titel ? ' title="' + titel + '"' : '') + '>'
            + '<rect class="vlak" x="' + x + '" y="' + yBar + '" width="' + w + '" height="' + hBar + '" rx="3"/>'
-           + '<text class="nr" x="' + (x + w / 2) + '" y="' + (yBar - 6) + '" text-anchor="middle">' + (p.i + 1) + '</text>';
+           + (toonNummer(p.i, ob.n, stap) ? '<text class="nr" x="' + (x + w / 2) + '" y="' + (yBar - 6) + '" text-anchor="middle">' + (p.i + 1) + '</text>' : '');
         if(p.soort === 'module'){
           s += '<rect x="' + (x + 6) + '" y="' + (yBar + 13) + '" width="' + (w - 12) + '" height="8" rx="2" fill="#F2C94C" opacity=".9"/>';
           if(p.nood) s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
@@ -1013,7 +1021,8 @@ function lijnSvg(ob, vrij){
     rij.montage.forEach(mm => { s += '<circle cx="' + X(rij, mm) + '" cy="' + yM + '" r="3.5" fill="#8FA0B8"/>'; });
   });
   const h = rijen.length * SVG_RIJ_H;
-  return '<svg viewBox="0 0 ' + SVG_B + ' ' + h + '" xmlns="http://www.w3.org/2000/svg" style="max-height:' + (h * 0.9) + 'px">' + s + '</svg>';
+  const breed = Math.max(Math.ceil(ob.lengteMm * sc) + 20, 300);
+  return '<svg viewBox="0 0 ' + breed + ' ' + h + '" xmlns="http://www.w3.org/2000/svg" style="max-height:' + (h * 0.9) + 'px; max-width:' + Math.round(breed * 1.4) + 'px">' + s + '</svg>';
 }
 function koppelSlepen(vak, lijn, ob){
   const herteken = () => { ververs(); tekenLijn(); };
@@ -1150,12 +1159,13 @@ async function buildPdf(){
   }
 
   /* --- Installatieoverzicht per lijn --- */
-  const PDF_MAX_MM = 16600;
   const boxW = W - 2 * Mg;
-  const RIJ_H = 70;
+  const RIJ_H = 70, PDF_BU_MAX = 48;
+  /* ook hier op één regel; onder de 14 punt per BU elk vijfde nummer */
   function tekenLijnPdf(ob){
-    const rijen = lijnRijen(ob, PDF_MAX_MM);
-    const sc = (boxW - 12) / PDF_MAX_MM;
+    const rijen = lijnRijen(ob, Infinity);
+    const sc = Math.min((boxW - 12) / ob.lengteMm, PDF_BU_MAX / UNIT);
+    const stap = nummerStap(UNIT * sc, 14);
     const X = (rij, mm) => Mg + 6 + (mm - rij.van) * sc;
     const hoog = rijen.length * RIJ_H + 10;
     need(hoog + 4);
@@ -1168,11 +1178,11 @@ async function buildPdf(){
         const x = X(rij, e.van), w = Math.max(e.mm * sc, e.mm ? 1 : 1.5);
         if(e.soort === 'kop' || e.soort === 'eind'){
           rect(x, yBar, w, hBar, C.hoofd);
-          text(x + w / 2, yBar + hBar + 2, 5.5, e.naam, {color:C.grey, align:'center'});
+          text(e.soort === 'kop' ? x : x + w, yBar + hBar + 2, 5.5, e.naam, {color:C.grey, align:e.soort === 'kop' ? 'left' : 'right'});
         } else if(e.soort === 'pos'){
           const p = e.pos;
           rect(x, yBar, w, hBar, p.soort === 'module' ? '#FFF3C4' : '#E3E8EF', C.hoofd, 0.7);
-          text(x + w / 2, yBar - 8, 6, String(p.i + 1), {bold:true, color:C.grey, align:'center'});
+          if(toonNummer(p.i, ob.n, stap)) text(x + w / 2, yBar - 8, 6, String(p.i + 1), {bold:true, color:C.grey, align:'center'});
           if(p.soort === 'module') rect(x + 3, yBar + 7, w - 6, 4, '#F2C94C');
           if(p.nood){ circle(x + w / 2, yBar + hBar / 2, 5, '#22935F'); text(x + w / 2, yBar + hBar / 2 - 3, 5.5, 'N', {bold:true, color:C.wit, align:'center'}); }
           else if(p.sensor){
@@ -1222,13 +1232,15 @@ async function buildPdf(){
         + (noodN ? '; bij elke module met nood een extra montageset vanwege het gewicht' : '')
         + (mo.ketting && lijn.verstelbaar ? '; per punt een verstelbare bevestigingsklembeugel' : '')
         + (mo.pendel && lijn.damwand ? '; per punt een damwandhaak' : '') + '.', 8.5, C.tekst);
-      para('Aansluiting: ' + aansluiting(lijn.aansluiting).naam.toLowerCase() + '. Maten zijn gemeten vanaf het begin van de lijn (de invoer meegerekend); de profielen liggen in de getekende volgorde.', 8, C.grey);
+      para('Aansluiting: ' + aansluiting(lijn.aansluiting).naam.toLowerCase() + (lijn.doorlussen ? '. Doorgelust naar de volgende lijn, samen geschakeld' + (aansluiting(lijn.aansluiting).kop ? '' : ' (elektro feed-out aan het einde)') : '') + '. Maten zijn gemeten vanaf het begin van de lijn (de invoer meegerekend); de profielen liggen in de getekende volgorde.', 8, C.grey);
 
       /* de legenda */
       const leg = [['module', 'Armatuur (LED-module)'], ['blind', 'Blindplaat'], ['nood', 'Nood: noodmodule of blindplaat + Maximus'], ['sensor', 'Blindplaat met sensor'], ['kop', 'Invoer / afdekking'], ['profiel', 'Draagprofiel, lengte in mm'], ['mount', 'Montagepunt']];
-      need(16);
+      need(28);
       let lx = Mg;
       leg.forEach(([k, naam]) => {
+        const breedte = 13 + meet(naam, 6.5) + 10;
+        if(lx + breedte > W - Mg){ lx = Mg; y += 12; }
         const cy = y + 4;
         if(k === 'module') rect(lx, y, 10, 7, '#FFF3C4', C.hoofd, 0.6);
         else if(k === 'blind') rect(lx, y, 10, 7, '#E3E8EF', C.hoofd, 0.6);
