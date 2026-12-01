@@ -24,6 +24,34 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-e — 1-12-2026 — `7c0acc2`
+
+De **DLC specials** maken nu ook een **Pragmalux-blad**, en de **Lichtlijn** is op drie
+punten bijgewerkt. Armaturenboek, railtool, presenters en vergelijker zijn gelijk aan
+release-2026-12-d (PDF-regressie tegen release: 5 gelijk, alleen de lichtlijn anders).
+
+- **DLC specials**: in de kaart Kop staat een vinkje **"Pragmalux-artikel"**. Aangevinkt
+  komt de special eruit in de Pragmalux-huisstijl: navy kop met het woordmerk, de titel
+  in kapitalen (bijvoorbeeld "Noodverlichting Track" dun en NORMA vet), de grijze lijn
+  onder BESTELGEGEVENS en PRODUCTGEGEVENS, de Pragmalux-voetregel; de tabel en de vijf
+  foto's staan op dezelfde plek als op het DLC-blad. Typ je op zo'n blad de
+  **artikelcode**, dan komt de omschrijving uit de catalogus (dezelfde als in het
+  armaturenboek) en vult de tool de lege gegevens met wat de productdata van dat artikel
+  kent (wattage, lumen, kelvin, Ra, UGR, IP, IK, dimbaar, maten, …). Een regel onder de
+  code zegt wat waarvandaan kwam. Plakken werkt zoals altijd en vult alleen wat nog leeg
+  is: flikkerwaarden en certificaten komen er gewoon bij. Uit, of bij een oudere special,
+  blijft alles het DLC-blad. Let op: de noodverlichting (Norma, Dot, Skyline) staat wel in
+  de catalogus maar niet in de productdata; daar komt alleen de omschrijving vanzelf
+  (`docs/OPEN-PUNTEN.md`, punt 30). De omschrijving van een Pragmalux-special zonder
+  bekende code begint met "Pragmalux -" (punt 29).
+- **Lichtlijn**: de tekening staat op het scherm en in de PDF altijd op één regel,
+  geschaald naar de lengte (bij een smalle BU elk vijfde nummer); het voorbeeld van 25 BU
+  is 17 in plaats van 18 pagina's. De BEG-melders staan vooraan in de sensorrij. Elke
+  blindplaat heeft een × om hem eruit te halen, en met het blokje "Blindplaat" uit de
+  sleeprij zet je er een bij als hij nog past; de lijn wordt dan "zelf vormgeven".
+  Doorlussen is een vinkje per lijn, "Doorgelust vanuit de vorige lijn": alleen die lijn
+  krijgt de elektro feed-out 1006390 erbij, verder niets (regel van de binnendienst).
+
 ## release-2026-12-d — 1-12-2026 — `02ae293`
 
 De **Lichtlijn** is geen placeholder meer: het tabblad opent de lichtlijnconfigurator,
