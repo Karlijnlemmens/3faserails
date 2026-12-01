@@ -279,6 +279,9 @@ const PATRONEN = [
   {id:'half',  naam:'Om en om — armatuur, blindplaat',            blind:1},
   {id:'derde', naam:'1 armatuur, 2 blindplaten',                  blind:2},
   {id:'kwart', naam:'1 armatuur, 3 blindplaten',                  blind:3},
+  /* zelf vormgeven: de lijn vult zich met blindplaten, de gebruiker klikt de armaturen
+     aan (lijn.armaturen); zonder keuze staan de uiteinden op armatuur */
+  {id:'vrij',  naam:'Zelf vormgeven — klik de armaturen aan',     blind:null, vrij:true},
 ];
 const AANSLUITINGEN = [
   {id:'plug',     naam:'Plug & play — invoer en afdekking, elk incl. 25 cm profiel', begin:'1027715', eind:'1027722', kop:true},
@@ -375,6 +378,7 @@ function leegLijn(){
     montage:'ketting2', verstelbaar:false, damwand:false,
     blindplaat:'kunststof',
     nood:[], sensoren:{}, tussen:{},
+    armaturen:null,   /* alleen bij patroon 'vrij': de posities die een armatuur zijn */
   };
 }
 function lengteMm(lijn){
@@ -393,15 +397,22 @@ function lijnModule(lijn){
    - n: het aantal bouweenheden dat in de beschikbare lengte past, na de invoer en de
      afdekking (2 x 25 cm bij plug & play) en de tussenstukken (54 cm elk). Aan beide
      uiteinden zit altijd een armatuur, dus n is 1 modulo de patroonlengte
-     (om en om: oneven; 1 op 2: 1, 4, 7, ...).
+     (om en om: oneven; 1 op 2: 1, 4, 7, ...). Bij het vrije patroon past alles wat past,
+     en zegt lijn.armaturen welke posities een armatuur zijn (vrijeArmaturen()).
    - posities: per BU wat er zit, met de afstand vanaf het begin van de lijn.
    - tussen: de tussenstukken op de naden (naad i zit tussen positie i en i+1); een
      tussenstuk dat door het korter worden van de lijn geen naad meer heeft, vervalt.
    - profielen: per stuk tussen twee tussenstukken de verdeling 3 BU -> 2 BU -> 1 BU.
    - montagepunten: minstens een per 2 m, dus ceil(lengte/2) + 1, gelijk verdeeld.
    Zonder lengte, of te kort voor een armatuur, komt n op 0 en zegt fout waarom. */
+/* De armaturen van het vrije patroon: wat de gebruiker aanklikte, of - zolang hij niets
+   koos - de twee uiteinden. */
+function vrijeArmaturen(lijn, n){
+  if(Array.isArray(lijn.armaturen)) return lijn.armaturen.filter(i => i >= 0 && i < n);
+  return n > 1 ? [0, n - 1] : [0];
+}
 function lijnOpbouw(lijn){
-  const pat = patroon(lijn.patroon), p = pat.blind + 1;
+  const pat = patroon(lijn.patroon), p = pat.vrij ? 1 : pat.blind + 1;
   const aan = aansluiting(lijn.aansluiting);
   const koppen = aan.kop ? 2 * KOP : 0;
   const L = lengteMm(lijn);
@@ -421,9 +432,10 @@ function lijnOpbouw(lijn){
   const basis = lijnModule(lijn);
   const nood = noodCode(basis);
   const bp = BLINDPLATEN.find(b => b.id === lijn.blindplaat) || BLINDPLATEN[0];
+  const vrij = pat.vrij ? vrijeArmaturen(lijn, n) : null;
   let x = aan.kop ? KOP : 0;
   for(let i = 0; i < n; i++){
-    const isModule = i % p === 0;
+    const isModule = vrij ? vrij.includes(i) : i % p === 0;
     const pos = {i, van:x, mm:UNIT, soort:isModule ? 'module' : 'blind', nood:false, sensor:null, code:null};
     if(isModule){
       pos.nood = (lijn.nood || []).includes(i) && !!nood;
@@ -534,6 +546,7 @@ function lijnMeldingen(lijn, ob){
   const uit = [];
   if(ob.fout){ uit.push({soort:'fout', tekst:ob.fout}); return uit; }
   if(!ob.module) uit.push({soort:'fout', tekst:'Deze modulecombinatie staat niet in de artikellijst; kies een andere of typ een code uit de lijst.'});
+  if(!ob.posities.some(p => p.soort === 'module')) uit.push({soort:'letop', tekst:'Geen armatuur in de lijn: klik in de tekening de posities aan die een armatuur moeten worden.'});
   const noodGevraagd = ob.posities.filter(p => p.noodGevraagd).length;
   if(noodGevraagd && !ob.noodModule) uit.push({soort:'letop', tekst:'Van ' + ob.module + ' staat geen noodvariant in de artikellijst; de noodmodules tellen als gewone modules.'});
   const lengteM = ob.lengteMm / 1000;
@@ -609,6 +622,7 @@ function herstelProject(bron){
     n.nood = Array.isArray(l.nood) ? l.nood.slice() : [];
     n.sensoren = Object.assign({}, l.sensoren || {});
     n.tussen = Object.assign({}, l.tussen || {});
+    n.armaturen = Array.isArray(l.armaturen) ? l.armaturen.slice() : null;
     P.lijnen.push(n);
     const nr = parseInt(String(n.id).replace(/\D/g, ''), 10);
     if(nr >= volgnummer) volgnummer = nr + 1;
@@ -710,7 +724,7 @@ function tekenLijn(){
     tekst('Beschikbare lengte (m)', lijn.lengte, v => wijzig(() => { lijn.lengte = v; }), {placeholder:'bijv. 38,7', noot:'De ruimte voor de hele lijn, invoer en afdekking meegerekend.'}),
   ]));
   const rij2 = el('div', {class:'raster r4', style:'margin-top:10px'});
-  rij2.appendChild(keuze('Patroon', lijn.patroon, PATRONEN.map(p => [p.id, p.naam]), v => wijzig(() => { lijn.patroon = v; })));
+  rij2.appendChild(keuze('Patroon', lijn.patroon, PATRONEN.map(p => [p.id, p.naam]), v => wijzig(() => { lijn.patroon = v; if(v === 'vrij') lijn.armaturen = null; })));
   rij2.appendChild(keuze('Aansluiting', lijn.aansluiting, AANSLUITINGEN.map(a => [a.id, a.naam]), v => wijzig(() => { lijn.aansluiting = v; })));
   rij2.appendChild(keuze('Montage', lijn.montage, MONTAGES.map(m => [m.id, m.naam]), v => wijzig(() => { lijn.montage = v; })));
   rij2.appendChild(keuze('Blindplaat', lijn.blindplaat, BLINDPLATEN.map(b => [b.id, b.naam]), v => wijzig(() => { lijn.blindplaat = v; })));
@@ -762,9 +776,20 @@ function tekenLijn(){
     SENSOREN.forEach(s => palet.appendChild(chip('sensor' + (s.dali ? ' dali' : ''), s.kort, s.naam, 'sensor:' + s.id, 'Op een blindplaat: blindplaat + ' + s.naam)));
     TUSSENSTUKKEN.forEach(t => palet.appendChild(chip(t.id, t.kort, t.naam, 'tussen:' + t.id, 'Op een naad tussen twee posities (54 cm extra)')));
     tk.appendChild(palet);
-    tk.appendChild(el('p', {class:'uitleg', text:'Klik op een nood, sensor of tussenstuk in de tekening om hem weer weg te halen. Aan beide uiteinden zit altijd een armatuur.'}));
+    if(patroon(lijn.patroon).vrij){
+      tk.appendChild(el('p', {class:'uitleg', text:'Vrij patroon: de lijn is gevuld met blindplaten, de uiteinden staan op armatuur. Klik op een positie om hem armatuur of blindplaat te maken. Een nood, sensor of tussenstuk haal je weg door erop te klikken.'}));
+      const snel = el('div', {class:'balk', style:'margin-bottom:8px'});
+      const zet = (naam, fn) => snel.appendChild(el('button', {class:'knop klein', type:'button', text:naam, onclick:() => { fn(); ververs(); tekenLijn(); }}));
+      zet('Alles blindplaat', () => { lijn.armaturen = []; });
+      zet('Alleen de uiteinden', () => { lijn.armaturen = null; });
+      zet('Om en om als start', () => { lijn.armaturen = ob.posities.map(p => p.i).filter(i => i % 2 === 0); });
+      zet('Alles armatuur', () => { lijn.armaturen = ob.posities.map(p => p.i); });
+      tk.appendChild(snel);
+    } else {
+      tk.appendChild(el('p', {class:'uitleg', text:'Klik op een nood, sensor of tussenstuk in de tekening om hem weer weg te halen. Aan beide uiteinden zit altijd een armatuur.'}));
+    }
     const tv = el('div', {class:'tekenvak'});
-    tv.innerHTML = lijnSvg(ob);
+    tv.innerHTML = lijnSvg(ob, patroon(lijn.patroon).vrij);
     koppelSlepen(tv, lijn, ob);
     tk.appendChild(tv);
     tk.appendChild(el('div', {class:'legenda', html:
@@ -796,7 +821,7 @@ function tekenLijn(){
 /* De tekening op het scherm: een SVG met per rij de posities, de profielen eronder en de
    montagepunten. Schaal: MAX_MM per rij over 1000 eenheden breed. */
 const SVG_MAX_MM = 16600, SVG_B = 1000, SVG_RIJ_H = 124;
-function lijnSvg(ob){
+function lijnSvg(ob, vrij){
   const rijen = lijnRijen(ob, SVG_MAX_MM);
   const sc = (SVG_B - 20) / SVG_MAX_MM;
   const X = (rij, mm) => 10 + (mm - rij.van) * sc;
@@ -815,7 +840,8 @@ function lijnSvg(ob){
       } else if(e.soort === 'pos'){
         const p = e.pos;
         const weg = p.nood || p.sensor;
-        s += '<g class="pos ' + p.soort + (weg ? ' weg' : '') + '" data-pos="' + p.i + '"' + (weg ? ' title="Klik om weg te halen"' : '') + '>'
+        const titel = weg ? 'Klik om de ' + (p.nood ? 'nood' : 'sensor') + ' weg te halen' : vrij ? 'Klik om er een ' + (p.soort === 'module' ? 'blindplaat' : 'armatuur') + ' van te maken' : '';
+        s += '<g class="pos ' + p.soort + (weg || vrij ? ' weg' : '') + '" data-pos="' + p.i + '"' + (titel ? ' title="' + titel + '"' : '') + '>'
            + '<rect class="vlak" x="' + x + '" y="' + yBar + '" width="' + w + '" height="' + hBar + '" rx="3"/>'
            + '<text class="nr" x="' + (x + w / 2) + '" y="' + (yBar - 6) + '" text-anchor="middle">' + (p.i + 1) + '</text>';
         if(p.soort === 'module'){
@@ -899,8 +925,16 @@ function koppelSlepen(vak, lijn, ob){
   });
   vak.querySelectorAll('.pos.weg').forEach(doel => doel.addEventListener('click', () => {
     const i = Number(doel.dataset.pos);
-    lijn.nood = lijn.nood.filter(x => x !== i);
-    delete lijn.sensoren[i];
+    const pos = ob.posities[i];
+    if(pos.nood || pos.sensor){
+      /* eerst wat erop zit weg; de positie zelf blijft wat hij is */
+      lijn.nood = lijn.nood.filter(x => x !== i);
+      delete lijn.sensoren[i];
+    } else if(patroon(lijn.patroon).vrij){
+      /* vrij patroon: armatuur <-> blindplaat */
+      const nu = vrijeArmaturen(lijn, ob.n);
+      lijn.armaturen = nu.includes(i) ? nu.filter(x => x !== i) : nu.concat([i]).sort((a, b) => a - b);
+    }
     herteken();
   }));
   vak.querySelectorAll('.tussen').forEach(doel => doel.addEventListener('click', () => {

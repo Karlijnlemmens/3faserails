@@ -23,13 +23,14 @@ blindplaten, sensoren_nood); `controleer-suite.mjs` checks the fingerprint. `art
 is the one lookup; a code that is not in it does not exist for the tool. The product
 rules sit as constants at the top of the script: `UNIT`, `KOP` (25 cm of profile that
 the invoer and the afdekking bring), `DOORVOER` (54 cm for a doorvoerstuk or
-middenvoeding), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3), `AANSLUITINGEN` (plug & play
+middenvoeding), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
 or zelfbouw), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERSTELBAAR`
 and `DAMWANDHAAK`, `BLINDPLATEN`, `SENSOREN` (blindplaat + Maximus / Esylux Basic / Esylux
 DUO DALI / Esylux Slave), `TUSSENSTUKKEN` and `GROEPEN` (the order of the bill of materials).
 
 **A line** (`leegLijn()`): `naam`, `ruimte`, `aantal` (identical lines), `lengte`
-(available metres, text with comma or point), `patroon`, `module` (kelvin, bundel, opaal,
+(available metres, text with comma or point), `patroon`, `armaturen` (free pattern only:
+the positions the user clicked into an armature; `null` until the first click), `module` (kelvin, bundel, opaal,
 dali, ho, or a typed `code` that wins when it is in the list — `lijnModule()`),
 `aansluiting`, `doorlussen`, `montage`, `verstelbaar`, `damwand`, `blindplaat`, and what
 was dragged in: `nood` (position indices), `sensoren` (index → sensor id), `tussen`
@@ -39,7 +40,10 @@ was dragged in: `nood` (position indices), `sensoren` (index → sensor id), `tu
 `tools/controleer-logica.mjs`:
 - `n` = the number of BU that fits: `floor((lengte − koppen − tussenstukken × 540) / 1528)`,
   then lowered until `n ≡ 1 (mod patroonlengte)`, because **both ends are always an
-  armature**. A tussenstuk whose seam no longer exists after that drops out (iterated).
+  armature**. The **free pattern** (`vrij`) takes everything that fits and fills it with
+  blind plates; `vrijeArmaturen(lijn, n)` says which positions are an armature: the ones
+  in `lijn.armaturen`, or the two ends while that is still `null`. A tussenstuk whose
+  seam no longer exists after that drops out (iterated).
 - `posities[]`: per BU `soort` module/blind, `nood` (only on a module, and only when the
   module has a nood variant), `sensor` (only on a blind), `code`, and `van` (mm from the
   start of the line, the invoer included).
@@ -73,8 +77,10 @@ choice, the palette of draggable chips, the SVG from `lijnSvg()` and the readout
 hook. **Dragging:** `koppelSlepen()` accepts `nood` on a module, `sensor:<id>` on a
 blind plate and `tussen:<id>` on a seam (`[data-naad]`, drawn after the positions so it
 lies on top); a wrong target gets a `Melding`. A click on a placed nood, sensor or
-tussenstuk removes it. `lijnRijen(ob, maxMm)` breaks the line into rows and serves both
-the SVG and the PDF.
+tussenstuk removes it; in the free pattern a click on a plain position toggles it
+between armature and blind plate (a nood or sensor on it goes first), and four quick
+buttons set a start (alles blindplaat, alleen de uiteinden, om en om, alles armatuur).
+`lijnRijen(ob, maxMm)` breaks the line into rows and serves both the SVG and the PDF.
 
 **PDF.** `buildPdf()` with `pdf-huisstijl.js` (`fonts:'distrilight'`): voorblad
 (`omslag`) → Bestelgegevens (one table, group rows in between) → Onderdelen per ruimte
@@ -150,6 +156,16 @@ Totaal column for every article but the mounting (56 against 53, see above). The
 in `tools/controleer-logica.mjs` ("lichtlijn: het voorbeeld uit het werkboek", 38
 checks) were red once: a typo in the expected profile split with a middenvoeding and a
 message filter that cut the text too short — both in the test, not the tool.
+
+**The free pattern** (1-12-2026, the user: "ik wil dat je het patroon ook zelf kunt
+vormgeven, bijvoorbeeld door de beschikbare lengte: dan vult hij hem eerst met
+blindplaten en dan klik je op de lijn waar de armaturen moeten komen"). `patroon:'vrij'`
+puts in every BU that fits (no modulo), all blind plates with the two ends on
+armature, and every position becomes clickable. The clicked set lives in
+`lijn.armaturen`; a fixed pattern ignores it, so switching back and forth loses
+nothing but the free layout (choosing `vrij` starts afresh from the ends). A line
+without any armature is allowed and gets a let-op. Six proofs in
+`controleer-logica.mjs`, one made red on purpose.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the UO modules, the new system

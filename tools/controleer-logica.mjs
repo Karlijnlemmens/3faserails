@@ -2945,7 +2945,7 @@ function is(wat, gekregen, verwacht){
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
      'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
-     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde', 'projectArtikelen',
+     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde', 'projectArtikelen',
      'lijnMeldingen', 'mTekst', 'lijnRijen'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
@@ -2992,6 +2992,15 @@ function is(wat, gekregen, verwacht){
   is('1 op 2: 1 modulo 3 (24 BU -> 22; 25 -> 25)', [ob({lengte:'37,2', patroon:'derde'}).n, ob({lengte:'38,7', patroon:'derde'}).n], [22, 25]);
   is('1 op 3: 1 modulo 4 (25 BU -> 25; 24 -> 21)', [ob({lengte:'38,7', patroon:'kwart'}).n, ob({lengte:'37,2', patroon:'kwart'}).n], [25, 21]);
   is('vol: alles een armatuur', ob({lengte:'10', patroon:'vol'}).posities.map(p => p.soort[0]).join(''), 'mmmmmm');
+  /* het vrije patroon: alles wat past, gevuld met blindplaten, de uiteinden op armatuur
+     tot de gebruiker zelf klikt */
+  const soorten = o => o.posities.map(p => p.soort[0]).join('');
+  is('vrij: 24 BU passen allemaal (geen modulo), uiteinden armatuur, de rest blindplaat', soorten(ob({lengte:'37,2', patroon:'vrij'})), 'm' + 'b'.repeat(22) + 'm');
+  is('vrij: de aangeklikte posities zijn armatuur, ook als een uiteinde eraf gaat', soorten(ob({lengte:'10', patroon:'vrij', armaturen:[1, 4]})), 'bmbbmb');
+  is('vrij: een aangeklikte positie voorbij de lijn telt niet', soorten(ob({lengte:'10', patroon:'vrij', armaturen:[0, 9]})), 'mbbbbb');
+  is('vrij: alles blindplaat mag, met een waarschuwing', [soorten(ob({lengte:'10', patroon:'vrij', armaturen:[]})), m.lijnMeldingen(Object.assign(m.leegLijn(), {lengte:'10', patroon:'vrij', armaturen:[]})).some(x => /Geen armatuur/.test(x.tekst))], ['bbbbbb', true]);
+  is('vrij: een lijn van een BU is een armatuur', m.vrijeArmaturen({armaturen:null}, 1), [0]);
+  is('een vast patroon negeert de aangeklikte armaturen', soorten(ob({lengte:'10', patroon:'half', armaturen:[1]})), 'mbmbm');
   is('te kort, of geen lengte: n = 0 met een reden', [ob({lengte:'1,5'}).n, !!ob({lengte:'1,5'}).fout, ob({lengte:''}).n, !!ob({lengte:''}).fout], [0, true, 0, true]);
   is('zelfbouw: geen 2 x 25 cm, dus 25 BU in 38,2 m', [ob({lengte:'38,2', aansluiting:'zelfbouw'}).n, ob({lengte:'38,2'}).n], [25, 23]);
   const zb = Object.assign(m.leegLijn(), {lengte:'10', aansluiting:'zelfbouw', doorlussen:true});
