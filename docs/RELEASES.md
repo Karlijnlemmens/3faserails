@@ -24,6 +24,14 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-g — 1-12-2026 — `40cb686`
+
+Alleen de **Lichtlijn**: in het installatieoverzicht is de lange tabel "Opbouw van de
+lijn" (een regel per positie) weg. Onder de tekening blijven de montageregel, de
+aansluiting, de legenda en de korte tabel met de draagprofielen in volgorde. Het
+voorbeeldboek is 16 in plaats van 17 pagina's. Verder alles gelijk aan
+release-2026-12-f (PDF-regressie: 5 gelijk, alleen de lichtlijn anders).
+
 ## release-2026-12-f — 1-12-2026 — `a25e4b4`
 
 Alleen de **Lichtlijn**: het lengteveld laat zich weer in één keer intypen. Het stopte
