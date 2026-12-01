@@ -1342,19 +1342,9 @@ async function buildPdf(){
       y += 14;
 
       /* de opbouw als tabel */
-      h2('Opbouw van de lijn');
-      const T = tableStart([{w:36, h:'Nr'}, {w:62, h:'Vanaf (m)'}, {w:62, h:'Lengte (mm)'}, {w:255, h:'Onderdeel'}, {w:100, h:'Artikelnummer'}]);
-      const aan = aansluiting(lijn.aansluiting);
+      /* De tabel "Opbouw van de lijn" (een regel per positie) stond hier; de gebruiker
+         wilde hem niet (1-12-2026): de tekening en de onderdelen per ruimte zeggen genoeg. */
       const naam = code => { const a = artikel(code); return a ? a.oms : ''; };
-      tableRow(T, ['', '0', aan.kop ? String(KOP) : '0', naam(aan.begin), aan.begin]);
-      ob.posities.forEach(p => {
-        tableRow(T, [String(p.i + 1), mTekst(p.van), String(p.mm),
-          (p.soort === 'module' ? (p.nood ? 'Armatuur met nood — ' : 'Armatuur — ') : (p.nood ? 'Blindplaat met nood — ' : p.sensor ? 'Blindplaat + sensor — ' : 'Blindplaat — ')) + naam(p.code), p.code || '']);
-        const t = ob.tussen.find(t => t.i === p.i);
-        if(t) tableRow(T, ['', mTekst(t.van), String(t.mm), t.naam + ' — ' + naam(t.code), t.code]);
-      });
-      tableRow(T, ['', mTekst(ob.lengteMm - (aan.kop ? KOP : 0)), aan.kop ? String(KOP) : '0', naam(aan.eind), aan.eind]);
-      y += 6;
       h2('Draagprofielen in volgorde');
       const TP = tableStart([{w:36, h:'Nr'}, {w:62, h:'Vanaf (m)'}, {w:62, h:'Lengte (mm)'}, {w:255, h:'Draagprofiel'}, {w:100, h:'Artikelnummer'}]);
       ob.profielen.forEach((pr, j) => tableRow(TP, [String(j + 1), mTekst(pr.van), String(pr.mm), naam(pr.code), pr.code || '']));

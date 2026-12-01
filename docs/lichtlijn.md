@@ -124,8 +124,8 @@ buttons set a start (alles blindplaat, alleen de uiteinden, om en om, alles arma
 **PDF.** `buildPdf()` with `pdf-huisstijl.js` (`fonts:'distrilight'`): voorblad
 (`omslag`) → Bestelgegevens (one table, group rows in between) → Onderdelen per ruimte
 → Installatieoverzicht per line (one line per page: the drawing from `tekenLijnPdf()`,
-the montage and aansluiting lines, a legend, the table "Opbouw van de lijn" with Nr,
-Vanaf (m), Lengte (mm), Onderdeel, Artikelnummer, and "Draagprofielen in volgorde").
+the montage and aansluiting lines, a legend, and the table "Draagprofielen in volgorde"
+with Nr, Vanaf (m), Lengte (mm), Draagprofiel, Artikelnummer).
 `assembleFinalPdf()` appends `lichtlijn-prxline` and `achterpaginas` from `presenters/`;
 `maakPdfBytes()` warns (alert) about lines that do not count and the let-op list, then
 `PdfVerkleinen.tot()` keeps it under 10 MB. `previewPdf()` / `exportPdf()` as in the
@@ -260,6 +260,13 @@ form, and the new input had no focus. The length field and the module-code field
 update the state and redraw only the drawing section (and the module note); the
 rest of the form stays. Checked in the browser: "20,5" typed in one go, focus kept,
 the drawing follows each keystroke.
+
+**No per-position table** (1-12-2026, the user: "de opbouw van de lijn, de hele lange
+tabel onder het lijnfiguur, hoeft er van mij niet in"). The installation overview had a
+table with one row per position (Nr, Vanaf, Lengte, Onderdeel, Artikelnummer) under the
+drawing; for a line of 25 BU that was a page and a half. It is gone; the drawing, the
+montage line and the short profile table stay. The example book goes from 17 to 16
+pages.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the UO modules, the new system
