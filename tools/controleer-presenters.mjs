@@ -49,8 +49,12 @@ function zoekPdfJs(){
   for(const k of kandidaten){
     try{ const p = k(); if(existsSync(p)) return dirname(p); }catch(err){ /* volgende */ }
   }
-  console.error('pdfjs-dist niet gevonden. Installeer het met:  npm install --global pdfjs-dist');
-  process.exit(1);
+  /* Afsluitcode 2 betekent "overgeslagen": de controle kon niet draaien, en dat is
+     iets anders dan een presenter die niet deugt. controleer-alles.mjs laat het apart
+     zien in plaats van als MIS, zodat je op een laptop zonder pdfjs-dist de andere
+     controles nog kunt vertrouwen - maar het staat er wel. */
+  console.error('OVERGESLAGEN: pdfjs-dist niet gevonden. Installeer het met:  npm install --global pdfjs-dist');
+  process.exit(2);
 }
 const pdfjsDir = zoekPdfJs();
 const bestanden = {

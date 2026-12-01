@@ -6,6 +6,58 @@
 > The suite's house-style rule — everything Distrilight except these Pragmalux
 > presenters — is in `CLAUDE.md`.
 
+## How it works now
+
+**Purpose.** `presenters.html` composes a Pragmalux **product sheet for a product family** from the product
+data: pick a family, tick the variants that take part, add sales text and photos, and download the PDF.
+Everything is drawn in `bouwBlad()` with `PdfHuisstijl.tekenaar()` (`pdf-huisstijl.js` over
+`vendor/pdf-lib.min.js`).
+
+**Data source.** `armaturen-data.js` sets `window.ARMATUREN_DATA`; the page reads it as `DATA` and `FAMILIES =
+DATA.families`. It is the same product data the vergelijker uses, generated from
+`vergelijker/data/armaturen.json` by `python3 vergelijker/bouw-armaturen-data.py` and committed. The data has no
+prices, no photos and no accessories, so those come from the user or are left out. `familie()` is the chosen
+family, `gekozenVarianten()` its variants minus those in `S.uit[artikelcode]`.
+
+**Live preview.** The right-hand `#voorbeeld` iframe shows the real PDF, not an HTML mock-up: `plan()` debounces
+(350 ms) into `ververs()`, which runs `bouwBlad()` and sets the iframe `src` to a blob URL. The export is the
+same bytes, so preview and PDF cannot drift.
+
+**Specs.** The `SPECS` table lists every spec the sheet can show (`k` key, `l` label, `bron` family or variant,
+`reeks` accessor, `eh` unit, `voor` prefix); `SPECS_STANDAARD` is the default selection for the at-a-glance bar.
+`specWaarden()`/`specTekst()` produce the text; a `reeks` spec is summarised across the selected variants by
+`reeksSamen()`/`bereik()`/`samen()` into one range ("6-21W"). `specBalk()` draws the bar.
+
+**Product photos.** `armatuur-beelden.js` sets `window.ARMATUUR_BEELDEN` (data URIs); the page copies it into
+`BEELDEN`. The `<script>` tag has `onerror="window.ARMATUUR_BEELDEN_ONTBREEKT=true"` so the Productfoto's card
+can say the file is missing; the file is written by the tool itself (`schrijfBeeldbestand()`, button
+"Beeldbestand opslaan") and dropped in the repo root; never ship it empty. Photos are added per key in the
+"Productfoto's" card (`fotoVak`, `zetFoto`, `leesAfbeelding`); `beeldVoorVariant(fam, v)` looks a photo up from
+specific to general: `artikelcode`, `basiscode`, `variantSleutel(fam, v)`
+(`<familie-id>--<uitvoering>--<kleur>`), `<familie-id>--<kleur>`, `<familie-id>`. Photos go through a canvas,
+which is why they must be baked into a `.js` file rather than read from a folder over `file://`.
+
+**Theme.** The sheet is Pragmalux-branded: `bouwBlad()` calls `zetThema('pragmalux')` and passes
+`fonts:'pragmalux'` to the `tekenaar`, so only the Pragmalux logo and heading font are embedded; there is no
+theme switch. `bladKop()`, `naamDelen()` and `bladVoet()` draw the header, the two-weight name and the footer.
+
+**Settings.** `S` holds the state (`familieId`, `toon` toggles, `uit`, texts, `hero`); `bewaar()` stores it per
+family under `BEWAARSLEUTEL` (`'distrilight-presenters-v1'`) in `localStorage`, `haalOp(familieId)` restores it
+when `zetFamilie(id)` runs. The photos (`hero`, `extra`) are saved too; when that exceeds the storage quota,
+`bewaar()` saves the settings again without them rather than nothing.
+
+**Where to look.**
+- `presenters.html` — `SPECS`/`SPECS_STANDAARD`/`reeksSamen` (specs),
+  `BEELDEN`/`beeldVoorVariant`/`schrijfBeeldbestand` (photos), `bewaar`/`haalOp`/`BEWAARSLEUTEL` (settings),
+  `tekenPaneel` (the panel), `bouwBlad` (the sheet), `plan`/`ververs` (preview).
+- `armaturen-data.js` (generated) and `vergelijker/bouw-armaturen-data.py`.
+- `armatuur-beelden.js` — written by this tool; `presenters/ag14.js` — the genuine Pragmalux presenter the
+  layout follows.
+- `pdf-huisstijl.js` — `PdfHuisstijl.tekenaar`, `zetThema`, `THEMAS`.
+- `docs/gedeeld.md` — the PDF layer; `tools/familiebladen/` for sheets in the real familieblad layout.
+
+## Background and history
+
 `presenters.html` is the **Presenters** tool: pick a product family and it composes a product sheet from the data — heading, an at-a-glance spec bar, sales text, images, a spec table and the assortment. Its live preview on the right is not an HTML mock-up of the sheet but **the real PDF** in an iframe, regenerated (debounced) on every change, so the preview cannot drift from the export. Settings are kept per family in `localStorage`.
 
 The sheet carries the **Pragmalux** house style, not Distrilight's: every fixture in the data is a Pragmalux product. The layout follows the genuine Pragmalux presenters that are already in the repo (`presenters/ag14.js` is the one for the Essence G2 downlight, the same family the tool generates for) — a deep navy header block with the wordmark, the name set in two weights of Sofia Sans Extra Condensed (fixture type light, product line bold) over a thin rule, light table headers instead of a solid navy bar, and no grey diagonal footer shape (that one is Distrilight's). What the repo does **not** hold is Pragmalux's diamond pattern artwork (`merk/ruitpatroon.png` is Distrilight blue), their icon set (IP/IK/DALI/3CCT badges) or product photography, so the header block stays flat and images come from the user.

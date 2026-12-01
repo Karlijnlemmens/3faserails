@@ -2,7 +2,16 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-This file is the **map**: what the suite is, the rules that hold everywhere, where things live and how to check a change. The depth per tool is in `docs/` — **read `docs/<tool>.md` before you work on that tool** (table below); `docs/gedeeld.md` covers the shared scripts, the PDF drawing layer and the fixture-type recognition that several tools use.
+This file is the **map**: what the suite is, the rules that hold everywhere, where things live and how to check a change. The depth per tool is in `docs/` — **read `docs/<tool>.md` before you work on that tool** (table below); `docs/gedeeld.md` covers the shared scripts, the PDF drawing layer and the fixture-type recognition that several tools use. Each of those files has two layers: **"How it works now"** (the tool as it is today — read this first) and **"Background and history"** (the why, with the measurements — nothing is ever removed from it). **How we work is in `docs/WERKWIJZE.md`** (Dutch, for the user as much as for you).
+
+## Session checklist
+
+1. Read this file, `docs/<tool>.md` ("How it works now" first) and, when the change touches one, `docs/OPEN-PUNTEN.md` — the list of what the tools do not know yet, who has to answer it and what the tool does meanwhile.
+2. Run `node tools/controleer-alles.mjs` **before** changing anything; it must be green (a line marked OVER means that check could not run on this machine and proves nothing).
+3. One subject per session. A second wish goes to `docs/MELDINGEN.md` (what colleagues report and ask for), not into the same commit.
+4. Measure on the real data first, then change, then measure again.
+5. **Done means**: `controleer-alles` green (`--pdf` when a PDF can change); the rule you found has a proof in a check script that was made to fail once on purpose; `docs/<tool>.md` updated in both layers; a Dutch commit message with the user-visible change and the measured effect; an answered open point removed from `docs/OPEN-PUNTEN.md`.
+6. A new tool starts from `docs/OPDRACHT-SJABLOON.md`, never from a blank page. New product data goes through `node tools/data-ronde.mjs`. `release` and `docs/RELEASES.md` only move when the user says so.
 
 ## What this is
 

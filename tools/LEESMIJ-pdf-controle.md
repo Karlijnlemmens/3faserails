@@ -10,7 +10,12 @@ node tools/controleer-alles.mjs --pdf    # plus de PDF-regressie tegen de laatst
 ```
 
 Dat geeft per controle één regel en onderaan één uitslag; wat misgaat krijgt zijn
-volledige uitvoer eronder (`--uitgebreid` laat ook de rest zien). `--pdf` zet de
+volledige uitvoer eronder (`--uitgebreid` laat ook de rest zien). Een regel `OVER`
+betekent overgeslagen: het script kon op deze machine niet draaien (de presenters
+zonder `pdfjs-dist`). Dat maakt de uitslag niet rood, maar die controle is dan ook
+niet bewezen - installeer wat er ontbreekt en draai opnieuw. Na nieuwe productdata
+draai je niet dit script maar `node tools/data-ronde.mjs`, dat eerst alles opnieuw
+bouwt en dan deze controles doet (zie `docs/WERKWIJZE.md`). `--pdf` zet de
 laatste commit in een tijdelijke git-worktree, laat daar én in de werkmap elke tool
 een PDF maken en vergelijkt die op inhoud - het vangnet hieronder, zonder dat je
 zelf een "voor"-map hoeft te maken. Met `--pdf-tegen <map>` vergelijk je in plaats

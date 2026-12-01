@@ -1,0 +1,33 @@
+# Open punten
+
+*Alles wat de tools nog niet zeker weten, op één plek. Per punt: welke tool, wat de
+vraag is, wie hem kan beantwoorden, en wat de tool intussen doet. Een antwoord haalt
+de regel hier weg en wordt een wijziging met een proef in de tool (zie
+`docs/WERKWIJZE.md`, C). Bijgehouden sinds 1-12-2026; de punten hieronder zijn
+verzameld uit de docs en uit "Nog vast te leggen" in de code.*
+
+| nr | tool | vraag | wie | intussen |
+|---:|---|---|---|---|
+| 1 | bandrasters | Strookmaten voor EU (Opaal/Microprismatisch): leeg in de lijst | R&D | geen voorstel, velden leeg |
+| 2 | bandrasters | De 30 mm minimale ruimte: rondom elke strook of alleen aan de buitenranden? En de minimale ruimte voor EU (Ledil) en Optic ("??" in de lijst) | Quenn, Elise | waarschuwing onder de strookvelden, blokkeert niets |
+| 3 | bandrasters | Flexcore 21/39W = 815 mm: "R&D check" in de lijst | R&D | de maat staat erin, met de noot erbij |
+| 4 | bandrasters | Wattage en lumen per basisarmatuur | R&D | de oude rendementsberekening, gemarkeerd "indicatief" |
+| 5 | bandrasters | Combinaties die niet in de tabel staan (3 of 4 buizen van 120/150 cm, 2 van 90 cm) | team | geen voorstel |
+| 6 | bandrasters | Welke aansluitingen horen bij welke sturing (DALI en 1-10V hebben stuurdraden nodig) | team | de nieuwe vragen dwingen het niet af |
+| 7 | bandrasters | Gelden manueel/zelftest, brandduur en DALI ook bij centrale noodverlichting? | team | de vervolgvragen worden altijd gesteld |
+| 8 | bandrasters | "Opbouw" is zowel een plafondtype als een montagekeuze | team | beide bestaan naast elkaar |
+| 9 | bandrasters | Wat de special-opties van het plenum zijn | team | vrij tekstveld |
+| 10 | railtool | Configuratie C: de presenter drukt "1.1 kVA" waar drie fasen bij 16 A ongeveer 11 kVA zouden zijn | Pragmalux | de tekst noemt geen vermogen voor C ("230/400 V · max. 16 A per fase") |
+| 11 | railtool | Multi-adapter 3-fase + 400V aftakking (ao02): waarvoor we hem inzetten | binnendienst / Pragmalux | "Nog vast te leggen" in de uitleg |
+| 12 | railtool | Schuko-adapter (ao03): de maximale belasting per adapter | Pragmalux | "Nog vast te leggen" in de uitleg |
+| 13 | railtool | DALI Rail Adapter 103mm (ao07): op welke rail hij hoort; geen maatschets | Pragmalux | "Nog vast te leggen", controleer voor het meebestellen |
+| 14 | railtool | Trekontlasting 2001473/2001466 (ao10): waarin die verschilt van de brug 2001947 en wanneer we welke leveren | binnendienst | "Nog vast te leggen" in de uitleg |
+| 15 | railtool | 1-fase inbouwrail: afdekplaat voor een verstelbare hoek — de handleiding zegt er niets over | Nordic / Pragmalux | de tool voegt er geen toe en waarschuwt |
+| 16 | railtool | 1-fase rail: de losse pendeldelen zijn *waarschijnlijk* SKB 34-1/-2/-3, SKB 30 en SPW 1 (afgeleid uit codes en omschrijvingen) | Pragmalux | de uitleg beschrijft wat elk deel doet, geen typenaam |
+| 17 | railtool | Geen familieblad voor de 1-fase rail | Pragmalux | het 3-fase blad blijft uit het boek bij een 1-fase project |
+| 18 | armaturenboek | Olivia heeft nog geen foto en persoonlijke noot | Olivia | alleen contactgegevens, geen blauw vlak |
+| 19 | presenters | `armatuur-beelden.js` (productfoto's) bestaat nog niet | binnendienst | de tool meldt dat het bestand ontbreekt |
+| 20 | vergelijker | De spots (`spots.csv`) in de vergelijker opnemen: welke families tellen, de lampen eruit | binnendienst | alleen in de codezoeker, niet in de productdata |
+| 21 | vergelijker | WP6.4: productdata los laden (`armaturen-data.js`) in plaats van ingebakken — een opgeslagen project toont dan de *huidige* catalogus, niet die van het moment van opslaan | gebruiker beslist | ingebakken; een opgeslagen project is 1,8 MB |
+| 22 | vergelijker | 14 families zonder lichtstroom in de prijslijst (LED-strips, modules, spots) | prijslijst | bekend en toegestaan in `controleer-alles` (`DATA_BEKEND = 14`) |
+| 23 | presenters | Vier presenters boven 2 MB (ag34 4,6 MB, ag58 3,0, ag54 2,1, ag114 2,1) maken een boek zwaar; comprimeren kan alleen met de bron-PDF's | binnendienst (bron-PDF's) | `pdf-verkleinen.js` houdt het boek onder 10 MB |

@@ -4,6 +4,47 @@
 > holds the hard rules, the map of the repo and how to check a change. This file is
 > the depth for one tool: read it before you change `bandrasters.html`.
 
+## How it works now
+
+**Purpose.** `bandrasters.html` is a per-position intake for bandraster (grid-ceiling) replacement: for each position the existing fixture on the left, the Distrilight alternative on the right. From that it produces a **product sheet** for the customer (one PDF per position, DLC house style) and an **RFQ** for the manufacturer who builds the alternatives (one PDF or `.xlsx` for the whole project, English). The whole state is one object `P` (`leegProject()`): `project` header fields, `instellingen` (efficacy, maximum wattage), `concept` (the position being edited, `leegConcept()`), `posities` (the saved positions) and `bewerkt` (which position the concept edits, or -1).
+
+**Data tables** at the top of the script, all plain constants — change a list here, nothing else:
+- `LICHTBRON` — the TL tubes with lumen per CRI+colour-temperature key (`lumenSleutel()` builds the key, e.g. 840).
+- `OPTIEK_OUD` / `OPTIEK_NIEUW` — optic names with efficiency `f` (and the English name `en` for the RFQ).
+- `PLAFONDTYPE` — the ceiling types (standard/special flag; `plafondTekst()`, `specialLabel()`).
+- `BASIS` — the base families (`basisNaam()`, `basisEn()`).
+- `LENGTEKLASSE`, `STROOK_RIJEN`, `STROOK` — the strip table per tube length × number of tubes × family; `strookVoorstel(c)` reads it, `strookRuimte(c)` is the minimum-space warning, `MATEN_INDICATIEF` the disclaimer text.
+- `STURING` — the controls; `ANDERS` marks a typed-in "other" choice (`sturingNaam()`).
+- `VERVOLG` — the follow-up questions (connector, sensor, emergency, plenum) as chains of steps, each step a key of its own in `oud`/`nieuw`; `tekenVervolg()` draws the steps the answers call for, `zichtbareStappen()`/`vervolgMist()` decide which count as open, `aansluitTekst()`, `sensorTekst()`, `noodTekst()`, `plenumTekst()` turn the answers into Dutch (sheet) and English (RFQ).
+- `LIJST` collects the dropdown lists by field id; `RIJEN` is the intake grid, one entry per row (id, label, kind, list, photo group).
+- `VERPLICHT_OUD`/`VERPLICHT_NIEUW`, `ontbreektOud()`/`ontbreektNieuw()`, `compleet()` — what must be filled in before a position counts.
+
+**Calculation** (`lumenOud()` → `wattNieuw()` → `lumenNieuw()`): existing lumen = tubes × lumen(tube, CRI+colour temp) × old optic efficiency; wattage = `floor(lm / new optic efficiency / efficacy)` capped at `P.instellingen.maxWatt`; new lumen = W × efficacy × new optic efficiency. `optiekFactor()` looks up an efficiency, `getal()` parses a number with a comma. `vulBerekend()`/`berekendVak()` show the results in the grid.
+
+**Mirroring left/right.** The right column follows the left until a field is overruled: `c.volgt[id] === false` marks it loose. `rechts(c, id)` is the one place that resolves the value that applies on the right (`volgtLinks()`, `zetRechts()`, `koppelTerug()`); `metReset()` adds the `↺` button that re-couples a field; `spiegel()`/`SPIEGEL` and `spiegelNaarRechts()` keep the screen in step. Follow-up questions mirror per step, so a loose right side stays loose for every step of that question. Never read `c.nieuw[id]` directly for a value the right side shows — go through `rechts()`.
+
+**Light apertures and the dimension drawing.** `c.nieuw.lichtvlakken` is a list of `{l, b, x, y}` (`leegLichtvlak()`); blanks are derived by `lichtvlakken(c)` — `RAND` around, even split, or n strips from `strookVlakken()` when the strip table gives a proposal; `c.nieuw.stroken` may lower the count. `figuurVormen()` computes the shapes once, returning `{vormen, kader}`; `figuurSvg()` renders them on screen (storing `kader` in `figuurKader`, adding the drag gizmos) and `figuurPdf()` renders the same list on the sheet (`FIG_SCHERM`/`FIG_BLAD` are the two renderer settings, `pijlPunten()` the arrowheads). Dragging hangs on the `<svg id="figuur">` (`pointerdown`/`pointermove`/`pointerup` handlers near `SLEEPSTAP`, state in `sleep`, `svgPunt()` for the px→mm mapping, `klem()` for the clamp) and writes rounded millimetres into `x`/`y` — the same as typing. The aperture fields live under the figure (`tekenLichtvlakken()`, `lichtvlakNoot()`/`vulLichtvlakNoot()`, strip fields in `tekenStroken()`/`strookTekst()`), in the card cleared via `AFGELEID`.
+
+**Screen.** `tekenIntake()` builds the intake grid (`keuzeveld()`, `tekstveld()`, `metEenheid()`, `el()`), `tekenAlles()` redraws everything, `ververs()` is the per-change hook (it also tells `ProjectOpslag` the project changed). Positions: `nieuwePositie()`, `laadPositie()`, `verwijderPositie()`, `naarRfq()`/`kloon()` copy a concept into `posities`; `tekenSamenvatting()` and `tekenRfq()` draw the position list and the RFQ table (Product Code and Unit Price are editable there); `zetStatus()` shows what is still missing.
+
+**Product sheet and RFQ.** `bouwProductblad(c)` draws one sheet with `pdf-huisstijl.js`; `M` holds its geometry (`M.stempel` the Bestekcode stamp, `M.figuur` the drawing, `M.foto` the photo block), `bladGroepen()` the field groups (empty fields and groups drop out), `omschrijving()` the product description, `mm()` formats a size. `bouwRfqPdf()` draws the RFQ PDF (`rfqKop()`, `rfqVelden()` per position). `rfqXlsx()` writes the `.xlsx` by hand: `XLSX_KOLOMMEN` are the columns, `cel()`/`kolomLetter()`/`xmlTekst()` build the sheet XML, `zipMaak()` packs a store-only zip with `crc32()`. `download()` saves, `toonVoorbeeld()`/`sluitVoorbeeld()` preview a PDF, `bindProject()` binds the buttons and the project header fields.
+
+**Photos.** `window.BANDRASTER_BEELDEN` from `bandraster-beelden.js` (`BEELDEN` in the script), grouped `plafond`/`basis`/`optiek`/`aansluiting`/`plenum`, name → data URI. `beeldVoor()` looks one up by name (`fotoNaam()`/`fotoSleutel()` normalise), `aansluitFotoNaam()` builds the connector name, `fotoBij()` puts the thumbnail under a field, `toonFoto()`/`sluitFoto()` enlarge it. The sheet embeds them through the shared `sluitBeeldIn`/`beeldPassend`. A missing photo is not an error.
+
+**Save and restore.** `slaProjectOp()` bakes `projectPayload()` into a copy of the page (photos stripped from the DOM first) via `ProjectOpslag` (Ctrl+S included); `OPGESLAGEN_PROJECT`/`PROJECT_VERSIE` carry it back, `herstelProject()` → `herstelConcept()` → `herstelKeuzes()` restore it. `herstelKeuzes()` converts the choices of older projects to the current lists where unambiguous and leaves the rest visible as "was: …" under an empty question (counts as not filled in); it is idempotent. `zetProjectInScherm()`/`projectLeeg()` put a restored project on screen.
+
+**Where to look**
+- Add or rename a dropdown choice → the constant above, then `herstelKeuzes()` for old projects and (for photos) the key in `bandraster-beelden.js`.
+- Add a row to the intake → `RIJEN` (+ `LIJST` for a list, `VERPLICHT_*` if required, `bladGroepen()` for the sheet, `rfqVelden()`/`XLSX_KOLOMMEN` for the RFQ).
+- Add a follow-up step → `VERVOLG`, its `*Tekst()` function, `herstelKeuzes()`.
+- Change the lumen/watt rule → `lumenOud()`, `wattNieuw()`, `lumenNieuw()`; efficacy and cap in `leegProject().instellingen`.
+- Change the strip table → `STROOK_RIJEN`/`STROOK`, `strookVoorstel()`, `strookVlakken()`.
+- Change the drawing → `figuurVormen()` (shapes, dimension chains), `figuurSvg()` (gizmos only), `figuurPdf()`.
+- Change the sheet layout → `M`, `bouwProductblad()`, `bladGroepen()`; the RFQ → `bouwRfqPdf()`, `rfqXlsx()`.
+- Check a change → `node tools/controleer-alles.mjs`; `controleer-logica.mjs` imports these functions straight from the HTML.
+
+## Background and history
+
 `bandrasters.html` is the **Bandrasters** tool: a per-position intake for bandraster (grid-ceiling) replacement projects — the existing fixture on the left, the Distrilight alternative on the right — that yields two deliverables, a **technical product sheet** for the customer and an **RFQ list** for the manufacturer who has to build the alternatives.
 
 It replaces `Bandraster_Intake_Nieuw_V3.xlsx`. Everything that lived on that workbook's hidden `Datasheet` sheet (the dropdown lists, the lumen table per TL tube × CRI/colour temperature, the optic efficiencies) is now the data tables at the top of the script; the `Formulier` formulas are the calculation layer, and the English `Bestelformulier` columns are the RFQ. The workbook had three fixed intake sheets; here the number of positions is free. Three things deliberately differ from it, each with a comment saying why: **5000K is not offered** (the lumen table only has columns for 2700/3000/4000/6500K per CRI, so 5000K always ran into "Gegevens Ontbreken"); the control/connector dependency was keyed on an explicit `groep` field rather than on the spelling of the control name (the workbook's list said `Aan-uit` while its formulas tested `Aan-Uit`, leaving the connector list empty for two of the five controls) — that dependency is gone since the November 2026 lists (see below); and the RFQ carries the **alternative's** housing colour, where `Bestelformulier!P21` pointed at the existing fixture's.
@@ -32,7 +73,7 @@ The **RFQ list** is Distrilight-branded and English, in two forms: a `.xlsx` wit
 
 Until then `bandraster-beelden.js` was generated by `tools/maak-bandraster-beelden.mjs` from `Bandraster_Intake_Nieuw_V3.xlsx` and the November list. That script is gone — run once more, it would have put the provisional renders back over the final photos — and is in the git history up to `128610c`. What it knew is worth keeping: in-cell images are not floating drawings — the cell carries a `vm="12"` that runs through `xl/metadata.xml` → `xl/richData/rdrichvalue.xml` → `richValueRel.xml` to a file in `xl/media/`, and the hidden Datasheet pairs those image columns with the name columns, row for row (`AA→AE` and `AD→AE` for the optics, `AH→AI` and `AK→AL` for the connectors — the same columns the Formulier's own XLOOKUPs in E23/L23/E28/L28 use); the list's images are floating drawings, found by their anchor cell in `xl/drawings/drawing1.xml`. And JPEG on white rather than PNG: the renders came on a transparent background, but they sit on a white card anyway, and PNG made the file seven times bigger.
 
-## The November 2026 lists (draft)
+### The November 2026 lists (draft)
 
 Inside sales put what was still missing in a list (`docs/bronnen/bandraster_lijst.xlsx`, 6 November 2026), and it **replaces** the old workbook's choices (the user, 9 November: "vervangen"). It is a first version to go over with the team; part of the content still has to come from colleagues — final dimensions, specifications and way of working from Quenn and Elise, wattage and lumen per family from R&D (the photos came on 13 November) — and until then the tool says "volgt" or "indicatief" instead of guessing. The workbook itself is not in the repo as it came: it carried a colleague's name, work e-mail, Microsoft account id and OneDrive path. `python3 tools/schoon-werkboek.py <bron> <doel>` blanks exactly those (author, the person list behind the comments, the path) and leaves content, layout, images and comment text — run it again on a new version.
 

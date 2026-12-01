@@ -54,11 +54,16 @@ function draai(naam, cmd, args, opties = {}){
   const tijd = ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   const uit = (r.stdout || '') + (r.stderr || '');
   const goed = r.status === 0 && !r.error;
+  /* Afsluitcode 2 is "overgeslagen": het script kon niet draaien omdat er iets op de
+     machine ontbreekt (pdfjs-dist voor de presenters). Dat is geen fout in de repo, dus
+     het maakt de uitslag niet rood - maar het staat er in hoofdletters, want een
+     controle die niet gedraaid heeft bewijst niets. */
+  const over = r.status === 2 && !r.error;
   /* De laatste niet-lege regel is bij elk script de samenvatting. */
   const slot = uit.trim().split('\n').filter(Boolean).pop() || (r.error ? String(r.error) : '');
-  uitslag.push({ naam, goed, tijd, slot });
-  console.log((goed ? '  goed  ' : '  MIS   ') + naam.padEnd(14) + tijd.padStart(7) + '   ' + slot);
-  if(!goed || uitgebreid) console.log(uit.replace(/^/gm, '        | '));
+  uitslag.push({ naam, goed: goed || over, over, tijd, slot });
+  console.log((goed ? '  goed  ' : over ? '  OVER  ' : '  MIS   ') + naam.padEnd(14) + tijd.padStart(7) + '   ' + slot);
+  if((!goed && !over) || uitgebreid) console.log(uit.replace(/^/gm, '        | '));
   return { goed, uit };
 }
 
@@ -100,7 +105,10 @@ if(pdf){
 }
 
 const mis = uitslag.filter(u => !u.goed);
+const overgeslagen = uitslag.filter(u => u.over);
 console.log('\n' + (mis.length
   ? mis.length + ' van de ' + uitslag.length + ' controles MIS: ' + mis.map(u => u.naam).join(', ') + '.'
-  : 'Alle ' + uitslag.length + ' controles goed.'));
+  : overgeslagen.length
+    ? (uitslag.length - overgeslagen.length) + ' van de ' + uitslag.length + ' controles goed; OVERGESLAGEN: ' + overgeslagen.map(u => u.naam).join(', ') + ' (niet gedraaid, dus ook niet bewezen).'
+    : 'Alle ' + uitslag.length + ' controles goed.'));
 process.exit(mis.length ? 1 : 0);

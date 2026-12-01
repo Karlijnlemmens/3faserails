@@ -4,6 +4,59 @@
 > holds the hard rules, the map of the repo and how to check a change. This file is
 > the depth for one tool: read it before you change `armaturenboek.html`.
 
+## How it works now
+
+`armaturenboek.html` composes the **projectenboek** for a set of fixtures: a Distrilight-branded PDF with a cover, the introduction page (briefing + contact persons), optionally the lichtplan behind a "Lichtberekening" chapter page, the "Armaturen" chapter page, the optional armaturenlijst table, one Pragmalux presenter PDF per fixture type (stamped with the fixture codes), and the achterpagina's. Everything runs from `file://` with no build; the page loads its shared scripts with plain `<script src>` tags (`armatuur-rij.js`, `briefing.js`, `contactpersonen.js`, `lichtplan.js`, `armaturen-excel.js`, `pdf-verkleinen.js`, `pdf-huisstijl.js`, `project-opslag.js`, `melding.js`, …). The railtool (`index.html`) makes the same book from the same shared files, so a change to the book usually belongs in a shared file, not in this page.
+
+**State.** One object `st` (project name/number/installer/date, `soort`, the four briefing sources, `toonLijst`, `lijstKolommen`, the contact-person ids, `lichtplan`, and `armaturen` — a slot map `arm01..armNN`, each `{aanduiding, name, code, groep, qty, stempel, …}`). `ARMATUREN` is the ordered list of slots; `updateSummary()` recomputes the panel and calls `zorgVoorLegeSlot()` so there is always one empty row (`voegArmatuurSlotToe()`).
+
+**Fixture rows** (`maakArmRij()` in the page, `armRijDelen()` in `armatuur-rij.js`):
+- Recognition: the name is matched by `matchArmGroep()` (`armatuur-groepen.js`, `ARM_GROEPEN`); `armGroepVan()` → `armGroepVanRij()` decides which presenter a row gets — an uploaded PDF (`sp<armId>`, `specialPresenterId()`) first, then `s.groep` as a manual override, then recognition.
+- Series choice: a type inside `ARM_SERIES` turns the green label into a `<select>` (`verfBadge` inside `armRijDelen()`); the choice lands in `s.groep`; `armKeuzeBlijft()` decides whether it survives a name change.
+- Own presenter: `armTypeOnbekend()` shows the upload button; `isSpecial()` (code field reads `special`) forces it; `armEigenPresenters()` collects the uploads for the save file (`verzamelSpecialPresenters()`).
+- Stamp style: `s.stempel` (`STEMPELSTIJLEN`, `stempelZwart()`), drawn by `stempelPresenter()` with `STEMPEL_SPECIAL` for an uploaded sheet and a red remark via `STEMPEL_OPMERKING`.
+- Article code → name from the catalogue: `armNaamVeldUitCode()` / `armNaamUitCode()` / `catalogusNaam()` (`catalogus-data.js`).
+- Accessories: `armAccessoireDelen()` adds sub-rows; `armAccessoires()` reads them; the list renders them under their fixture.
+- Order: ↑/↓ call `wisselArmRijen()` → `armWisselRijen()` (swaps slot contents, moves the upload along); `armVolgBijwerken()` disables the end arrows.
+- Excel import: `ArmaturenExcel.koppel()` (`armaturen-excel.js`) fills empty rows from columns A/F/I/J/L; `excelRijen()`, `excelArmatuurRegels()`, `excelDelen()`, `excelVergelijk()` do the reading and the choice dialogue where catalogue name and list description differ.
+
+**Introduction page** (`briefing.js`, `contactpersonen.js`):
+- `briefingKeuze()` builds the Soort opdracht + sources fields from `BRIEF_VELDEN`; `briefingStand()` fills the summary line of the closed block.
+- `briefInhoud()` holds the texts per `st.soort`; `briefUitTekst()` handles the user-edited text ("Briefingtekst zelf aanpassen").
+- `tekenIntroductie()` draws the page: the briefing via `tekenBriefing()`, then the contact block via `tekenContactpersonen()`.
+- Contact persons: `contactKeuze()` makes the three selects; `contactPersonen()` / `specialist()` pick the data from `medewerkers.js` + `medewerker-fotos.js`; measurements in `CONTACT`.
+
+**Lichtplan ("totaal projectboek")** (`lichtplan.js`):
+- `Lichtplan.koppel()` binds the block (button, file input, list, summary); one or more PDFs, in list order.
+- `Lichtplan.ingeladen()` / `ontbreekt()` / `waarschuwing()` / `exportMelding()` report its state to the panel and the export.
+- `Lichtplan.voegToe()` copies the pages into the final document; `Lichtplan.pdf` / `Lichtplan.zetPdf()` carry the PDFs in and out of the save payload; `st.lichtplan` holds only `[{naam, paginas}]`.
+
+**PDF** (page functions, drawing layer from `pdf-huisstijl.js`):
+- `buildArmaturenboekPdf()` draws the tool's own pages with `PdfHuisstijl.tekenaar()`: cover (`omslag()`), `tekenIntroductie()`, the Armaturen chapter page, the armaturenlijst (`armLijstKolommen()` + `tableStart()`/`tableRow()`). It returns `{bytes, bookGroups, ownPageCount, naIntroductie}`; `bookGroups` comes from `armBoekGroepen(armaturenboek())`.
+- `boekDelen()` is the book order as data: `lichtplanDelen()` (own pages up to the introduction, `lichtberekening`, `lichtplan`, the rest of the own pages), then `presenters`, then `achterpaginas`.
+- `assembleArmaturenboekPdf()` walks that order, appends each presenter (`presenterData()`, `presenterAanwezig()`) and stamps it with `stempelPresenter()`.
+- `maakPdfBytes()` wraps the build, runs `PdfVerkleinen.tot()` against `PDF_MAILGRENS_MB` and reports via `meldPdfGrootte()`; `exportPdf()` / `previewPdf()` / `sluitVoorbeeld()` are the buttons; `pdfBestandsnaam()` → `boekBestandsnaam()`.
+
+**Project save/restore.** `projectPayload()` = `{versie, st, presenters, lichtplan}`; `slaProjectOp()` bakes it into a copy of the page between the `__PROJECT_DATA_START__`/`__END__` markers with a `<base href>` (`OPGESLAGEN_PROJECT` reads it back); `herstelProject()` merges a payload onto twelve empty slots; `zetProjectInScherm()` repaints the form; `ProjectOpslag.koppel()` (`project-opslag.js`) adds the browser corner, Ctrl+S and the `licht` payload without the big PDFs; `projectLeeg()` says whether anything is filled in.
+
+**Panel and screen.** Blocks run fixtures → project data → briefing (`<details>`); the armaturenlijst tick is `#abToonLijst` (`st.toonLijst`) with the column ticks from `armKolomKeuze()`; under 980px `.cfg-balk` mirrors the export buttons through `data-spiegel`; `#bladleeg` covers the empty preview.
+
+### Where to look
+
+- Row label, upload/stamp buttons, arrows, accessory rows → `armRijDelen()`, `armAccessoireDelen()` in `armatuur-rij.js`.
+- Which presenter a name gets → `matchArmGroep()`, `ARM_GROEPEN`, `ARM_SERIES` in `armatuur-groepen.js`; override logic `armGroepVanRij()`.
+- Stamp position, colour, remark → `stempelPresenter()`, `STEMPEL_SPECIAL`, `STEMPEL_OPMERKING` in `armatuur-rij.js`.
+- Armaturenlijst columns and rows → `armLijstKolommen()`, `ARM_LIJST_KOLOMMEN`, `armKolomKeuze()`; the table drawing in `buildArmaturenboekPdf()`.
+- Briefing wording → `briefInhoud()` in `briefing.js`; its fields → `BRIEF_VELDEN`; layout → `BRIEF`, `tekenBriefing()`.
+- Contact block / "Onze specialist" → `contactpersonen.js` (`CONTACT`, `tekenContactpersonen()`); people → `medewerkers.js`.
+- Book order, inserting a page → `boekDelen()` (page), `lichtplanDelen()` (`lichtplan.js`), `assembleArmaturenboekPdf()`.
+- Excel columns → `excelArmatuurRegels()` in `armaturen-excel.js`.
+- PDF size limit → `PDF_MAILGRENS_MB`, `PdfVerkleinen.tot()` in `pdf-verkleinen.js`.
+- Save file contents → `projectPayload()`, `herstelProject()`, `ProjectOpslag.koppel()`.
+- Checks: `node tools/controleer-alles.mjs` (`controleer-logica.mjs` covers the book order, stamp spot, accessories, briefing combinations and Excel reading).
+
+## Background and history
+
 `armaturenboek.html` is the **Armaturenboek** tool: pick the fixtures for a project and it composes the book — cover, an Armaturen chapter page, the armaturenlijst table, and one externally-supplied Pragmalux presenter per recognised type, spliced in by `assembleArmaturenboekPdf()`. The armaturenlijst is optional (`st.toonLijst`, the "Armaturenlijst in de PDF" tick in the Armaturen block): a book that goes out as product documentation alone does not always want the overview table. Only that one page drops — the chapter page and the presenters stay, and `bookGroups` is filled outside the `if`, so the stamps and the splicing don't notice. The "presenter ontbreekt" line at the foot of that table goes with it; the on-screen warning is what remains. **The table follows the order of the rows in the tool**, not the grouping by type: someone who types the rows in the order of the bestek wants to read them back that way, and grouping made a recognised type jump up to its own kind while the unrecognised rows sank to the bottom. The presenters behind it follow the same order by themselves — `armaturenboek()` puts each type where it first occurs. The ↑/↓ buttons at the head of each row move a row, and swap the **contents** of the two slots rather than the slots themselves, so `arm01..armNN` stay in order and the labels, the save and the restore (which sorts on slot number) need to know nothing about it. An uploaded presenter hangs on the slot (`sp<armId>`), so `wisselArmRijen()` moves that with it by hand. There is no upper limit to the rows: 12 are ready and `zorgVoorLegeSlot()` adds an empty one as soon as the last is filled (the railtool now does the same). `herstelProject()` merges the saved rows onto 12 **empty** ones, not onto what is on screen: a row typed before clicking "Verder waar je gebleven was" (arm13) that the saved project does not have used to stay in the restored project (measured). Unlike `index.html` that splicing needs no page-index bookkeeping: every own page is copied first, then the presenters are appended, so inserting a page changes nothing else.
 
 **The row, the stamp and the list are shared with the railtool** through `armatuur-rij.js` (`armRijDelen()`, `stempelPresenter()`, `armLijstKolommen()`, `armBoekGroepen()`, `armWisselRijen()` — see `docs/gedeeld.md`), so the railtool's armaturenboek works the same way; the paragraphs below describe that shared behaviour, and the function names in them now live in that file (`typeOnbekend()` is `armTypeOnbekend()`, `verzamelSpecialPresenters()` calls `armEigenPresenters()`, `paintBadge()` is part of `armRijDelen()`). A fixture whose type `matchArmGroep()` cannot place gets an **upload button on its own row**, whatever is in the article-code field — an article code is no reason to leave a row without a presenter. `armGroepVan()` therefore checks for an uploaded PDF (`sp<armId>`) on every row before anything else: uploading is a deliberate act and wins over name recognition, and the × next to the button undoes it. The button is decided by `typeOnbekend()`, which deliberately ignores the uploaded PDF — otherwise it would disappear the moment you used it and the upload could not be replaced. `"special"` in the article-code field still forces the button on a row that has no name yet, and `verzamelSpecialPresenters()` collects `sp<armId>` for **every** row rather than only the special ones, so an upload survives "Project opslaan".
