@@ -221,6 +221,18 @@ function is(wat, gekregen, verwacht){
   is('Valento (35), Waldo (10), Ario half-inbouw + railspot (18): elke code zijn blad',
     Object.entries(bladen).map(([id, codes]) => [id, codes.length, codes.filter(c => groep(spotOms[c] || '') !== id)]),
     [['ag128', 35, []], ['ag129', 10, []], ['ag09', 18, []]]);
+  /* Juno (december 2026): het blad "Juno Noodarmatuur" (V1.4 02112026). De negen codes uit de
+     noodverlichtingslijst - de kale 2036161 en de acht pijlversies - krijgen het blad, en de
+     accessoires uit aanvullingen.csv (pictogrammen, ketting, vlagbeugel, batterij) ook: ze
+     staan op het blad. Getypt: "Juno" alleen, en de hele omschrijving. */
+  const junoOms = Object.fromEntries(readFileSync(join(root, 'vergelijker/data/bron/aanvullingen.csv'), 'utf8').split(/\r?\n/).slice(1).filter(Boolean)
+    .map(r => r.match(/^([^,]*),[^,]*,(.*)$/)).filter(Boolean).map(m => [m[1], m[2].replace(/^"|"$/g, '')]));
+  const junoCodes = ['2036161', '2036161-EB', '2036161-EL', '2036161-EO', '2036161-ER', '2036161-DB', '2036161-DL', '2036161-DO', '2036161-DR'];
+  const junoAcc = ['2036208', '2036215', '2036192', '2036178', '2036321', '2036185', '2036222'];
+  is('Juno: de 9 armaturen en de 7 accessoires krijgen het Juno-blad, ook getypt',
+    [junoCodes.filter(c => groep(spotOms[c] || '') !== 'ag130'), junoAcc.filter(c => groep(junoOms[c] || '') !== 'ag130'),
+     groep('Juno'), groep('Noodverlichting Juno pijl links'), groep('Pragmalux Juno vluchtroute noodarmatuur 4,5W 40lm LiFePO4 3uur wit dubbelzijdig pijl rechts')],
+    [[], [], 'ag130', 'ag130', 'ag130']);
   /* Getypt, ook met de Engelse namen van de bladen; alleen "Zena" is de ronde, zoals
      "Ario" de GU10. Zonder de zoekterm won de langste naam, Vierkant 2V. */
   is('Zena getypt: rond, 2V, vierkant, Engels, en kaal de ronde',
