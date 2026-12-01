@@ -19,12 +19,18 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
-## release-2026-11 — nog niet getagd
+## release-2026-12 — 1-12-2026
 
-`release` staat op `ff7c90a` (13-11-2026), gelijk aan `main` op dat moment. Dat is
-de versie die de collega's nu hebben. Hij heeft nog geen tag; de eerste tag komt bij
-de volgende release, als de gebruiker die aanwijst. Wat erin zit ten opzichte van
-oktober:
+De eerste release met een tag. Voor de collega's verandert er **niets** aan de
+tools: elke pagina en elke PDF is gelijk aan die van 13 november (gemeten met de
+PDF-regressie: 3 gelijk, 0 anders). Wat erbij kwam is hoe we eraan werken —
+`docs/WERKWIJZE.md`, de docs in twee lagen, de lijst open punten, de
+meldingenlijst, `tools/data-ronde.mjs` — en dit bestand.
+
+## 13-11-2026 — `ff7c90a`, zonder tag
+
+`release` stond tot 1-12-2026 op `ff7c90a` (13-11-2026), gelijk aan `main` op dat
+moment. Wat erin zat ten opzichte van oktober:
 
 - **Bandrasters**: de nieuwe opzet uit de lijst van de binnendienst van 6 november
   (plafondtypes, basisfamilies, strookmaten per buislengte, de vervolgvragen voor
