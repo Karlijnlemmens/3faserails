@@ -2962,7 +2962,7 @@ function is(wat, gekregen, verwacht){
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
      'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
-     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
+     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
      'lijnMeldingen', 'mTekst', 'lijnRijen'],
     'const DATA = globalThis.__lichtlijnData;');
@@ -3099,6 +3099,23 @@ function is(wat, gekregen, verwacht){
     ['1006390', '1027715', '1027722', '1006376', '1006406'].map(c => (ketenTotaal.find(a => a.code === c) || {}).aantal || 0), [2, 2, 2, 1, 1]);
   is('doorgelust geeft geen melding meer', meld({lengte:'10', doorlussen:true}).some(x => /oorgelust/.test(x)), false);
   is('de BEG-melders staan vooraan in de sensorrij', m.SENSOREN.slice(0, 3).map(s => s.id), ['BM', 'BD', 'BS']);
+
+  /* een blindplaat eruit of erbij (de gebruiker, 1-12-2026): de lijn wordt "zelf vormgeven"
+     met de opbouw zoals hij was, en alles schuift mee */
+  const bl = Object.assign(m.leegLijn(), {lengte:'38,7', patroon:'half', nood:[4], sensoren:{3:'BM'}, tussen:{12:'midden'}});
+  let blOb = m.lijnOpbouw(bl);
+  is('blindplaat 2 eruit: 22 BU (23 met de middenvoeding), vrij patroon, de armaturen op hun oude plek min een', [m.verwijderPositie(bl, blOb, 1), bl.patroon, bl.aantalBU, soorten(m.lijnOpbouw(bl)).slice(0, 8)], [true, 'vrij', 22, 'mmbmbmbm']);
+  is('nood, sensor en middenvoeding schuiven mee', [bl.nood, bl.sensoren, bl.tussen], [[3], {2:'BM'}, {11:'midden'}]);
+  blOb = m.lijnOpbouw(bl);
+  is('weghalen van de positie waar het tussenstuk achter zit: het tussenstuk schuift naar de naad ervoor', [m.verwijderPositie(bl, blOb, 11), bl.tussen, m.lijnOpbouw(bl).n], [true, {10:'midden'}, 21]);
+  const vol = Object.assign(m.leegLijn(), {lengte:'38,7', patroon:'half'});
+  is('erbij past alleen als er een BU over is: bij 38,7 m niet', m.voegBlindToe(vol, m.lijnOpbouw(vol), 0), false);
+  const ruim = Object.assign(m.leegLijn(), {lengte:'41', patroon:'half', nood:[2]});
+  const ruimOb = m.lijnOpbouw(ruim);
+  is('bij 41 m wel: 26 BU, blindplaat achter positie 1, de nood schuift op', [ruimOb.n, m.voegBlindToe(ruim, ruimOb, 0), m.lijnOpbouw(ruim).n, soorten(m.lijnOpbouw(ruim)).slice(0, 6), ruim.nood], [25, true, 26, 'mbbmbm', [3]]);
+  is('achteraan erbij: achter de laatste positie', [m.voegBlindToe(ruim, m.lijnOpbouw(ruim), 25), m.lijnOpbouw(ruim).n, soorten(m.lijnOpbouw(ruim)).slice(-2)], [false, 26, 'bm']);
+  is('weer alles wat past: aantalBU los', (ruim.aantalBU = null, m.lijnOpbouw(ruim).n), 26);
+  is('een lijn die korter wordt neemt niet meer dan er past', (ruim.aantalBU = 26, ruim.lengte = '30', m.lijnOpbouw(ruim).n), 19);
 }
 
 /* ---------------------------------------------------------------- verslag ---- */

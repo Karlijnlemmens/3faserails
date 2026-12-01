@@ -49,7 +49,9 @@ else — so `lijnArtikelen()` adds one per ticked line (× aantal) whatever the
 aansluiting, the aansluiting's own parts stay, and the PDF says "doorgelust". A group of
 identical lines that starts a chain is split: one line ×1 unticked, the rest ×n ticked.
 
-**A line** (`leegLijn()`): `naam`, `ruimte` (room id), `aantal` (identical lines), `lengte`
+**A line** (`leegLijn()`): `naam`, `ruimte` (room id), `aantal` (identical lines), `lengte`,
+`aantalBU` (free pattern only: fewer or more BU than fit, after a blind plate went out or
+in; `lijnOpbouw()` never takes more than fit),
 (available metres, text with comma or point), `patroon`, `armaturen` (free pattern only:
 the positions the user clicked into an armature; `null` until the first click), `module` (kelvin, bundel, opaal,
 dali, ho, or a typed `code` that wins when it is in the list — `lijnModule()`),
@@ -99,7 +101,14 @@ choice, the palette of draggable chips, the SVG from `lijnSvg()` and the readout
 hook. **Dragging:** `koppelSlepen()` accepts `nood` on any position (a module becomes
 its nood variant, a blind plate the blindplaat + Maximus; a sensor on that plate goes),
 `sensor:<id>` on a blind plate (a nood on it goes; the chips list the BEG melders
-first, they are the standard choice) and `tussen:<id>` on a seam (`[data-naad]`, drawn after the positions so it
+first, they are the standard choice) and `blind` on a seam, also the one behind the
+last position: a blind plate in between (`voegBlindToe()`, only when a BU still fits in
+the available length). The × on a blind plate takes it out (`verwijderPositie()`). Both
+turn the line into the free pattern with the layout as it was (`maakVrij()`: the
+armature indices and `aantalBU`, the number of BU to keep instead of all that fit) and
+shift everything on later positions and seams along (`schuifIndices()`; a tussenstuk on
+the seam behind a removed position moves to the seam before it). "Weer alles wat past"
+clears `aantalBU` and `tussen:<id>` on a seam (`[data-naad]`, drawn after the positions so it
 lies on top); a wrong target gets a `Melding`. A click on a placed nood, sensor or
 tussenstuk removes it. The drawing is always **one row**: `lijnSvg()` scales to the
 line's length (a BU never wider than `SVG_BU_MAX`), and once a BU gets narrow only every
@@ -231,6 +240,16 @@ enige; het verschil tussen kabel en plug & play laat je achterwege". So the tick
 means "gevoed vanuit de vorige lijn", adds exactly that article and nothing more, with
 any aansluiting; the note and open point 28 are gone. Four proofs, one made red on
 purpose; then two more for the chain of three.
+
+**A blind plate out or in** (1-12-2026, the user: "ik wil dat je een blindplaat kunt
+toevoegen of verwijderen op een soortgelijke manier als je de noodverlichting eruit zou
+kunnen verwijderen"). A line of 25 BU om en om sometimes has to be 24, or get one plate
+more where the length allows it. Every blind plate now carries a × and the palette a
+"Blindplaat" chip for a seam. Because the result no longer follows a fixed pattern, the
+line becomes "zelf vormgeven" with exactly the layout it had, one plate fewer or more,
+and the nood, sensors and tussenstukken on later positions move along; a button brings
+back "alles wat past". Eight proofs; two were red first because the test line carried
+a middenvoeding and so started at 23 BU, not 25 — the tool was right.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the UO modules, the new system

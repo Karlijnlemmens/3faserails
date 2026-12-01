@@ -129,6 +129,12 @@
   svg .naad circle.stip{fill:#fff; stroke:var(--slate-light); stroke-width:1; stroke-dasharray:2 1.5;}
   svg .naad.over circle.stip{stroke:var(--orange); stroke-width:2.5; stroke-dasharray:none;}
   svg .tussen{cursor:pointer;}
+  svg .weghaal{cursor:pointer;}
+  svg .weghaal circle{fill:#fff; stroke:var(--slate-light); stroke-width:1;}
+  svg .weghaal text{font-size:11px; font-weight:700; fill:var(--slate);}
+  svg .weghaal:hover circle{stroke:var(--red); fill:var(--red-light);}
+  svg .weghaal:hover text{fill:var(--red);}
+  .chip.blind .bol{background:var(--slate-light); border-radius:3px;}
   svg text{font-family:'Nunito Sans',sans-serif;}
   svg .nr{font-size:10px; font-weight:700; fill:var(--slate);}
   svg .mm{font-size:9px; fill:#fff; font-weight:700;}
@@ -393,6 +399,8 @@ function leegLijn(){
     blindplaat:'kunststof',
     nood:[], sensoren:{}, tussen:{},
     armaturen:null,   /* alleen bij patroon 'vrij': de posities die een armatuur zijn */
+    aantalBU:null,    /* alleen bij patroon 'vrij': minder (of meer) BU dan er past, na het
+                         weghalen of toevoegen van een blindplaat; null = alles wat past */
   };
 }
 function lengteMm(lijn){
@@ -427,6 +435,47 @@ function vrijeArmaturen(lijn, n){
   if(Array.isArray(lijn.armaturen)) return lijn.armaturen.filter(i => i >= 0 && i < n);
   return n > 1 ? [0, n - 1] : [0];
 }
+/* Een blindplaat weghalen of toevoegen in de tekening. De lijn volgt dan niet meer het
+   vaste patroon, dus hij wordt "zelf vormgeven" met de opbouw zoals hij was (maakVrij),
+   en alles wat op een positie of naad zit schuift mee (schuifIndices). */
+function maakVrij(lijn, ob){
+  if(!patroon(lijn.patroon).vrij){
+    lijn.armaturen = ob.posities.filter(p => p.soort === 'module').map(p => p.i);
+    lijn.patroon = 'vrij';
+  } else if(!Array.isArray(lijn.armaturen)) lijn.armaturen = vrijeArmaturen(lijn, ob.n);
+  lijn.aantalBU = ob.n;
+}
+function schuifIndices(lijn, vanaf, delta){
+  const schuif = i => i >= vanaf ? i + delta : i;
+  lijn.armaturen = (lijn.armaturen || []).map(schuif);
+  lijn.nood = (lijn.nood || []).map(schuif);
+  const sens = {}, tus = {};
+  Object.keys(lijn.sensoren || {}).forEach(i => { sens[schuif(Number(i))] = lijn.sensoren[i]; });
+  Object.keys(lijn.tussen || {}).forEach(i => { tus[schuif(Number(i))] = lijn.tussen[i]; });
+  lijn.sensoren = sens; lijn.tussen = tus;
+}
+/* positie i eruit: wat erop zat gaat mee weg, een tussenstuk op de naad erachter schuift
+   naar de naad ervoor als die vrij is */
+function verwijderPositie(lijn, ob, i){
+  if(!ob.n || i < 0 || i >= ob.n) return false;
+  maakVrij(lijn, ob);
+  lijn.armaturen = lijn.armaturen.filter(x => x !== i);
+  lijn.nood = lijn.nood.filter(x => x !== i);
+  delete lijn.sensoren[i];
+  if(lijn.tussen[i] != null){ if(i > 0 && lijn.tussen[i - 1] == null) lijn.tussen[i - 1] = lijn.tussen[i]; delete lijn.tussen[i]; }
+  schuifIndices(lijn, i + 1, -1);
+  lijn.aantalBU = ob.n - 1;
+  return true;
+}
+/* een blindplaat achter positie s (s = ob.n - 1: achteraan); alleen als hij in de
+   beschikbare lengte past */
+function voegBlindToe(lijn, ob, s){
+  if(!ob.n || ob.rest < UNIT || s < 0 || s >= ob.n) return false;
+  maakVrij(lijn, ob);
+  schuifIndices(lijn, s + 1, 1);
+  lijn.aantalBU = ob.n + 1;
+  return true;
+}
 function lijnOpbouw(lijn){
   const pat = patroon(lijn.patroon), p = pat.vrij ? 1 : pat.blind + 1;
   const aan = aansluiting(lijn.aansluiting);
@@ -437,6 +486,7 @@ function lijnOpbouw(lijn){
   for(let k = 0; k < 10; k++){
     const nMax = Math.floor((L - koppen - tussen.length * DOORVOER) / UNIT + 1e-9);
     n = nMax < 1 ? 0 : nMax - ((nMax - 1) % p);
+    if(pat.vrij && lijn.aantalBU != null && lijn.aantalBU >= 1) n = Math.min(n, Math.round(lijn.aantalBU));
     const past = tussen.filter(i => i < n - 1);
     if(past.length === tussen.length) break;
     tussen = past;
@@ -685,6 +735,7 @@ function herstelProject(bron){
     Object.keys(n.sensoren).forEach(i => { if(n.sensoren[i] === 'M'){ delete n.sensoren[i]; if(!n.nood.includes(Number(i))) n.nood.push(Number(i)); } });
     n.tussen = Object.assign({}, l.tussen || {});
     n.armaturen = Array.isArray(l.armaturen) ? l.armaturen.slice() : null;
+    n.aantalBU = l.aantalBU == null ? null : Number(l.aantalBU);
     P.lijnen.push(n);
     const nr = parseInt(String(n.id).replace(/\D/g, ''), 10);
     if(nr >= volgnummer) volgnummer = nr + 1;
@@ -854,7 +905,7 @@ function tekenLijn(){
     tekst('Beschikbare lengte (m)', lijn.lengte, v => wijzig(() => { lijn.lengte = v; }), {placeholder:'bijv. 38,7', noot:'De ruimte voor de hele lijn, invoer en afdekking meegerekend.'}),
   ]));
   const rij2 = el('div', {class:'raster r4', style:'margin-top:10px'});
-  rij2.appendChild(keuze('Patroon', lijn.patroon, PATRONEN.map(p => [p.id, p.naam]), v => wijzig(() => { lijn.patroon = v; if(v === 'vrij') lijn.armaturen = null; })));
+  rij2.appendChild(keuze('Patroon', lijn.patroon, PATRONEN.map(p => [p.id, p.naam]), v => wijzig(() => { lijn.patroon = v; if(v === 'vrij'){ lijn.armaturen = null; lijn.aantalBU = null; } })));
   rij2.appendChild(keuze('Aansluiting', lijn.aansluiting, AANSLUITINGEN.map(a => [a.id, a.naam]), v => wijzig(() => { lijn.aansluiting = v; })));
   rij2.appendChild(keuze('Montage', lijn.montage, MONTAGES.map(m => [m.id, m.naam]), v => wijzig(() => { lijn.montage = v; })));
   rij2.appendChild(keuze('Blindplaat', lijn.blindplaat, BLINDPLATEN.map(b => [b.id, b.naam]), v => wijzig(() => { lijn.blindplaat = v; })));
@@ -905,6 +956,7 @@ function tekenLijn(){
     palet.appendChild(chip('nood', 'N', 'Nood', 'nood', 'Op een armatuur: de module wordt de noodvariant. Op een blindplaat: blindplaat + Maximus noodarmatuur'));
     SENSOREN.forEach(s => palet.appendChild(chip('sensor' + (s.dali ? ' dali' : ''), s.kort, s.naam, 'sensor:' + s.id, 'Op een blindplaat: blindplaat + ' + s.naam)));
     TUSSENSTUKKEN.forEach(t => palet.appendChild(chip(t.id, t.kort, t.naam, 'tussen:' + t.id, 'Op een naad tussen twee posities (54 cm extra)')));
+    palet.appendChild(chip('blind', '+', 'Blindplaat', 'blind', 'Op een naad: een blindplaat erbij (als hij in de beschikbare lengte past). Weghalen: de x op de blindplaat.'));
     tk.appendChild(palet);
     if(patroon(lijn.patroon).vrij){
       tk.appendChild(el('p', {class:'uitleg', text:'Vrij patroon: de lijn is gevuld met blindplaten, de uiteinden staan op armatuur. Klik op een positie om hem armatuur of blindplaat te maken. Een nood, sensor of tussenstuk haal je weg door erop te klikken.'}));
@@ -914,9 +966,10 @@ function tekenLijn(){
       zet('Alleen de uiteinden', () => { lijn.armaturen = null; });
       zet('Om en om als start', () => { lijn.armaturen = ob.posities.map(p => p.i).filter(i => i % 2 === 0); });
       zet('Alles armatuur', () => { lijn.armaturen = ob.posities.map(p => p.i); });
+      if(lijn.aantalBU != null) zet('Weer alles wat past (' + Math.floor((ob.lengteBeschikbaar - ob.koppen - ob.tussen.length * DOORVOER) / UNIT + 1e-9) + ' BU)', () => { lijn.aantalBU = null; });
       tk.appendChild(snel);
     } else {
-      tk.appendChild(el('p', {class:'uitleg', text:'Klik op een nood, sensor of tussenstuk in de tekening om hem weer weg te halen. Aan beide uiteinden zit altijd een armatuur.'}));
+      tk.appendChild(el('p', {class:'uitleg', text:'Klik op een nood, sensor of tussenstuk in de tekening om hem weer weg te halen; de × op een blindplaat haalt die blindplaat eruit en de lijn wordt een BU korter (het patroon wordt dan "zelf vormgeven"). Aan beide uiteinden zit altijd een armatuur.'}));
     }
     const tv = el('div', {class:'tekenvak'});
     tv.innerHTML = lijnSvg(ob, patroon(lijn.patroon).vrij);
@@ -991,15 +1044,16 @@ function lijnSvg(ob, vrij){
              + '<text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">' + p.sensor.kort + '</text>';
         }
         s += '</g>';
-        /* de naad rechts van deze positie, als er een volgende positie is; na de posities
-           getekend, anders ligt de volgende positie over het raakvlak heen */
-        if(p.i < ob.n - 1){
-          const t = ob.tussen.find(t => t.i === p.i);
-          if(!t){
-            const nx = x + w;
-            naden += '<g class="naad" data-naad="' + p.i + '"><circle class="hit" cx="' + nx + '" cy="' + (yBar + hBar / 2) + '" r="12"/>'
-                   + '<circle class="stip" cx="' + nx + '" cy="' + (yBar + hBar / 2) + '" r="4"/></g>';
-          }
+        /* de x waarmee een blindplaat eruit gaat; na de posities getekend, zodat hij bovenop ligt */
+        if(p.soort === 'blind' && w >= 30) naden += '<g class="weghaal" data-weghaal="' + p.i + '" title="Deze blindplaat eruit halen"><circle cx="' + (x + w - 7) + '" cy="' + (yBar + 7) + '" r="6"/><text x="' + (x + w - 7) + '" y="' + (yBar + 10) + '" text-anchor="middle">\u00d7</text></g>';
+        /* de naad rechts van deze positie; achter de laatste positie alleen voor een
+           blindplaat erbij. Na de posities getekend, anders ligt de volgende positie over
+           het raakvlak heen */
+        const t = ob.tussen.find(t => t.i === p.i);
+        if(!t){
+          const nx = x + w;
+          naden += '<g class="naad' + (p.i === ob.n - 1 ? ' eind' : '') + '" data-naad="' + p.i + '"><circle class="hit" cx="' + nx + '" cy="' + (yBar + hBar / 2) + '" r="12"/>'
+                 + '<circle class="stip" cx="' + nx + '" cy="' + (yBar + hBar / 2) + '" r="4"/></g>';
         }
       } else if(e.soort === 'tussen'){
         const kleur = e.t.soort === 'midden' ? '#22935F' : '#EC6431';
@@ -1035,7 +1089,10 @@ function koppelSlepen(vak, lijn, ob){
       if(data.indexOf('sensor:') === 0) return p.soort === 'blind';
       return false;
     }
-    if(doel.dataset.naad != null) return data.indexOf('tussen:') === 0;
+    if(doel.dataset.naad != null){
+      if(data === 'blind') return true;
+      return data.indexOf('tussen:') === 0 && Number(doel.dataset.naad) < ob.n - 1;
+    }
     return false;
   };
   vak.querySelectorAll('[data-pos],[data-naad]').forEach(doel => {
@@ -1050,13 +1107,17 @@ function koppelSlepen(vak, lijn, ob){
       e.preventDefault(); doel.classList.remove('over');
       const data = e.dataTransfer.getData('text/plain');
       if(!mag(doel, data)){
-        Melding.letop(data.indexOf('sensor:') === 0 ? 'Een sensor hoort op een blindplaat.' : 'Een tussenstuk hoort op een naad tussen twee posities.');
+        Melding.letop(data.indexOf('sensor:') === 0 ? 'Een sensor hoort op een blindplaat.' : data === 'blind' ? 'Een blindplaat erbij: sleep hem op een naad tussen twee posities of achter de laatste.' : 'Een tussenstuk hoort op een naad tussen twee posities.');
         return;
       }
       if(doel.dataset.pos != null){
         const i = Number(doel.dataset.pos);
         if(data === 'nood'){ if(!lijn.nood.includes(i)) lijn.nood.push(i); delete lijn.sensoren[i]; }
         else { lijn.sensoren[i] = data.slice(7); lijn.nood = lijn.nood.filter(x => x !== i); }
+      } else if(data === 'blind'){
+        const vast = !patroon(lijn.patroon).vrij;
+        if(!voegBlindToe(lijn, ob, Number(doel.dataset.naad))){ Melding.letop('Er past geen blindplaat meer bij: nog ' + mTekst(ob.rest) + ' m over, een BU is ' + mTekst(UNIT) + ' m.'); return; }
+        if(vast) Melding.goed('Blindplaat erbij; het patroon is nu "zelf vormgeven".');
       } else {
         lijn.tussen[Number(doel.dataset.naad)] = data.slice(7);
       }
@@ -1075,6 +1136,13 @@ function koppelSlepen(vak, lijn, ob){
       const nu = vrijeArmaturen(lijn, ob.n);
       lijn.armaturen = nu.includes(i) ? nu.filter(x => x !== i) : nu.concat([i]).sort((a, b) => a - b);
     }
+    herteken();
+  }));
+  vak.querySelectorAll('.weghaal').forEach(doel => doel.addEventListener('click', e => {
+    e.stopPropagation();
+    const vast = !patroon(lijn.patroon).vrij;
+    if(!verwijderPositie(lijn, ob, Number(doel.dataset.weghaal))) return;
+    if(vast) Melding.goed('Blindplaat eruit; het patroon is nu "zelf vormgeven".');
     herteken();
   }));
   vak.querySelectorAll('.tussen').forEach(doel => doel.addEventListener('click', () => {
