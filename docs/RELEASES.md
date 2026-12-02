@@ -24,6 +24,17 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-k — 2-12-2026 — `3cc6758`
+
+Alleen de **Bandrasters**: de drie berekende waarden in de intake — de bestaande
+lichtstroom, het vermogen en de lichtstroom van het alternatief — zijn nu invoervelden.
+Wat je typt wint; zolang je niets typt staat de berekening grijs in het veld, en waar
+vroeger "Gegevens ontbreken" stond kun je de waarde nu zelf invullen. Een ingevuld veld
+heeft een blauwe rand, leegmaken is terug naar de berekening. De berekening rekent met
+het getypte door (een getypt vermogen geeft de berekende lichtstroom), en productblad,
+RFQ en het zijpaneel nemen de ingevulde waarde over. PDF-regressie: 8 gelijk aan
+release-2026-12-j.
+
 ## release-2026-12-j — 2-12-2026 — `4bb5bd4`
 
 Alleen de **Lichtlijn**, de tekening op het scherm in de stijl van de railconfigurator:
