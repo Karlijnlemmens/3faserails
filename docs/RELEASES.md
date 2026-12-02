@@ -24,6 +24,17 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-j — 2-12-2026 — `4bb5bd4`
+
+Alleen de **Lichtlijn**, de tekening op het scherm in de stijl van de railconfigurator:
+hetzelfde lichtblauwe vlak erachter, de armaturen geel met een donkerblauwe rand
+(alsof ze aan staan), de blindplaten lichtgrijs, de draagprofielen in één blauw met
+hun lengte in units ("3 units", "2 units", "1 unit") in plaats van millimeters — ook op
+het korte laatste stuk, en overal even groot. De naden (waar een tussenstuk kan vallen)
+en het kruisje op een blindplaat verschijnen pas als de muis boven de tekening staat
+of je een chip sleept. Alles blijft werken zoals het was. De PDF is ongewijzigd
+(PDF-regressie: 8 gelijk aan release-2026-12-i).
+
 ## release-2026-12-i — 2-12-2026 — `77b44ff`
 
 Drie tools krijgen hetzelfde **donkerblauwe zijpaneel** als de railconfigurator, en de
