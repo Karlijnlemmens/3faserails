@@ -658,7 +658,8 @@ function is(wat, gekregen, verwacht){
      stukje neer, met de waarden die leegProject() ook gebruikt. */
   const m = await laadUit('bandrasters.html',
     ['LICHTBRON', 'OPTIEK_OUD', 'OPTIEK_NIEUW', 'getal', 'lumenSleutel', 'optiekFactor',
-     'lumenOud', 'wattNieuw', 'lumenNieuw'],
+     'lumenOud', 'wattNieuw', 'lumenNieuw', 'lumenOudBerekend', 'wattNieuwBerekend', 'lumenNieuwBerekend', 'ontbreektOud',
+     'VERPLICHT_OUD', 'ANDERS_VELDEN', 'lezerLinks', 'ANDERS', 'VERVOLG', 'vervolgMist', 'zichtbareStappen'],
     'const P = {instellingen:{efficacy:140, maxWatt:60}};');
 
   const positie = (oud, nieuw) => ({oud, nieuw});
@@ -672,6 +673,17 @@ function is(wat, gekregen, verwacht){
   is('7633 bestaande lichtstroom', m.lumenOud(p7633), 2230);
   is('7633 vermogen alternatief',  m.wattNieuw(p7633), 16);
   is('7633 lichtstroom alternatief', m.lumenNieuw(p7633), 2130);
+  /* December 2026: de drie uitgerekende waarden zijn ook zelf in te vullen; wat getypt is
+     wint, leeg is berekend, en de berekening zelf blijft apart beschikbaar (placeholder). */
+  const eigen = positie({...p7633.oud, lumen:'3000'}, {...p7633.nieuw, watt:'20'});
+  is('zelf ingevuld wint: lichtstroom bestaand 3000, vermogen 20, en de lichtstroom van het alternatief volgt het getypte vermogen',
+    [m.lumenOud(eigen), m.wattNieuw(eigen), m.lumenNieuw(eigen)], [3000, 20, 20 * 140 * 0.95 / 10 * 10]);
+  is('de berekening zelf blijft apart: 2230 uit de tabel, en 22 W uit de getypte 3000 lm', [m.lumenOudBerekend(eigen), m.wattNieuwBerekend(eigen)], [2230, 22]);
+  const eigenLm = positie(p7633.oud, {...p7633.nieuw, lumen:'2500'});
+  is('alleen de lichtstroom van het alternatief getypt: het vermogen blijft berekend', [m.wattNieuw(eigenLm), m.lumenNieuw(eigenLm)], [16, 2500]);
+  is('leeg of onzin is berekend', [m.lumenOud(positie({...p7633.oud, lumen:''}, p7633.nieuw)), m.lumenOud(positie({...p7633.oud, lumen:'abc'}, p7633.nieuw))], [2230, 2230]);
+  is('zelf ingevuld terwijl de berekening niet lukt: de waarde telt, en lichtopbrengst staat niet meer open',
+    (p => [m.lumenOud(p), m.ontbreektOud(p).includes('lichtopbrengst')])(positie({...p7633.oud, lichtbron:'', lumen:'1800'}, p7633.nieuw)), [1800, false]);
 
   /* Twee buizen doet het dubbele. */
   const twee = positie({...p7633.oud, aantalLb:'2'}, p7633.nieuw);
@@ -707,7 +719,7 @@ function is(wat, gekregen, verwacht){
      'volgtLinks', 'rechts', 'lezerLinks', 'lezerRechts', 'zichtbareStappen', 'vervolgMist', 'stapEn', 'stap',
      'aansluitTekst', 'sensorTekst', 'noodTekst', 'plenumTekst', 'sturingNaam', 'plafondTekst', 'strookVoorstel',
      'strookRuimte', 'RAND', 'leegLichtvlak', 'lichtvlakken', 'strookVlakken', 'lichtvlakTekst', 'lumenSleutel',
-     'optiekFactor', 'lumenOud', 'wattNieuw', 'lumenNieuw', 'VERPLICHT_OUD', 'VERPLICHT_NIEUW', 'ANDERS_VELDEN',
+     'optiekFactor', 'lumenOud', 'wattNieuw', 'lumenNieuw', 'lumenOudBerekend', 'wattNieuwBerekend', 'lumenNieuwBerekend', 'VERPLICHT_OUD', 'VERPLICHT_NIEUW', 'ANDERS_VELDEN',
      'ontbreektOud', 'ontbreektNieuw', 'vervolgLeeg', 'leegConcept', 'herstelConcept', 'herstelKeuzes',
      'basisNaam', 'basisEn', 'ralNummer', 'rfqVelden', 'figuurVormen', 'strookTekst',
      'ipWaarde', 'ugrVanOptiek', 'AANSLUITING_BIJ_STURING', 'aansluitVoorstel', 'stelAansluitingVoor', 'zetRechts',

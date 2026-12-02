@@ -145,11 +145,16 @@
   .lvraster{display:grid; grid-template-columns:auto 1fr auto 1fr; gap:5px 7px; align-items:center;}
   .lvraster > label{font-size:11px; color:var(--slate); white-space:nowrap;}
   .lvraster input{padding:4px 6px; font-size:12px;}
-  .berekend{
+  /* een berekende waarde die ook zelf in te vullen is: gestippeld zolang de berekening
+     het doet, rood zolang die niet lukt, en een gewone rand zodra er zelf iets in staat */
+  input.berekend{
     border:1px dashed var(--border); border-radius:8px; padding:6px 8px; font-size:13px;
-    background:#FBFDFF; color:var(--ink); min-height:32px;
+    background:#FBFDFF; color:var(--ink); min-height:32px; width:100%;
   }
-  .berekend.mist{color:#B4472F; border-color:#F0C8BC; background:#FDF6F4;}
+  input.berekend::placeholder{color:var(--ink); opacity:.8;}
+  input.berekend.mist{border-color:#F0C8BC; background:#FDF6F4;}
+  input.berekend.mist::placeholder{color:#B4472F; opacity:1;}
+  input.berekend.eigen{border-style:solid; border-color:var(--blue); background:var(--white);}
   .eh{font-size:11px; color:var(--slate); align-self:center; padding-left:2px;}
   /* --- vervolgvragen: elke stap op een eigen regel, met een klein label ervoor --- */
   .stap{display:grid; grid-template-columns:72px minmax(0,1fr); gap:6px; align-items:center; margin-top:5px;}
@@ -678,12 +683,14 @@ function leegConcept(){
       lengte:'', breedte:'', hoogte:'', plafondtype:'', plafondAnders:'', montage:'',
       kleurtemp:'', cri:'', lichtbron:'', aantalLb:'1', optiek:'', kleur:'', kleurRal:'',
       sturing:'', sturingAnders:'', extras:'', aantal:'',
+      lumen:'',   /* zelf ingevuld; leeg = uit de lumentabel (lumenOud) */
     }, vervolgLeeg()),
     nieuw: Object.assign({
       lengte:'', breedte:'', hoogte:'', plafondtype:'', plafondAnders:'', montage:'',
       kleurtemp:'', cri:'', optiek:'', kleur:'', kleurRal:'',
       sturing:'', sturingAnders:'', extras:'', aantal:'',
       basis:'Optic', basisAnders:'', stroken:'', lichtvlakken:[leegLichtvlak()],
+      watt:'', lumen:'',   /* zelf ingevuld; leeg = berekend (wattNieuw, lumenNieuw) */
       ip:'', productcode:'', prijs:'',
     }, vervolgLeeg()),
     /* Per veld-id: staat false zodra de rechterkant bewust afwijkt van links.
@@ -912,7 +919,15 @@ function optiekFactor(tabel, naam){ const o = tabel.find(x=>x.naam===naam); retu
 
 /* Lichtstroom van het bestaande armatuur: aantal buizen x lumen per buis x
    het rendement van de oude optiek, afgerond op tientallen. */
-function lumenOud(c){
+/* De drie uitgerekende waarden - de bestaande lichtstroom, het vermogen en de
+   lichtstroom van het alternatief - zijn sinds december 2026 ook zelf in te vullen (de
+   gebruiker: "waar nu staat gegevens ontbreken, dat dat een open veld wordt die je zelf
+   kunt invullen"): wat er getypt is wint, leeg betekent berekend. De *Berekend-functies
+   geven de berekening zelf, voor de placeholder van het veld. */
+function lumenOud(c){ const e = getal(c.oud.lumen); return e!=null ? e : lumenOudBerekend(c); }
+function wattNieuw(c){ const e = getal(c.nieuw.watt); return e!=null ? e : wattNieuwBerekend(c); }
+function lumenNieuw(c){ const e = getal(c.nieuw.lumen); return e!=null ? e : lumenNieuwBerekend(c); }
+function lumenOudBerekend(c){
   const bron = LICHTBRON.find(l=>l.naam===c.oud.lichtbron);
   const sleutel = lumenSleutel(c.oud.cri, c.oud.kleurtemp);
   const n = getal(c.oud.aantalLb);
@@ -926,7 +941,7 @@ function lumenOud(c){
 /* Het alternatief moet minstens evenveel licht op de werkplek geven. Uit de
    benodigde armatuurstroom volgt het vermogen bij het ingestelde
    systeemrendement, naar beneden afgerond en afgetopt op het maximum. */
-function wattNieuw(c){
+function wattNieuwBerekend(c){
   const lm = lumenOud(c);
   const f  = optiekFactor(OPTIEK_NIEUW, c.nieuw.optiek);
   const eff = getal(P.instellingen.efficacy) || 140;
@@ -934,7 +949,7 @@ function wattNieuw(c){
   if(lm==null || f==null || !eff) return null;
   return Math.min(max, Math.floor((lm/f)/eff));
 }
-function lumenNieuw(c){
+function lumenNieuwBerekend(c){
   const w = wattNieuw(c);
   const f = optiekFactor(OPTIEK_NIEUW, c.nieuw.optiek);
   const eff = getal(P.instellingen.efficacy) || 140;
@@ -1224,10 +1239,17 @@ function metReset(veld, c, id){
   d.appendChild(k);
   return d;
 }
-function berekendVak(waarde, eenheid, mistTekst){
-  const d = el('div', 'berekend' + (waarde==null ? ' mist' : ''));
-  d.textContent = waarde==null ? (mistTekst || 'Gegevens ontbreken') : (waarde + (eenheid ? ' '+eenheid : ''));
-  return d;
+/* Een veld met een uitgerekende waarde dat ook zelf in te vullen is: wat erin staat is
+   van de gebruiker, de placeholder is de berekening (of "Gegevens ontbreken" als die
+   niet lukt). vulBerekend() werkt de placeholder bij zonder het veld te hertekenen. */
+function berekendVak(eigen, berekend, bij){
+  const i = el('input', 'berekend');
+  i.type = 'number'; i.min = '0'; i.step = '1';
+  i.value = eigen==null ? '' : eigen;
+  i.addEventListener('input', ()=>bij(i.value));
+  i.addEventListener('keydown', e=>{ if(e.key==='Enter') i.blur(); });
+  vulBerekend(i, berekend);
+  return i;
 }
 
 /* Rechtervelden die links volgen, en de vakken met een uitgerekende waarde.
@@ -1287,7 +1309,7 @@ function tekenIntake(){
         fotoBij(links, 'optiek', c.oud.optiek);
         break;
       case 'lumen':
-        AFGELEID.lumenOud = berekendVak(lumenOud(c), '', 'Gegevens ontbreken');
+        AFGELEID.lumenOud = berekendVak(c.oud.lumen, lumenOudBerekend(c), v=>{ c.oud.lumen = v; ververs(); });
         links.appendChild(metEenheid(AFGELEID.lumenOud, 'lm'));
         break;
       case 'vervolg':
@@ -1327,7 +1349,7 @@ function tekenIntake(){
         break;
       }
       case 'lamp':
-        AFGELEID.watt = berekendVak(wattNieuw(c), '', 'Gegevens ontbreken');
+        AFGELEID.watt = berekendVak(c.nieuw.watt, wattNieuwBerekend(c), v=>{ c.nieuw.watt = v; ververs(); });
         rechtsCel.appendChild(metEenheid(AFGELEID.watt, 'W'));
         rechtsCel.appendChild(el('div', 'eh indicatief', 'indicatief — wattage en lumen per basisarmatuur volgen via R&D'));
         break;
@@ -1339,7 +1361,7 @@ function tekenIntake(){
         fotoBij(rechtsCel, 'optiek', c.nieuw.optiek);
         break;
       case 'lumen':
-        AFGELEID.lumenNieuw = berekendVak(lumenNieuw(c), '', 'Gegevens ontbreken');
+        AFGELEID.lumenNieuw = berekendVak(c.nieuw.lumen, lumenNieuwBerekend(c), v=>{ c.nieuw.lumen = v; ververs(); });
         rechtsCel.appendChild(metEenheid(AFGELEID.lumenNieuw, 'lm'));
         break;
       case 'vervolg':
@@ -1838,9 +1860,9 @@ function ververs(){
   if(startKlaar) ProjectOpslag.gewijzigd();
   const c = P.concept;
 
-  if(AFGELEID.lumenOud)   vulBerekend(AFGELEID.lumenOud,   lumenOud(c));
-  if(AFGELEID.lumenNieuw) vulBerekend(AFGELEID.lumenNieuw, lumenNieuw(c));
-  if(AFGELEID.watt)       vulBerekend(AFGELEID.watt,       wattNieuw(c));
+  if(AFGELEID.lumenOud)   vulBerekend(AFGELEID.lumenOud,   lumenOudBerekend(c));
+  if(AFGELEID.lumenNieuw) vulBerekend(AFGELEID.lumenNieuw, lumenNieuwBerekend(c));
+  if(AFGELEID.watt)       vulBerekend(AFGELEID.watt,       wattNieuwBerekend(c));
 
   /* De placeholders van de lichtvlakvelden tonen wat de tool zelf uitrekent; die
      verandert zodra de buitenmaat verandert. De waarden zelf lopen mee met de
@@ -1875,9 +1897,12 @@ function ververs(){
   $('knRfqPdf').disabled  = P.posities.length === 0;
 }
 
-function vulBerekend(vak, waarde){
-  vak.className = 'berekend' + (waarde==null ? ' mist' : '');
-  vak.textContent = waarde==null ? 'Gegevens ontbreken' : String(waarde);
+function vulBerekend(vak, berekend){
+  const eigen = String(vak.value||'').trim() !== '';
+  vak.className = 'berekend' + (eigen ? ' eigen' : berekend==null ? ' mist' : '');
+  vak.placeholder = berekend==null ? 'Gegevens ontbreken' : String(berekend);
+  vak.title = eigen ? ('Zelf ingevuld' + (berekend==null ? '' : ' (berekend: ' + berekend + ')') + ' — leegmaken is terug naar de berekening')
+                    : (berekend==null ? 'De berekening lukt nog niet; vul de waarde zelf in' : 'Berekend — typ er een waarde overheen als je hem weet');
 }
 function zetStatus(vak, mist, wat){
   vak.className = 'status ' + (mist.length ? 'mist' : 'ok');
