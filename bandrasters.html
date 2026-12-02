@@ -10,6 +10,7 @@
      van fonts/schermfonts.css. -->
 <link rel="stylesheet" href="fonts/schermfonts.css">
 <link rel="stylesheet" href="suite-stijl.css">
+<link rel="stylesheet" href="zijpaneel.css">
 <style>
   /* Palet, tabbladenrij en focusring staan in suite-stijl.css. */
   *{box-sizing:border-box;}
@@ -54,19 +55,26 @@
   .balk .rek{flex:1;}
 
   /* --- kaarten --- */
-  .werkblad{display:grid; grid-template-columns:minmax(720px,1fr) minmax(300px,380px); gap:20px; align-items:start;}
-  /* minmax(0,1fr) en niet 1fr: een kolom van 1fr is nooit smaller dan zijn breedste
-     inhoud, en dan dwong het intakeformulier op telefoonbreedte de hele pagina naar
-     606 px - de kaarten erboven en eronder werden mee uitgerekt. */
-  @media (max-width:1180px){ .werkblad{grid-template-columns:minmax(0,1fr);} }
+  /* De twee kolommen en het donkerblauwe zijpaneel rechts: zijpaneel.css (.cfg-layout,
+     .cfg-panel, .cfg-summary), dezelfde als in de railconfigurator (december 2026). Boven
+     de 980 px minmax(0,1fr) en niet 1fr: een kolom van 1fr is nooit smaller dan zijn
+     breedste inhoud, en dan dwong het intakeformulier op een smal scherm de hele pagina
+     naar 606 px. Daaronder zet zijpaneel.css één kolom. */
+  @media(min-width:981px){ .cfg-layout{grid-template-columns:minmax(0,1fr) 380px;} }
   .kaart{
     background:var(--white); border:1px solid var(--border); border-radius:var(--radius);
-    padding:18px 20px; margin-bottom:16px;
+    padding:18px 20px;
   }
+  .kaart.rfqkaart{margin-top:16px;}
   .kaart > h2{font-size:15px; margin:0 0 12px; color:var(--navy-900);}
   .eyebrow{font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em;
     text-transform:uppercase; color:var(--blue-dark); font-weight:600; display:block; margin-bottom:3px;}
-  .zijkolom{position:sticky; top:150px;}
+  /* het figuur staat sinds december 2026 links onder de intake: de tekening en de
+     lichtvlakvelden naast elkaar, op een smal scherm onder elkaar */
+  .figuurraster{display:grid; grid-template-columns:minmax(260px,400px) minmax(240px,1fr); gap:16px 22px; align-items:start;}
+  @media (max-width:820px){ .figuurraster{grid-template-columns:minmax(0,1fr);} }
+  /* twee rijen knoppen in het paneel: de intake en het project */
+  .cfg-summary .tweede-rij{margin-top:-6px;}
 
   /* --- formulier --- */
   label.vl{display:block; font-size:11px; font-weight:700; color:var(--slate); margin-bottom:3px;}
@@ -189,11 +197,6 @@
   #figuur [data-as="y"] .greep{cursor:ns-resize;}
   #figuur{width:100%; height:auto; display:block; background:var(--white); touch-action:none;
     border:1px solid var(--border); border-radius:10px;}
-  .samenvat{list-style:none; margin:12px 0 0; padding:0; font-size:12px;}
-  .samenvat li{display:flex; justify-content:space-between; gap:10px; padding:4px 0;
-    border-bottom:1px solid var(--border);}
-  .samenvat li:last-child{border-bottom:0;}
-  .samenvat b{font-weight:800; color:var(--navy-900);}
 
   /* --- RFQ-lijst --- */
   table.rfq{width:100%; border-collapse:collapse; font-size:12px;}
@@ -257,16 +260,8 @@
 
 <main>
 
-<div class="balk">
-  <button class="knop primair" id="knRfqToevoegen">Voeg toe aan RFQ-lijst</button>
-  <button class="knop" id="knProductblad">Creëer technisch productblad</button>
-  <span class="rek"></span>
-  <button class="knop" id="knNieuw">Nieuwe positie</button>
-  <button class="knop" id="knOpslaan">Project opslaan</button>
-</div>
-
-<div class="werkblad">
-  <div>
+<div class="cfg-layout">
+  <div class="cfg-panel">
 
     <div class="kaart">
       <span class="eyebrow">Project</span>
@@ -298,29 +293,62 @@
       <div class="intake" id="intake"></div>
     </div>
 
-  </div>
 
-  <div class="zijkolom">
     <div class="kaart">
       <span class="eyebrow">Afgeleid figuur</span>
       <h2 id="figuurkop">Maatvoering alternatief</h2>
-      <svg id="figuur" viewBox="0 0 340 300" role="img" aria-label="Maatvoering van het alternatief"></svg>
-      <p class="figuurhint" id="figuurhint">Sleep een pijl om een lichtvlak horizontaal of verticaal te verplaatsen.</p>
-      <div id="lichtvlakvelden"></div>
-      <ul class="samenvat" id="samenvat"></ul>
+      <div class="figuurraster">
+        <div>
+          <svg id="figuur" viewBox="0 0 340 300" role="img" aria-label="Maatvoering van het alternatief"></svg>
+          <p class="figuurhint" id="figuurhint">Sleep een pijl om een lichtvlak horizontaal of verticaal te verplaatsen.</p>
+        </div>
+        <div id="lichtvlakvelden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Het live overzicht: zijpaneel.css, dezelfde opmaak als de railconfigurator. De
+       positie die open staat (vermogen, lichtstroom, besparing, open velden), de
+       RFQ-lijst en alle knoppen. -->
+  <div class="cfg-summary">
+    <span class="eyebrow">Live overzicht</span>
+    <h4 id="ovTitel">Nog geen positie</h4>
+    <div>
+      <div class="cfg-metric-row"><span class="k">Bestaand</span><span class="v" id="ovOud">—</span></div>
+      <div class="cfg-metric-row"><span class="k">Alternatief</span><span class="v" id="ovNieuw">—</span></div>
+      <div class="cfg-metric-row"><span class="k">Besparing</span><span class="v" id="ovBesparing">—</span></div>
+      <div class="cfg-metric-row"><span class="k">Aantal</span><span class="v" id="ovAantal">—</span></div>
+      <div class="cfg-metric-row"><span class="k">Totaal geïnstalleerd</span><span class="v" id="ovTotaal">—</span></div>
+    </div>
+    <div>
+      <span class="eyebrow">RFQ-lijst</span>
+      <div class="cfg-art-list" id="ovRfq"></div>
+    </div>
+    <div class="cfg-warns" id="ovWarns"></div>
+    <div class="cfg-actions">
+      <button id="knRfqToevoegen" class="hoofd">Voeg toe aan RFQ-lijst</button>
+      <button id="knProductblad" title="Het technisch productblad van de positie die open staat">Productblad</button>
+      <button id="knNieuw">Nieuwe positie</button>
+    </div>
+    <div class="cfg-actions tweede-rij">
+      <button id="knRfqPdf">RFQ (PDF)</button>
+      <button id="knRfqXlsx">RFQ (.xlsx)</button>
+      <button id="knOpslaan" title="Slaat een kopie van deze tool op met het huidige project erin - dubbelklikken op dat bestand opent de tool weer precies zo ingevuld">Opslaan</button>
+      <button id="knWissen" class="knop-gevaar">Alles wissen</button>
     </div>
   </div>
 </div>
 
-<div class="kaart">
+<div class="kaart rfqkaart">
   <span class="eyebrow">RFQ</span>
-  <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-    <span>RFQ-lijst</span>
-    <span class="rek" style="flex:1"></span>
-    <button class="knop" id="knRfqXlsx">RFQ-lijst (.xlsx)</button>
-    <button class="knop" id="knRfqPdf">RFQ-lijst (PDF)</button>
-  </h2>
+  <h2>RFQ-lijst</h2>
   <div id="rfqVak"></div>
+</div>
+
+<div class="cfg-balk">
+  <button type="button" class="hoofd" data-spiegel="knRfqToevoegen">Voeg toe aan RFQ</button>
+  <button type="button" data-spiegel="knRfqPdf">RFQ (PDF)</button>
+  <button type="button" data-spiegel="knOpslaan">Opslaan</button>
 </div>
 
 </main>
@@ -1859,9 +1887,10 @@ function zetStatus(vak, mist, wat){
   vak.title = mist.length ? ('Nog invullen: ' + mist.join(', ')) : '';
 }
 
+/* Het zijpaneel (zijpaneel.css): de positie die open staat in cijfers, de RFQ-lijst als
+   regels en de open velden als waarschuwing. */
 function tekenSamenvatting(){
-  const c = P.concept, lijst = $('samenvat');
-  lijst.textContent = '';
+  const c = P.concept;
   const lmO = lumenOud(c), lmN = lumenNieuw(c), w = wattNieuw(c);
   const oudW = (()=>{
     /* Het vermogen van de bestaande situatie is niet ingevuld maar zit in de naam
@@ -1871,22 +1900,36 @@ function tekenSamenvatting(){
     const n = getal(c.oud.aantalLb);
     return (m && n) ? parseInt(m[1],10)*n : null;
   })();
-  const regel = (label, waarde) => {
-    const li = el('li');
-    li.appendChild(el('span', null, label));
-    li.appendChild(el('b', null, waarde));
-    lijst.appendChild(li);
-  };
-  regel('Bestaand', oudW==null ? '—' : oudW+' W' + (lmO==null?'':' · '+lmO+' lm'));
-  regel('Alternatief', w==null ? '—' : w+' W' + (lmN==null?'':' · '+lmN+' lm'));
-  if(oudW!=null && w!=null && oudW>0){
-    regel('Besparing', Math.round((1 - w/oudW)*100) + '%');
-  }
   const n = getal(rechts(c,'aantal'));
-  regel('Aantal', n==null ? '—' : n + ' stuks');
-  if(n!=null && oudW!=null && w!=null){
-    regel('Totaal geïnstalleerd', Math.round(oudW*n/10)/100 + ' kW → ' + Math.round(w*n/10)/100 + ' kW');
-  }
+  $('ovOud').textContent = oudW==null ? '—' : oudW+' W' + (lmO==null?'':' · '+lmO+' lm');
+  $('ovNieuw').textContent = w==null ? '—' : w+' W' + (lmN==null?'':' · '+lmN+' lm');
+  $('ovBesparing').textContent = (oudW!=null && w!=null && oudW>0) ? Math.round((1 - w/oudW)*100) + '%' : '—';
+  $('ovAantal').textContent = n==null ? '—' : n + ' stuks';
+  $('ovTotaal').textContent = (n!=null && oudW!=null && w!=null) ? Math.round(oudW*n/10)/100 + ' kW → ' + Math.round(w*n/10)/100 + ' kW' : '—';
+  const naam = (P.project.naam||'').trim();
+  $('ovTitel').textContent = naam || (P.posities.length ? 'Bandrasterproject' : 'Nog geen positie');
+  const lijst = $('ovRfq'); lijst.textContent = '';
+  P.posities.forEach((pos, i) => {
+    const rij = el('div', 'cfg-art-row' + (P.bewerkt===i ? ' hoverable' : ''));
+    rij.appendChild(el('span', 'name', String(i+1).padStart(2,'0') + ' · ' + (pos.omschrijving || basisNaam(pos))));
+    rij.appendChild(el('span', 'qty', '×' + (getal(rechts(pos,'aantal')) || 0)));
+    rij.title = 'Bewerk deze regel';
+    rij.style.cursor = 'pointer';
+    rij.addEventListener('click', () => laadPositie(i));
+    lijst.appendChild(rij);
+  });
+  if(!P.posities.length) lijst.appendChild(el('div', 'cfg-tip', 'Nog geen regels. Vul een positie in en druk op "Voeg toe aan RFQ-lijst".'));
+  const warns = $('ovWarns'); warns.textContent = '';
+  const mistO = ontbreektOud(c), mistN = ontbreektNieuw(c);
+  if(mistO.length) warns.appendChild(el('div', 'cfg-warn', 'Bestaand: nog ' + mistO.length + ' veld' + (mistO.length===1?'':'en') + ' open — ' + mistO.join(', ')));
+  if(mistN.length) warns.appendChild(el('div', 'cfg-warn', 'Alternatief: nog ' + mistN.length + ' veld' + (mistN.length===1?'':'en') + ' open — ' + mistN.join(', ')));
+  if(!mistO.length && !mistN.length) warns.appendChild(el('div', 'cfg-tip', 'Deze positie is compleet.'));
+}
+/* Alles wissen: het project op het scherm weg, een opgeslagen bestand blijft staan. */
+function wisAlles(){
+  if(!projectLeeg() && !confirm('Alles wissen? Het project op het scherm gaat verloren (een opgeslagen bestand blijft staan).')) return;
+  P = leegProject();
+  zetProjectInScherm();
 }
 
 /* ======================= de RFQ-lijst ======================= */
@@ -2728,8 +2771,20 @@ function bindProject(){
 }
 
 $('knNieuw').addEventListener('click', nieuwePositie);
+$('knWissen').addEventListener('click', wisAlles);
 $('fotoBg').addEventListener('click', sluitFoto);
 $('knOpslaan').addEventListener('click', slaProjectOp);
+/* De knoppen in de vaste balk onderaan (zijpaneel.css, onder 980 px) klikken de echte
+   knop in het paneel aan en nemen zijn tekst en disabled over. */
+document.querySelectorAll('[data-spiegel]').forEach(function(knop){
+  const bron = document.getElementById(knop.dataset.spiegel);
+  if(!bron){ knop.remove(); return; }
+  const eigenTekst = knop.textContent;
+  knop.addEventListener('click', function(){ bron.click(); });
+  const volg = function(){ knop.disabled = bron.disabled; knop.textContent = bron.disabled ? bron.textContent : eigenTekst; };
+  new MutationObserver(volg).observe(bron, {attributes:true, childList:true, characterData:true, subtree:true});
+  volg();
+});
 $('knRfqToevoegen').addEventListener('click', naarRfq);
 $('knSluitVoorbeeld').addEventListener('click', sluitVoorbeeld);
 $('voorbeeldBg').addEventListener('click', function(e){ if(e.target === $('voorbeeldBg')) sluitVoorbeeld(); });
@@ -2868,6 +2923,7 @@ tekenAlles();
    project-opslag.js. */
 function zetProjectInScherm(){
   bindProject();
+  vulPositievelden();
   tekenAlles();
 }
 /* Leeg = geen projectgegevens, geen positie op de RFQ-lijst, en ook de intake die nu
