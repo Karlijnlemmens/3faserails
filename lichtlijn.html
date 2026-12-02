@@ -179,6 +179,7 @@
   svg text{font-family:'Nunito Sans',sans-serif;}
   svg .nr{font-size:10px; font-weight:700; fill:var(--slate);}
   svg .mm{font-size:9px; fill:#fff; font-weight:700;}
+  svg .mm.klein{font-size:6.5px;}
   svg .maat{font-size:9.5px; fill:var(--slate);}
   .legenda{display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--slate); margin-top:8px;}
   .legenda span{display:inline-flex; align-items:center; gap:5px;}
@@ -1259,7 +1260,9 @@ function lijnSvg(ob, vrij){
     rij.profielen.forEach(pf => {
       const x = X(rij, pf.van), w = (pf.tot - pf.van) * sc;
       s += '<rect x="' + (x + 1) + '" y="' + yP + '" width="' + Math.max(w - 2, 1) + '" height="12" rx="2" fill="#3E8EDE"/>';
-      if(w > 40) s += '<text class="mm" x="' + (x + w / 2) + '" y="' + (yP + 9.5) + '" text-anchor="middle">' + unitsTekst(pf.pr.mm) + '</text>';
+      /* altijd een opschrift, ook op het korte laatste profiel van een lange lijn (daar
+         is 1 unit nog geen 40 px): dan in een kleinere letter */
+      s += '<text class="mm' + (w < 44 ? ' klein' : '') + '" x="' + (x + w / 2) + '" y="' + (yP + 9.5) + '" text-anchor="middle">' + unitsTekst(pf.pr.mm) + '</text>';
     });
     /* montagepunten */
     const yM = yP + 24;
