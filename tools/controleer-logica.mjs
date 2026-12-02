@@ -709,8 +709,12 @@ function is(wat, gekregen, verwacht){
      'strookRuimte', 'RAND', 'leegLichtvlak', 'lichtvlakken', 'strookVlakken', 'lichtvlakTekst', 'lumenSleutel',
      'optiekFactor', 'lumenOud', 'wattNieuw', 'lumenNieuw', 'VERPLICHT_OUD', 'VERPLICHT_NIEUW', 'ANDERS_VELDEN',
      'ontbreektOud', 'ontbreektNieuw', 'vervolgLeeg', 'leegConcept', 'herstelConcept', 'herstelKeuzes',
-     'basisNaam', 'basisEn', 'ralNummer', 'rfqVelden', 'figuurVormen', 'strookTekst'],
-    'const P = {instellingen:{efficacy:140, maxWatt:60}};');
+     'basisNaam', 'basisEn', 'ralNummer', 'rfqVelden', 'figuurVormen', 'strookTekst',
+     'ipWaarde', 'ugrVanOptiek', 'AANSLUITING_BIJ_STURING', 'aansluitVoorstel', 'stelAansluitingVoor', 'zetRechts',
+     'vandaag', 'rfqKop', 'datumRfq', 'rfqVolgnr', 'rfqBasis', 'rfqCode', 'rfqBestandsnaam', 'RFQ_KOLOMMEN', 'rfqCel',
+     'rfqRegels', 'rfqStukken', 'rfqOpmaak', 'RFQ_PDF'],
+    'const P = {instellingen:{efficacy:140, maxWatt:60}, project:{nr:"P.12551", naam:"Kantoor Klant BV", inst:"Installateur BV", ' +
+    'datum:"2026-11-19", rfqDatum:"2026-11-24", rfqNr:"1"}, posities:[]};', ['P']);
   console.log('\nbandrasters: plafondtypes, stroken en vervolgvragen');
   /* een positie: leeg concept met wat er ingevuld is, links (oud) en rechts (nieuw) */
   const positie = (oud, nieuw, volgt) => {
@@ -830,7 +834,7 @@ function is(wat, gekregen, verwacht){
   is('wat er nog open staat: alleen zichtbare stappen',
     m.ontbreektOud(half).filter(x => /^(aansluiting|sensor|nood|plenum|sturing)/.test(x)),
     ['sturing: anders', 'aansluiting: merk', 'aansluiting: aders', 'aansluiting: brandklasse', 'nood: test', 'nood: duur', 'nood: dali',
-     'plenum: uitvoering']);
+     'plenum: uitvoering', 'plenum: zijde']);
 
   /* Een project van voor de nieuwe opzet: omzetten wat eenduidig is, de rest zichtbaar laten. */
   const oudProject = {
@@ -851,6 +855,88 @@ function is(wat, gekregen, verwacht){
     [false, false, false, false, false]);
   is('de oude aansluiting die niet past telt als open, niet stil in de RFQ', m.ontbreektNieuw(h).includes('aansluiting'), true);
   is('nog een keer herstellen verandert niets', JSON.stringify(m.herstelConcept(h)), JSON.stringify(h));
+
+  /* December 2026, de RFQ naar de schets van de gebruiker (RFQ_24-11-2026_1.pdf): een
+     liggende tabel, geen klantinformatie, de productcode uit datum, volgnummer en regel,
+     geen basisarmatuur (Flexcore) in de RFQ, de connector die bij de sturing hoort, het
+     plenum met zijde en afmeting, IP en UGR als kolom. */
+  console.log('\nbandrasters: de RFQ naar de schets van 24 november 2026');
+  is('de kop: datum, projectnummer en RFQ-nummer - geen projectnaam, installateur of contactpersoon',
+    m.rfqKop(), {date:'19-11-2026', ref:'P.12551', rfq:'RFQ 24-11-2026_1'});
+  is('de productcode is RFQ dd-mm-jjjj_N.R', [m.rfqCode(0), m.rfqCode(2)], ['RFQ 24-11-2026_1.1', 'RFQ 24-11-2026_1.3']);
+  m.P.project.rfqNr = '3';
+  is('het volgnummer uit de projectkaart', m.rfqCode(0), 'RFQ 24-11-2026_3.1');
+  m.P.project.rfqNr = '';
+  is('zonder volgnummer: 1', [m.rfqVolgnr(), m.rfqCode(0)], [1, 'RFQ 24-11-2026_1.1']);
+  m.P.project.rfqNr = '1';
+  is('de bestandsnaam zoals de schets heette', m.rfqBestandsnaam('.pdf'), 'RFQ_24-11-2026_1.pdf');
+  is('zonder RFQ-datum: vandaag (wordt bij de export vastgezet)',
+    (m.P.project.rfqDatum = '', m.rfqBasis()), 'RFQ ' + m.datumRfq(m.vandaag()) + '_1');
+  m.P.project.rfqDatum = '2026-11-24';
+  is('de kolommen: die van de schets, met IP en UGR, zonder omschrijving en basisarmatuur',
+    m.RFQ_KOLOMMEN.map(k => k.h),
+    ['Qty', 'Product code', 'Unit price', 'Type', 'Ceiling type', 'Length (mm)', 'Width (mm)', 'Height (mm)',
+     'Light aperture (mm)', 'Watt', 'Lumens', 'IP', 'UGR', 'Optics', 'Kelvin', 'CRI (Ra)', 'Dimming', 'Emergency',
+     'Connector', 'RAL housing', 'Plenum', 'Sensor', 'Remarks']);
+  is('elke kolom met veld wijst naar een regel van rfqVelden', m.RFQ_KOLOMMEN.filter(k => k.veld && !m.rfqVelden(vol).some(v => v[0] === k.veld)).map(k => k.h), []);
+  const flex = positie({lengte:'1200', breedte:'300', hoogte:'50', montage:'Inleg', plafondtype:'Lay-On Ceiling', kleurtemp:'4000K', cri:'80+',
+    lichtbron:'TL8-36W', aantalLb:'2', optiek:'Opaal', kleur:'Wit (RAL 9016)', sturing:'DALI', aansluiting:'GST18i5 chassis', nood:'Geen', sensor:'Nee', plenum:'Nee',
+    aantal:'26'}, {basis:'Flexcore', optiek:'Microprismatisch UGR<19', ip:'IP44', prijs:''});
+  m.P.posities = [flex, flex];
+  const regels = m.rfqRegels();
+  is('twee regels, met getallen als getal', [regels.length, regels[0][0], regels[0][5], regels[1][1]], [2, 26, 1200, 'RFQ 24-11-2026_1.2']);
+  is('Flexcore staat nergens in de RFQ', regels[0].some(v => /Flexcore/.test(String(v))), false);
+  is('IP en UGR in hun kolom: IP zonder voorvoegsel, UGR uit de naam van de optiek', [regels[0][11], regels[0][12]], ['44', '<19']);
+  is('ipWaarde: "IP44", " 54 " en leeg', [m.ipWaarde(positie({}, {ip:'IP44'})), m.ipWaarde(positie({}, {ip:' 54 '})), m.ipWaarde(positie({}, {}))], ['44', '54', '']);
+  is('ugrVanOptiek: uit de lijst, en niets zonder UGR', m.OPTIEK_NIEUW.map(o => m.ugrVanOptiek(o.naam)), ['<22', '<19', '<19', '<19', '', '<19', '<19']);
+  m.P.posities = [];
+  /* de connector die bij de sturing hoort - alleen de twee die de schets bewijst */
+  is('Aan-Uit: GST18i3, DALI: GST18i5, de rest geen voorstel',
+    m.STURING.map(s => m.aansluitVoorstel(s.naam)), ['GST18i3 chassis', 'GST18i5 chassis', '', '', '', '', '', '']);
+  const a1 = positie({sturing:'DALI'});
+  is('links DALI gekozen, aansluiting leeg: ingevuld, en rechts volgt mee',
+    [m.stelAansluitingVoor(a1, 'links'), a1.oud.aansluiting, m.rechts(a1, 'aansluiting')], [true, 'GST18i5 chassis', 'GST18i5 chassis']);
+  const a2 = positie({sturing:'Aan-Uit', aansluiting:'Snoer'});
+  is('een gekozen aansluiting blijft staan', [m.stelAansluitingVoor(a2, 'links'), a2.oud.aansluiting], [false, 'Snoer']);
+  const a3 = positie({sturing:'1-10V'});
+  is('1-10V: geen voorstel, de aansluiting blijft open', [m.stelAansluitingVoor(a3, 'links'), a3.oud.aansluiting, m.ontbreektOud(a3).includes('aansluiting')], [false, '', true]);
+  const a4 = positie({sturing:'Aan-Uit', aansluiting:'GST18i3 chassis'}, {sturing:'DALI'}, {sturing:false});
+  is('rechts losgeknipt naar DALI terwijl rechts nog de GST18i3 van links volgt: blijft, want die staat er',
+    [m.stelAansluitingVoor(a4, 'rechts'), m.rechts(a4, 'aansluiting')], [false, 'GST18i3 chassis']);
+  const a5 = positie({sturing:'Aan-Uit'}, {sturing:'DALI'}, {sturing:false});
+  is('rechts DALI en links nog geen aansluiting: rechts krijgt GST18i5, los van links',
+    [m.stelAansluitingVoor(a5, 'rechts'), a5.nieuw.aansluiting, a5.volgt.aansluiting, a5.oud.aansluiting], [true, 'GST18i5 chassis', false, '']);
+  /* plenum: zijde en afmeting */
+  const pl = m.lezerLinks(positie({plenum:'Ja', plenumSoort:'Standaard', plenumZijde:'Beide kanten', plenumMaat:'100 x 50'}));
+  is('plenum met zijde en afmeting, Nederlands en Engels', [m.plenumTekst(pl, false), m.plenumTekst(pl, true)],
+    ['Ja, standaard, beide kanten, 100 x 50 mm', 'Yes, standard, both sides, 100 x 50 mm']);
+  const pl2 = m.lezerLinks(positie({plenum:'Ja', plenumSoort:'Special', plenumSpecial:'met rooster', plenumZijde:'Eén kant'}));
+  is('special en één kant, zonder afmeting', m.plenumTekst(pl2, true), 'Yes, special: met rooster, one side');
+  is('de zijde telt als open, de afmeting niet', m.vervolgMist('plenum', m.lezerLinks(positie({plenum:'Ja', plenumSoort:'Standaard'}))), ['plenum: zijde']);
+  /* de opmaak van de tabel: nooit midden in een woord, en de maat zakt pas als het moet.
+     Een nagebootste meter: 4 pt per teken op 8 pt, vet 10% breder. */
+  const meet = (t, pt, o) => String(t).length * 4 * pt / 8 * (o && o.bold ? 1.1 : 1);
+  is('stukken: na een - / _ en op spaties', m.rfqStukken('Self-contained, self-test 3h'), ['Self-', 'contained,', 'self-', 'test', '3h']);
+  const vol2 = [[8, 'RFQ 24-11-2026_1.1', '', 'Inlay', 'Hook-Over Metal Ceiling (special)', 1500, 100, 30, '1120 x 40', 16, 2130, '44', '<19',
+    'Microprismatic', '4000K', 'CRI 80', 'DALI', 'Self-contained, self-test, 3h, DALI', 'GST18i5 chassis', '9016',
+    'Yes, standard, both sides, 100 x 50 mm', 'Yes, integrated, wired, motion + daylight', 'Opmerking van de binnendienst']];
+  const pad = m.RFQ_PDF.pad;
+  const o = m.rfqOpmaak(vol2, 802, meet, pad);
+  const som = b => Math.round(b.reduce((a, x) => a + x, 0));
+  const breedsteStuk = (j, pt) => Math.max(...m.RFQ_KOLOMMEN[j].h.split(' ').map(w => meet(w, o.kopPt, {bold:true})),
+    ...(m.RFQ_KOLOMMEN[j].heel ? [meet(vol2[0][j], pt)] : m.rfqStukken(vol2[0][j]).map(w => meet(w, pt))));
+  is('een volle regel op 802 pt: de hele breedte gebruikt, een maat uit de reeks, de kop op 7',
+    [som(o.breedtes), m.RFQ_PDF.maten.includes(o.pt), o.kopPt], [802, true, 7]);
+  is('geen kolom smaller dan zijn breedste stuk plus de marge', m.RFQ_KOLOMMEN.filter((k, j) => o.breedtes[j] < breedsteStuk(j, o.pt) + 2 * pad).map(k => k.h), []);
+  is('de productcode breekt niet', o.breedtes[1] >= meet('RFQ 24-11-2026_1.1', o.pt) + 2 * pad, true);
+  const ruim = m.rfqOpmaak(vol2, 2000, meet, pad);
+  is('met ruimte over: 8 pt, elke waarde op één regel en de rest naar Remarks',
+    [ruim.pt, m.RFQ_KOLOMMEN.filter((k, j) => !k.rest && ruim.breedtes[j] < Math.min(k.max, meet(vol2[0][j], 8) + 2 * pad)).map(k => k.h), ruim.breedtes[22] > 400],
+    [8, [], true]);
+  const krap = m.rfqOpmaak(vol2, 300, meet, pad);
+  is('op 300 pt past het zelfs op 6,5 niet: dan naar verhouding, en de breedte klopt nog', [krap.pt, som(krap.breedtes)], [6.5, 300]);
+  const leeg = m.rfqOpmaak([[2, 'RFQ 24-11-2026_1.1', '', 'Inlay', 'Lay-On Ceiling', 600, 300, 50, '560 x 40', 10, 1300, '', '', 'Diffuser', '3000K', 'CRI 80', 'On-Off', 'No', 'GST18i3 chassis', '9016', 'No', 'No', '']], 802, meet, pad);
+  is('een gewone regel past op 8 pt', leeg.pt, 8);
 }
 
 /* ===================== bandrasters: de foto's bij de keuzes ===================== */

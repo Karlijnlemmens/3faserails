@@ -206,6 +206,7 @@
   table.rfq tr.bewerkt td{background:var(--blue-light);}
   table.rfq input{padding:4px 6px; font-size:12px;}
   table.rfq .num{text-align:right;}
+  table.rfq td.code{font-family:'JetBrains Mono',monospace; font-size:11px; white-space:nowrap;}
   .mini{
     border:1px solid var(--border); background:var(--white); color:var(--slate);
     border-radius:7px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer;
@@ -276,8 +277,10 @@
         <div><label class="vl" for="pType">Projecttype</label><select id="pType"></select></div>
         <div><label class="vl" for="pInst">Installateur / calculator / engineer</label><input type="text" id="pInst"></div>
         <div><label class="vl" for="pDatum">Datum</label><input type="date" id="pDatum"></div>
-        <div><label class="vl" for="pContact">Contactpersoon (RFQ)</label><input type="text" id="pContact"></div>
-        <div><label class="vl" for="pFabrikant">Fabrikant (RFQ &ldquo;To&rdquo;)</label><input type="text" id="pFabrikant"></div>
+        <div><label class="vl" for="pContact">Contactpersoon</label><input type="text" id="pContact"></div>
+        <div><label class="vl" for="pFabrikant">Fabrikant</label><input type="text" id="pFabrikant"></div>
+        <div><label class="vl" for="pRfqDatum">RFQ-datum (in de productcode)</label><input type="date" id="pRfqDatum"></div>
+        <div><label class="vl" for="pRfqNr">RFQ-volgnummer (de hoeveelste van die dag)</label><input type="number" id="pRfqNr" min="1" step="1"></div>
       </div>
       <div style="margin-top:10px"><label class="vl" for="pOpm">Opmerkingen</label><textarea id="pOpm"></textarea></div>
     </div>
@@ -370,6 +373,13 @@
    - De RFQ nam de kleur van het BESTAANDE armatuur over (Bestelformulier!P21
      wees naar Formulier!B25). De fabrikant moet de kleur van het alternatief
      weten, dus die gaat mee.
+
+   December 2026: de RFQ naar de schets van de gebruiker (RFQ_24-11-2026_1.pdf) -
+   één liggend blad met alle posities als rijen en elke specificatie in een eigen
+   kolom, geen klantinformatie in de kop, de productcode "RFQ dd-mm-jjjj_N.R" uit
+   de tool zelf, geen omschrijving of basisarmatuur in de RFQ, de connector die bij
+   de sturing hoort, het plenum met zijde en afmeting, IP en UGR als kolom. Zie
+   docs/bandrasters.md.
    =================================================================== */
 
 const $ = id => document.getElementById(id);
@@ -525,6 +535,12 @@ const VERVOLG = {
     {id:'plenum', opties:[['Nee', 'No'], ['Ja', 'Yes']]},
     {id:'plenumSoort', label:'Uitvoering', opties:[['Standaard', 'standard'], ['Special', 'special']], als: w => w('plenum')==='Ja'},
     {id:'plenumSpecial', label:'Special', soort:'tekst', als: w => w('plenum')==='Ja' && w('plenumSoort')==='Special'},
+    /* December 2026, de gebruiker: een plenum zit er vaak bij, kan aan beide kanten
+       zitten en wordt vaak met afmetingen opgegeven. De afmeting is een vrij veld (wat
+       er precies gemeten wordt weten Jose en Christophe - open punt) en telt niet als
+       open: vaak, niet altijd. */
+    {id:'plenumZijde', label:'Zijde', opties:[['Eén kant', 'one side'], ['Beide kanten', 'both sides']], als: w => w('plenum')==='Ja'},
+    {id:'plenumMaat', label:'Afmeting', soort:'tekst', eenheid:'mm', optioneel:true, als: w => w('plenum')==='Ja'},
   ],
 };
 
@@ -638,7 +654,7 @@ function leegConcept(){
       kleurtemp:'', cri:'', optiek:'', kleur:'', kleurRal:'',
       sturing:'', sturingAnders:'', extras:'', aantal:'',
       basis:'Optic', basisAnders:'', stroken:'', lichtvlakken:[leegLichtvlak()],
-      productcode:'', prijs:'',
+      ip:'', productcode:'', prijs:'',
     }, vervolgLeeg()),
     /* Per veld-id: staat false zodra de rechterkant bewust afwijkt van links.
        Ontbreekt de sleutel, dan volgt rechts links - zoals de Excel dat met
@@ -650,7 +666,8 @@ function leegConcept(){
 function leegProject(){
   return {
     versie:1,
-    project:{nr:'', naam:'', type:'Renovatie', inst:'', datum:vandaag(), contact:'', fabrikant:'', opm:''},
+    project:{nr:'', naam:'', type:'Renovatie', inst:'', datum:vandaag(), contact:'', fabrikant:'', opm:'',
+             rfqDatum:'', rfqNr:'1'},
     instellingen:{efficacy:140, maxWatt:60},
     concept:leegConcept(),
     posities:[],
@@ -904,7 +921,7 @@ function zichtbareStappen(stappen, w){ return stappen.filter(s => !s.als || s.al
 /* Wat er van een vervolgvraag nog open staat: alleen de stappen die in beeld zijn. */
 function vervolgMist(rijId, w){
   return zichtbareStappen(VERVOLG[rijId], w)
-    .filter(s => String(w(s.id)==null ? '' : w(s.id)).trim()==='')
+    .filter(s => !s.optioneel && String(w(s.id)==null ? '' : w(s.id)).trim()==='')
     .map(s => s.label ? rijId + ': ' + s.label.toLowerCase() : rijId);
 }
 /* De naam bij een keuze, in het Engels voor de RFQ (opties: [naam, Engels]). */
@@ -968,12 +985,39 @@ function plenumTekst(w, engels){
   let tekst = engels ? 'Yes' : 'Ja';
   if(soort) tekst += ', ' + (engels ? stapEn(stap('plenum','plenumSoort'), soort) : soort.toLowerCase());
   if(soort==='Special' && wat) tekst += ': ' + wat;
+  const zijde = w('plenumZijde'), maat = String(w('plenumMaat')||'').trim();
+  if(zijde) tekst += ', ' + (engels ? stapEn(stap('plenum','plenumZijde'), zijde) : zijde.toLowerCase());
+  if(maat) tekst += ', ' + maat + ' mm';
   return tekst;
 }
 function sturingNaam(w, engels){
   const s = w('sturing');
   if(s===ANDERS) return String(w('sturingAnders')||'').trim();
   return engels ? zoekEn(STURING, s) : (s || '');
+}
+/* Bijna elke bandraster krijgt een connector, en welke hangt aan de sturing: Aan-Uit
+   een GST18i3 chassis, DALI een GST18i5 chassis - zo staat het in de RFQ-schets van de
+   gebruiker (24 november 2026). Zodra de sturing gekozen wordt en de aansluiting nog
+   open staat, vult de tool die in: zichtbaar in de keuzelijst, dus te veranderen. Een
+   aansluiting die al gekozen is blijft staan. Wat 1-10V, PushDim, draadloos en nood
+   erbij doen staat nog open (docs/OPEN-PUNTEN.md). */
+const AANSLUITING_BIJ_STURING = {'Aan-Uit':'GST18i3 chassis', 'DALI':'GST18i5 chassis'};
+function aansluitVoorstel(sturing){ return AANSLUITING_BIJ_STURING[sturing] || ''; }
+function stelAansluitingVoor(c, kant){
+  const w = kant==='links' ? lezerLinks(c) : lezerRechts(c);
+  const v = aansluitVoorstel(w('sturing'));
+  if(!v || String(w('aansluiting')||'').trim()) return false;
+  if(kant==='links') c.oud.aansluiting = v; else zetRechts(c, 'aansluiting', v);
+  return true;
+}
+/* De UGR volgt uit de gekozen optiek: de naam in de lijst draagt hem ("Opaal UGR<22");
+   een optiek zonder UGR in zijn naam geeft niets. */
+/* De IP-klasse zoals getypt ("IP44" of "44"), zonder het voorvoegsel: de RFQ-kolom
+   heet al IP, het productblad zet het er zelf voor. */
+function ipWaarde(c){ return String(c.nieuw.ip||'').trim().replace(/^IP\s*/i, ''); }
+function ugrVanOptiek(optiek){
+  const m = /UGR\s*(<\s*\d+)/.exec(String(optiek||''));
+  return m ? m[1].replace(/\s+/g, '') : '';
 }
 /* Het plafondtype; metSoort zet er "(special)" achter, voor de tool en de RFQ. */
 function plafondTekst(w, engels, metSoort){
@@ -1089,6 +1133,7 @@ const RIJEN = [
   {id:'stroken',     label:'Aantal stroken',  soort:'stroken'},
   {id:'optiek',      label:'Optiek',          soort:'optiek'},
   {id:'lumen',       label:'Lichtopbrengst',  soort:'lumen'},
+  {id:'ip',          label:'IP-klasse',       soort:'rechtsTekst', plaats:'bijv. IP44'},
   {id:'kleur',       label:'Kleur armatuur',  soort:'keuze', lijst:'armatuurkleur', anders:'kleurRal',      andersBij:'Anders (RAL)'},
   {id:'sturing',     label:'Sturing',         soort:'keuze', lijst:'sturing',       anders:'sturingAnders', andersBij:ANDERS},
   {id:'aansluiting', label:'Aansluiting',     soort:'vervolg'},
@@ -1097,7 +1142,7 @@ const RIJEN = [
   {id:'plenum',      label:'Plenum',          soort:'vervolg'},
   {id:'extras',      label:"Extra's",         soort:'tekst'},
   {id:'aantal',      label:'Aantallen',       soort:'aantal'},
-  {id:'productcode', label:'Product code',    soort:'rechtsTekst', plaats:'wordt door de fabrikant bevestigd'},
+  /* De productcode staat hier niet meer: die maakt de tool zelf (rfqCode()). */
   {id:'prijs',       label:'Unit price',      soort:'rechtsTekst', plaats:'leeg laten = fabrikant vult in'},
 ];
 
@@ -1236,7 +1281,11 @@ function tekenIntake(){
         break;
       case 'keuze': {
         rechtsCel.appendChild(metReset(spiegel(rij.id,
-          keuzeveld(LIJST[rij.lijst], rechts(c, rij.id), v=>{ zetRechts(c, rij.id, v); tekenAlles(); })),
+          keuzeveld(LIJST[rij.lijst], rechts(c, rij.id), v=>{
+            zetRechts(c, rij.id, v);
+            if(rij.id==='sturing') stelAansluitingVoor(c, 'rechts');
+            tekenAlles();
+          })),
           c, rij.id));
         if(rij.anders && rechts(c, rij.id)===rij.andersBij){
           rechtsCel.appendChild(spiegel(rij.anders, tekstveld(rechts(c, rij.anders),
@@ -1396,6 +1445,7 @@ function vulLichtvlakNoot(c){
 function zetLinks(rij, waarde, hertekenen){
   const c = P.concept;
   c.oud[rij.id] = waarde;
+  if(rij.id==='sturing') stelAansluitingVoor(c, 'links');
   if(hertekenen) tekenAlles();
   else { spiegelNaarRechts(rij.id); ververs(); }
 }
@@ -1859,9 +1909,7 @@ function tekenRfq(){
     r.appendChild(el('td', null, String(i+1).padStart(2,'0')));
     r.appendChild(el('td', 'num', String(rechts(pos,'aantal')||'')));
 
-    const tdCode = el('td');
-    tdCode.appendChild(tekstveld(pos.nieuw.productcode, v=>{ pos.nieuw.productcode=v; }));
-    r.appendChild(tdCode);
+    r.appendChild(el('td', 'code', rfqCode(i)));
 
     const tdPrijs = el('td');
     tdPrijs.appendChild(tekstveld(pos.nieuw.prijs, v=>{ pos.nieuw.prijs=v; }));
@@ -2006,10 +2054,12 @@ function bladGroepen(c){
       ['Lichtkleur',            rechts(c,'kleurtemp')],
       ['Kleurweergave',         rechts(c,'cri') ? ('CRI '+rechts(c,'cri')) : ''],
       ['Optiek',                c.nieuw.optiek],
+      ['UGR',                   ugrVanOptiek(c.nieuw.optiek)],
       ['Lichtstroom armatuur',  lmN==null ? '' : lmN+' lm'],
       ['Vermogen',              w==null ? '' : w+' W'],
     ]},
     {kop:'Elektrisch', rijen:[
+      ['Beschermingsgraad', ipWaarde(c) ? 'IP' + ipWaarde(c) : ''],
       ['Sturing',          sturingNaam(r, false)],
       ['Aansluiting',      aansluitTekst(r, false)],
       ['Noodverlichting',  noodTekst(r, false)],
@@ -2175,7 +2225,6 @@ function rfqVelden(c){
   const r = lezerRechts(c);
   return [
     ['Type',                zoekEn(MONTAGE, rechts(c,'montage'))],
-    ['Base',                basisEn(c)],
     ['Ceiling type',        plafondTekst(r, true, true)],
     ['Length (mm)',         rechts(c,'lengte')],
     ['Width (mm)',          rechts(c,'breedte')],
@@ -2183,6 +2232,8 @@ function rfqVelden(c){
     ['Light aperture (mm)', lichtvlakTekst(c, 'x', '')],
     ['Watt',                wattNieuw(c)==null ? '' : wattNieuw(c)],
     ['Lumens',              lumenNieuw(c)==null ? '' : lumenNieuw(c)],
+    ['IP',                  ipWaarde(c)],
+    ['UGR',                 ugrVanOptiek(c.nieuw.optiek)],
     ['Optics',              zoekEn(OPTIEK_NIEUW, c.nieuw.optiek)],
     ['Kelvin colortemp',    EN_KLEURTEMP(rechts(c,'kleurtemp'))],
     ['CRI (Ra)',            EN_CRI(rechts(c,'cri'))],
@@ -2195,13 +2246,128 @@ function rfqVelden(c){
     ['Remarks',             rechts(c,'extras')],
   ];
 }
+/* De kop van de RFQ: alleen de datum, het projectnummer en het RFQ-nummer. Geen
+   projectnaam, installateur of contactpersoon - met de fabrikant wordt geen
+   klantinformatie gedeeld (de gebruiker, december 2026); het projectnummer is de
+   verwijzing waarmee de binnendienst de offerte terugvindt. */
 function rfqKop(){
   return {
-    to:   P.project.fabrikant || '',
-    date: P.project.datum ? PdfHuisstijl.datumNL(P.project.datum) : '',
-    ref:  [P.project.nr, P.project.naam].filter(Boolean).join(' - '),
-    persoon: P.project.contact || P.project.inst || '',
+    date: P.project.datum ? datumRfq(P.project.datum) : '',
+    ref:  String(P.project.nr||'').trim(),
+    rfq:  rfqBasis(),
   };
+}
+/* De productcode in de RFQ is "RFQ dd-mm-jjjj_N.R": de datum van de RFQ, de hoeveelste
+   RFQ van die dag (N, in de projectkaart) en de regel (R). De RFQ-datum wordt bij de
+   eerste export op vandaag gezet en staat daarna in de projectkaart, zodat een later
+   opnieuw gemaakte PDF dezelfde codes draagt als wat de fabrikant al heeft. */
+function datumRfq(iso){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));
+  return m ? m[3] + '-' + m[2] + '-' + m[1] : String(iso||'');
+}
+function rfqVolgnr(){ const n = parseInt(P.project.rfqNr, 10); return isFinite(n) && n > 0 ? n : 1; }
+function rfqBasis(){ return 'RFQ ' + datumRfq(P.project.rfqDatum || vandaag()) + '_' + rfqVolgnr(); }
+function rfqCode(i){ return rfqBasis() + '.' + (i + 1); }
+function rfqBestandsnaam(ext){ return rfqBasis().replace(/\s+/g, '_') + ext; }
+function zetRfqDatumVast(){
+  if(P.project.rfqDatum) return;
+  P.project.rfqDatum = vandaag();
+  $('pRfqDatum').value = P.project.rfqDatum;
+  ververs();
+}
+
+/* De kolommen van de RFQ, voor de PDF en het werkblad samen - de schets van de
+   gebruiker van 24 november 2026, met IP en UGR erbij en zonder omschrijving of
+   basisarmatuur: wat de fabrikant moet maken staat in de kolommen, welke familie wij
+   er zelf bij denken niet. De koppen zijn die van de schets, drie ingekort omdat ze
+   anders breder waren dan hun waarden (Quantity, Kelvin colortemp, RAL color housing).
+   max is de bovengrens van de kolombreedte in punten, min een ondergrens waar die
+   nodig is (de prijskolom, die leeg blijft tot de fabrikant hem invult); wat er aan vel
+   overblijft gaat naar Remarks. veld wijst naar de regel in rfqVelden(). */
+const RFQ_KOLOMMEN = [
+  {h:'Qty',                 max:40,  num:true, waarde:c => getal(rechts(c,'aantal'))},
+  {h:'Product code',        max:80,  heel:true, waarde:(c, i) => rfqCode(i)},
+  {h:'Unit price',          min:36, max:60, fabrikant:true, waarde:c => c.nieuw.prijs || ''},
+  {h:'Type',                max:60,  veld:'Type'},
+  {h:'Ceiling type',        max:80,  veld:'Ceiling type'},
+  {h:'Length (mm)',         max:40,  num:true, veld:'Length (mm)'},
+  {h:'Width (mm)',          max:40,  num:true, veld:'Width (mm)'},
+  {h:'Height (mm)',         max:40,  num:true, veld:'Height (mm)'},
+  {h:'Light aperture (mm)', max:70,  veld:'Light aperture (mm)'},
+  {h:'Watt',                max:34,  num:true, veld:'Watt'},
+  {h:'Lumens',              max:40,  num:true, veld:'Lumens'},
+  {h:'IP',                  max:34,  veld:'IP'},
+  {h:'UGR',                 max:34,  veld:'UGR'},
+  {h:'Optics',              max:70,  veld:'Optics'},
+  {h:'Kelvin',              max:60,  veld:'Kelvin colortemp'},
+  {h:'CRI (Ra)',            max:40,  veld:'CRI (Ra)'},
+  {h:'Dimming',             max:60,  veld:'Dimming'},
+  {h:'Emergency',           max:80,  veld:'Emergency'},
+  {h:'Connector',           max:80,  veld:'Connector'},
+  {h:'RAL housing',         max:40,  veld:'RAL color housing'},
+  {h:'Plenum',              max:80,  veld:'Plenum'},
+  {h:'Sensor',              max:80,  veld:'Sensor'},
+  {h:'Remarks',             max:400, veld:'Remarks', rest:true},
+];
+/* De waarde van een kolom voor een positie: uit rfqVelden() of uit het eigen veld. */
+function rfqCel(k, c, i){
+  if(k.waarde) return k.waarde(c, i);
+  const r = rfqVelden(c).find(v => v[0] === k.veld);
+  return r ? r[1] : '';
+}
+/* Alle regels als tekst, kolom voor kolom; getallen blijven getallen voor het werkblad. */
+function rfqRegels(){
+  return P.posities.map((c, i) => RFQ_KOLOMMEN.map(k => {
+    const v = rfqCel(k, c, i);
+    if(k.num){ const n = getal(v); return n == null ? '' : n; }
+    return v == null ? '' : String(v);
+  }));
+}
+/* De kolombreedtes en de lettermaat op maat van de inhoud. Een kolom is minstens zo
+   breed als het breedste woord in zijn kop en het breedste stuk van zijn waarden (een
+   stuk: een woord, of wat er na een - / _ volgt - daar breekt de tekenlaag ook), zodat
+   er nooit midden in een woord gebroken wordt; een kolom met heel:true breekt helemaal
+   niet (de productcode). Wat er dan aan vel overblijft gaat eerst naar de kolommen
+   waarvan de waarden nog over regels breken (tot max), en de rest naar Remarks. Past
+   het op 8 pt niet, dan een halve punt kleiner, tot 6,5 - liever iets kleiner dan
+   gebroken woorden; de kop blijft op 7 pt. meet(tekst, pt, opt) meet in de tekenlaag.
+   Geeft {pt, kopPt, breedtes}. */
+function rfqStukken(tekst){
+  const uit = [];
+  String(tekst).split(' ').forEach(w => {
+    let cur = '';
+    for(const t of w){ cur += t; if('-/_'.indexOf(t) >= 0){ uit.push(cur); cur = ''; } }
+    if(cur) uit.push(cur);
+  });
+  return uit.filter(Boolean);
+}
+function rfqOpmaak(regels, beschikbaar, meet, pad){
+  const max = lijst => Math.max.apply(null, [0].concat(lijst));
+  let laatste = null;
+  for(const pt of RFQ_PDF.maten){
+    const kopPt = Math.min(pt, RFQ_PDF.kopPt);
+    const kol = RFQ_KOLOMMEN.map((k, j) => {
+      const kop = max(k.h.split(' ').map(w => meet(w, kopPt, {bold:true})));
+      const waarden = regels.map(r => r[j] == null ? '' : String(r[j])).filter(Boolean);
+      const stuk = max(waarden.map(v => k.heel ? meet(v, pt) : max(rfqStukken(v).map(a => meet(a, pt)))));
+      const heel = max(waarden.map(v => meet(v, pt)));
+      /* + 0.5: de breedtes worden op een tiende afgerond, en een woord dat op een
+         honderdste na niet past breekt de tekenlaag toch af */
+      const min = Math.max(k.min || 0, Math.max(kop, stuk) + 2 * pad + 0.5);
+      return {min, wens: Math.min(Math.max(k.max, min), Math.max(min, heel + 2 * pad))};
+    });
+    const somMin = kol.reduce((s, c) => s + c.min, 0);
+    let br = kol.map(c => c.min);
+    laatste = {pt, kopPt, breedtes: br.map(b => b * beschikbaar / somMin)};
+    if(somMin > beschikbaar) continue;
+    let ruimte = beschikbaar - somMin;
+    const wensen = kol.map(c => c.wens - c.min), somWens = wensen.reduce((a, b) => a + b, 0);
+    if(somWens > 0){ const f = Math.min(1, ruimte / somWens); br = br.map((b, j) => b + wensen[j] * f); ruimte -= somWens * f; }
+    if(ruimte > 0) br[RFQ_KOLOMMEN.findIndex(k => k.rest)] += ruimte;
+    return {pt, kopPt, breedtes: br.map(b => Math.round(b * 10) / 10)};
+  }
+  /* zelfs op de kleinste maat niet: dan naar verhouding, en er breken woorden */
+  return laatste;
 }
 
 async function bouwRfqPdf(){
@@ -2209,61 +2375,65 @@ async function bouwRfqPdf(){
   doc.setTitle('RFQ ' + (P.project.naam || P.project.nr || ''));
   doc.setProducer('Distrilight bandrasters');
 
+  /* Een liggend vel met één tabel op 8 pt: alle posities onder elkaar, elke
+     specificatie in zijn eigen kolom (RFQ_KOLOMMEN) - zo past de hele RFQ op één blad,
+     zoals de schets van de gebruiker van 24 november 2026. De prijskolom is de enige
+     die de fabrikant invult: die kop staat in de accentkleur en de cellen licht. */
   let pg = null, y = 0;
   const paginas = [];
   const HS = await PdfHuisstijl.tekenaar(doc, {
     haalY:()=>y, zetY:v=>{y=v;}, haalPg:()=>pg, zetPg:p=>{pg=p;},
-    paginas, fonts:'distrilight', logos:['donker','licht'], beelden:['ruitpatroon'],
+    paginas, fonts:'distrilight', logos:['dlLicht','dlDonker'], beelden:['ruitpatroon'],
+    liggend:true, marge:RFQ_PDF.marge,
   });
-  const {Mg, C, text, need, paginaKop, zetSectie, tableStart, tableRow, flush, beginPage} = HS;
+  const {W, Mg, BALK_H, C, text, meet, need, paginaKop, zetSectie, tableStart, tableRow, flush, beginPage,
+         logo, logoBreedte} = HS;
 
   zetSectie('Request for quotation');
   beginPage(true);
-  paginaKop('Request for quotation', 'Bandraster luminaires - Distrilight');
+  paginaKop('Request for quotation', 'Bandraster luminaires');
+  /* het logo rechts in de kopbalk, zoals op de vervolgpagina's rechts van de kop */
+  const lh = RFQ_PDF.logoH;
+  logo(W - Mg - logoBreedte(lh), (BALK_H - lh) / 2, lh, true);
 
+  /* de kop: drie velden naast elkaar, label boven waarde */
   const kop = rfqKop();
-  [['To', kop.to], ['Date', kop.date], ['Reference', kop.ref], ['Person in charge', kop.persoon]]
-    .forEach(function(r){
-      need(14);
-      text(Mg, y, 9, r[0], {bold:true, color:C.hoofd});
-      text(Mg + 110, y, 9, r[1] || '-', {color:C.tekst});
-      y += 14;
-    });
+  const velden = [['Date', kop.date], ['Reference', kop.ref], ['RFQ', kop.rfq]];
+  let x = Mg;
+  velden.forEach(function(r){
+    text(x, y, RFQ_PDF.labelPt, r[0].toUpperCase(), {bold:true, color:C.hoofd, tc:0.6});
+    text(x, y + RFQ_PDF.labelPt + 4, RFQ_PDF.waardePt, r[1] || '-', {bold:true, cond:true, color:C.tekst});
+    x += RFQ_PDF.veldB;
+  });
+  y += RFQ_PDF.kopH;
+
+  const pad = RFQ_PDF.pad;
+  const regels = rfqRegels();
+  const opmaak = rfqOpmaak(regels, W - 2 * Mg, (t, pt, o) => meet(t, pt, o || {}), pad);
+  const kolommen = RFQ_KOLOMMEN.map(function(k, j){
+    const kol = {h:k.h, w:opmaak.breedtes[j]};
+    if(k.num) kol.align = 'right';
+    if(k.fabrikant){ kol.kopVulling = RFQ_PDF.accent; kol.vulling = RFQ_PDF.accentLicht; }
+    return kol;
+  });
+  const T = tableStart(kolommen, {pt:opmaak.pt, kopPt:opmaak.kopPt, pad:pad});
+  regels.forEach(function(r){ tableRow(T, r.map(v => v == null ? '' : String(v))); });
+
   y += 10;
-
-  const T = tableStart([
-    {h:'Pos',          w:32},
-    {h:'Qty',          w:42},
-    {h:'Product code', w:88},
-    {h:'Description',  w:233},
-    {h:'Unit price',   w:120},
-  ]);
-  P.posities.forEach(function(c, i){
-    tableRow(T, [
-      String(i+1).padStart(2,'0'),
-      String(rechts(c,'aantal') || ''),
-      c.nieuw.productcode || '',
-      c.omschrijving || omschrijving(c),
-      c.nieuw.prijs || '',
-    ]);
-  });
-  y += 22;
-
-  P.posities.forEach(function(c, i){
-    need(60);
-    text(Mg, y, 11, 'Position ' + String(i+1).padStart(2,'0') + ' - ' + basisNaam(c),
-      {bold:true, cond:true, color:C.hoofd});
-    y += 18;
-    const D = tableStart([{h:'Specification', w:170}, {h:'Value', w:345}]);
-    rfqVelden(c).forEach(function(r){
-      if(String(r[1]==null?'':r[1]).trim() !== '') tableRow(D, [r[0], String(r[1])]);
-    });
-    y += 20;
-  });
+  need(12);
+  text(Mg, y, 7.5, 'Unit price: to be completed by the manufacturer.', {color:C.grijs});
 
   flush();
   return await doc.save();
 }
+/* De maten van de RFQ-PDF op één plek. accent is het Distrilight-oranje uit de
+   huisstijl, hier eenmalig gebruikt om de kolom uit te lichten die de fabrikant
+   invult - precies waar de accentkleuren voor bedoeld zijn. */
+const RFQ_PDF = {
+  marge:20, maten:[8, 7.5, 7, 6.5], kopPt:7, pad:2.5, logoH:26,
+  labelPt:7, waardePt:11, veldB:150, kopH:36,
+  accent:'#F28C28', accentLicht:'#FDF1E4',
+};
 
 /* ======================= de RFQ als werkblad =======================
    Een .xlsx is een zipbestand met een handvol XML-onderdelen. Er zit geen
@@ -2353,11 +2523,6 @@ function cel(kol, rij, waarde, stijl){
   return '<c r="' + r + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + xmlTekst(waarde) + '</t></is></c>';
 }
 
-const XLSX_KOLOMMEN = ['Quantity', 'Product Code', 'Unit Price', 'Description', 'Type', 'Base', 'Ceiling type',
-  'Length (mm)', 'Width (mm)', 'Height (mm)', 'Light aperture (mm)', 'Watt', 'Lumens', 'Optics',
-  'Kelvin colortemp', 'CRI (Ra)', 'Dimming', 'Emergency', 'Connector', 'RAL color housing',
-  'Plenum', 'Sensor', 'Remarks'];
-
 function rfqXlsx(){
   const kop = rfqKop();
   const rijen = [];
@@ -2367,32 +2532,14 @@ function rfqXlsx(){
       cellen.map(function(w, i){ return cel(i + 1, nr, w.v, w.s); }).join('') + '</row>');
   };
 
-  push(1, [T('To:', 1), T(kop.to)]);
-  push(2, [T('Date:', 1), T(kop.date)]);
-  push(3, [T('Reference:', 1), T(kop.ref)]);
-  push(4, [T('Person in charge:', 1), T(kop.persoon)]);
-  push(6, XLSX_KOLOMMEN.map(function(h){ return T(h, 2); }));
+  /* dezelfde kop en kolommen als de PDF (rfqKop, RFQ_KOLOMMEN) */
+  push(1, [T('Date:', 1), T(kop.date)]);
+  push(2, [T('Reference:', 1), T(kop.ref)]);
+  push(3, [T('RFQ:', 1), T(kop.rfq)]);
+  push(5, RFQ_KOLOMMEN.map(function(k){ return T(k.h, 2); }));
+  rfqRegels().forEach(function(r, i){ push(6 + i, r.map(function(v){ return T(v); })); });
 
-  P.posities.forEach(function(c, i){
-    const velden = rfqVelden(c);
-    const zoek = function(naam){ const r = velden.find(function(v){ return v[0] === naam; }); return r ? r[1] : ''; };
-    const num  = function(v){ const n = getal(v); return n == null ? '' : n; };
-    push(7 + i, [
-      T(num(rechts(c, 'aantal'))),
-      T(c.nieuw.productcode || ''),
-      T(c.nieuw.prijs || ''),
-      T(c.omschrijving || omschrijving(c)),
-      T(zoek('Type')), T(zoek('Base')), T(zoek('Ceiling type')),
-      T(num(zoek('Length (mm)'))), T(num(zoek('Width (mm)'))), T(num(zoek('Height (mm)'))),
-      T(zoek('Light aperture (mm)')),
-      T(num(zoek('Watt'))), T(num(zoek('Lumens'))),
-      T(zoek('Optics')), T(zoek('Kelvin colortemp')), T(zoek('CRI (Ra)')), T(zoek('Dimming')),
-      T(zoek('Emergency')), T(zoek('Connector')), T(zoek('RAL color housing')),
-      T(zoek('Plenum')), T(zoek('Sensor')), T(zoek('Remarks')),
-    ]);
-  });
-
-  const breedtes = [10, 18, 12, 52, 14, 24, 26, 12, 12, 12, 18, 8, 10, 26, 16, 10, 20, 30, 34, 18, 22, 30, 30];
+  const breedtes = [10, 20, 12, 14, 26, 12, 12, 12, 18, 8, 10, 8, 8, 26, 16, 10, 20, 30, 34, 18, 30, 30, 30];
   const cols = '<cols>' + breedtes.map(function(w, i){
     return '<col min="' + (i+1) + '" max="' + (i+1) + '" width="' + w + '" customWidth="1"/>';
   }).join('') + '</cols>';
@@ -2534,7 +2681,7 @@ function bindProject(){
     veld.addEventListener('input', function(){ P.project[sleutel] = veld.value; ververs(); });
   };
   ['pNr:nr', 'pNaam:naam', 'pInst:inst', 'pDatum:datum', 'pContact:contact',
-   'pFabrikant:fabrikant', 'pOpm:opm'].forEach(function(paar){
+   'pFabrikant:fabrikant', 'pOpm:opm', 'pRfqDatum:rfqDatum', 'pRfqNr:rfqNr'].forEach(function(paar){
     const d = paar.split(':'); koppel(d[0], d[1]);
   });
 
@@ -2583,14 +2730,16 @@ $('knProductblad').addEventListener('click', function(){
 $('knRfqPdf').addEventListener('click', function(){
   metWachten($('knRfqPdf'), async function(){
     if(!P.posities.length){ Melding.letop('De RFQ-lijst is nog leeg — voeg eerst een positie toe.'); return; }
+    zetRfqDatumVast();
     const bytes = await bouwRfqPdf();
-    toonVoorbeeld(bytes, 'RFQ-lijst', 'rfq-' + projectNaamDeel() + '.pdf');
+    toonVoorbeeld(bytes, 'RFQ-lijst', rfqBestandsnaam('.pdf'));
   });
 });
 
 $('knRfqXlsx').addEventListener('click', function(){
   if(!P.posities.length){ Melding.letop('De RFQ-lijst is nog leeg — voeg eerst een positie toe.'); return; }
-  download('rfq-' + projectNaamDeel() + '.xlsx', rfqXlsx(),
+  zetRfqDatumVast();
+  download(rfqBestandsnaam('.xlsx'), rfqXlsx(),
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 });
 

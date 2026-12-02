@@ -32,6 +32,26 @@ function normaliseer(buf) {
 }
 
 const ALLEEN = process.env.ALLEEN;
+const bandrasterProject = async (page) => page.evaluate(() => {
+  Object.assign(P.project, {nr:'P.12551', naam:'Kantoor Klant BV', inst:'Installateur BV', datum:'2026-11-19', rfqDatum:'2026-11-24', rfqNr:'1'});
+  const maak = (aantal, sturing, extra) => {
+    const c = leegConcept();
+    Object.assign(c.oud, {lengte:'1500', breedte:'100', hoogte:'30', plafondtype:'Lay-On Ceiling', montage:'Inleg',
+      kleurtemp:'4000K', cri:'80+', lichtbron:'TL8-36W', aantalLb:'1', optiek:OPTIEK_OUD[0].naam, kleur:'Wit (RAL 9016)',
+      sturing, aantal:String(aantal), nood:'Geen', sensor:'Nee', plenum:'Nee'}, extra || {});
+    c.nieuw.basis = 'Optic'; c.nieuw.optiek = 'Microprismatisch UGR<19'; c.nieuw.ip = 'IP44';
+    c.bestekcode = 'V-' + aantal;
+    stelAansluitingVoor(c, 'links');
+    return c;
+  };
+  P.posities.push(maak(8, 'DALI'), maak(26, 'Aan-Uit'), maak(6, 'Aan-Uit', {plafondtype:'Hook-Over Metal Ceiling',
+    nood:'Decentraal', noodTest:'Autotest', noodDuur:'3 uur', noodDali:'Ja',
+    sensor:'Ja', sensorPlaats:'Geïntegreerd', sensorVerbinding:'Bedraad', sensorSoort:'Beweging + daglicht',
+    plenum:'Ja', plenumSoort:'Standaard', plenumZijde:'Beide kanten', plenumMaat:'100 x 50',
+    extras:'Opmerking van de binnendienst over deze positie'}));
+  P.concept = kloon(P.posities[2]);
+  tekenAlles();
+});
 const SCENARIOS = [
   /* Niet meteen ?demo=pdf: eerst de datum vastzetten, anders zet het voorblad die
      van vandaag en verschilt elke vergelijking die op een andere dag gedraaid is. */
@@ -69,6 +89,12 @@ const SCENARIOS = [
       S.hoofdfoto = foto(800, 600, '#3E8EDE'); S.toepassing = foto(900, 600, '#888888');
       tekenPaneel(); plan();
     }) },
+  /* De bandrastertool, december 2026: de RFQ als liggende tabel en het productblad van
+     de eerste positie. Drie posities naar de schets van de gebruiker: DALI met GST18i5,
+     Aan-Uit met GST18i3, en een volle regel (special plafond, nood, sensor, plenum aan
+     beide kanten, opmerking) die de kolommen laat breken. */
+  { naam: 'bandrasters-rfq', url: 'bandrasters.html', knop: '#knRfqPdf', start: bandrasterProject },
+  { naam: 'bandrasters-blad', url: 'bandrasters.html', knop: '#knProductblad', start: bandrasterProject },
   /* een vaste familie, op naam (zie de vergelijker hieronder voor het waarom) */
   { naam: 'presenters', url: 'presenters.html', knop: '#btnPdf',
     start: async (page) => page.evaluate(() => {
