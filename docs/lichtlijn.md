@@ -94,7 +94,11 @@ articles), in room order, sorted by `GROEPEN` and the data order (`groepVolgorde
 50 m without middenvoeding, more than 10 modules per sensor, a slave without master,
 a DALI sensor on a non-DALI line, the kortsluitvast note above 45 m, a BU left over.
 
-**Screen.** `P` is the project (`project`, `lijnen`, `actief`); `tekenLijnlijst()` the
+**Layout.** The page is the suite's two-column `.cfg-layout` from `zijpaneel.css` (since December 2026, the same as the railconfigurator and the armaturenboek): the cards of the three steps on the left, the navy "Live overzicht" panel on the right — project name, the counts (lines, rooms, fixtures of the projectboek, lichtplan), the materiaallijst of the lines as `.cfg-art-row`s, the warnings (`.cfg-warn` for a line's fout, `.cfg-tip` for a let-op, plus the fixture, lichtplan and briefing warnings) and the buttons Download PDF (`.hoofd`), Preview PDF, Project opslaan and Alles wissen (`.knop-gevaar`); under 980 px the panel drops below the form and the `.cfg-balk` holds the three buttons at the bottom. `tekenSamenvatting()` fills the panel. The page keeps `minmax(0,1fr)` for the left column above 980 px, or the wide line drawing pushes the panel off the screen.
+
+**Step 3, the projectboek.** The last step of the railconfigurator, with the same shared scripts: the briefing block (`briefingKeuze()`, `contactKeuze()`, the "Briefing in de PDF" tick → `P.boek.toonBriefing`, `briefingStand()` in the summary), the lichtplan (`Lichtplan.koppel()`), "Armaturen uit Excel inladen" (`ArmaturenExcel.koppel()`), the fixture rows (`maakArmRij()` — the armaturenboek's fields: CODE, artikelcode (a catalogue code fills the name through `armNaamVeldUitCode()`), name, qty, "+ Accessoire", with `armRijDelen()`/`armAccessoireDelen()` from `armatuur-rij.js`; `zorgVoorLegeSlot()` keeps one empty row), "Armaturenlijst in de PDF" and the column choice (`armKolomKeuze()`). The fixtures are the project's fixtures *beside* the line, typed as in the railconfigurator; the LED modules of the line stay in the materiaallijst and get the PRX-Line family sheet. `P.boek` is what the shared scripts call `st`/`keuze`: `proj`, `projNr`, `installateur`, `datum` (mirrored from `P.project` by `boekBijwerken()` on every `ververs()`, never typed twice), `soort`, `bestek`, `tekeningen`, `armaturenboek`, `email`, `briefEigen`, `briefTekst`, `toonBriefing`, the three contact ids, `lichtplan`, `toonLijst`, `lijstKolommen` and `armaturen` per slot (`ARMATUREN`, twelve to start, `leegBoek()`). `armaturenboek()`, `armaturenZonderGroep()`, `armaturenSpecialZonderPdf()`, `isSpecial()`, `armGroepVan()` are the armaturenboek's helpers on `P.boek`.
+
+**Screen.** `P` is the project (`project`, `lijnen`, `actief`, `boek`); `tekenLijnlijst()` the
 row of line tabs, `tekenLijn()` the editor of the active line (fields, the module
 choice with `moduleNoot()`, and `tekenSectie()`: the palette of draggable chips, the
 SVG from `lijnSvg()` and the readout). A field you type in (the length, a module code)
@@ -121,21 +125,21 @@ between armature and blind plate (a nood or sensor on it goes first), and four q
 buttons set a start (alles blindplaat, alleen de uiteinden, om en om, alles armatuur).
 `lijnRijen(ob, maxMm)` breaks the line into rows and serves both the SVG and the PDF.
 
-**PDF.** `buildPdf()` with `pdf-huisstijl.js` (`fonts:'distrilight'`): voorblad
-(`omslag`) → Bestelgegevens (one table, group rows in between) → Onderdelen per ruimte
+**PDF — the projectenboek.** `buildPdf()` with `pdf-huisstijl.js` (`fonts:'distrilight'`): voorblad
+(`omslag`) → Introductie (`tekenIntroductie()` from `briefing.js`: the briefing and the contact persons; without briefing only the contacts, without those no page) → Bestelgegevens (one table, group rows in between) → Onderdelen per ruimte
 → Installatieoverzicht per line (one line per page: the drawing from `tekenLijnPdf()`,
 the montage and aansluiting lines, a legend, and the table "Draagprofielen in volgorde"
-with Nr, Vanaf (m), Lengte (mm), Draagprofiel, Artikelnummer).
-`assembleFinalPdf()` appends `lichtlijn-prxline` and `achterpaginas` from `presenters/`;
-`maakPdfBytes()` warns (alert) about lines that do not count and the let-op list, then
+with Nr, Vanaf (m), Lengte (mm), Draagprofiel, Artikelnummer) → the chapter page Armaturen and the Armaturenlijst (`armLijstKolommen()`), when there are fixtures. It returns `{bytes, bookGroups, ownPageCount, naIntroductie}`.
+`lichtlijnBoekDelen()` gives the order: `lichtplanDelen()` (with a lichtplan the Lichtberekening sheet and the lichtplan PDFs right after the introduction), then `lichtlijn` (the `lichtlijn-prxline` family sheet), `presenters` (one per fixture type from `armBoekGroepen()`, stamped with `stempelPresenter()`) and `achterpaginas`; `assembleFinalPdf()` walks it.
+`maakPdfBytes()` warns (alert) about lines that do not count, the let-op list, fixtures without a recognised type or presenter, a special without PDF, a missing lichtplan and the briefing, then
 `PdfVerkleinen.tot()` keeps it under 10 MB. `previewPdf()` / `exportPdf()` as in the
-other tools; the file is `<nr> - <installateur> - <naam> - Lichtlijn.pdf`.
+other tools; the file is named by `boekBestandsnaam(P.boek, true)`: `PB<nr> - <installateur> - <naam>.pdf`, like the railconfigurator's book.
 
 **Project save/restore** as in `bandrasters.html`: `slaProjectOp()` bakes
-`projectPayload()` (project, ruimtes, lijnen, actief) into a copy of the page
+`projectPayload()` (project, ruimtes, lijnen, actief, boek, the uploaded presenter PDFs from `armEigenPresenters()`, the lichtplan PDFs) into a copy of the page
 (`OPGESLAGEN_PROJECT`, `<base href>`), `herstelProject()` merges a payload over
-`leegLijn()` defaults and turns the first version's per-line room *names* into rooms, `ProjectOpslag.koppel()`
-gives the dirty flag, the restore bar and Ctrl+S. `lichtlijn.html?demo` fills the
+`leegLijn()` defaults, turns the first version's per-line room *names* into rooms, and merges the boek over `leegBoek()` (a project saved before December 2026 opens with an empty boek; fixture slots beyond the twelve are added to `ARMATUREN`); `ProjectOpslag.koppel()`
+gives the dirty flag, the restore bar and Ctrl+S, and keeps the browser copy light (no presenters, no lichtplan). `wisAlles()` empties everything, the uploaded presenters and the lichtplan included. `lichtlijn.html?demo` fills the
 workbook example (fixed date), `?demo=pdf` also opens the preview — that is what
 `tools/pdfbaseline.mjs` uses.
 
@@ -144,10 +148,16 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 - a rule (pattern, mounting, nood, sensors) → the constants at the top and `lijnOpbouw()`, `lijnArtikelen()`, `lijnMeldingen()`; the proofs in `tools/controleer-logica.mjs` ("lichtlijn")
 - the drawing on screen or in the PDF → `lijnRijen()`, then `lijnSvg()` or `tekenLijnPdf()`
 - dragging → `koppelSlepen()`
-- a PDF page → `buildPdf()`; the book order → `assembleFinalPdf()`
+- a PDF page → `buildPdf()`; the book order → `lichtlijnBoekDelen()`, `assembleFinalPdf()`
+- the projectboek step (briefing, contacts, lichtplan, fixtures) → the shared scripts (`docs/gedeeld.md`); the state → `leegBoek()`, `boekBijwerken()`
+- the side panel → `tekenSamenvatting()`; its look → `zijpaneel.css`
 - checks: `node tools/controleer-alles.mjs` (`--pdf` for the PDF regression, scenario `lichtlijn`)
 
 ## Background and history
+
+### December 2026 — the projectenboek and the side panel
+
+The user, 2 December 2026: "ik wil dat de lichtlijnen net als de 3 fase rail dit als laatste stap heeft om dus een compleet armaturenboek te maken. ook wil ik dat het deze grafische vormgeving krijgt met dat donkerblauwe veld aan de zijkant." Until then the lichtlijn built its own four-part PDF and had a white "Samenvatting" card on the right; it loaded none of the projectenboek scripts. What changed: the page took the suite's `.cfg-layout` with the navy panel (`zijpaneel.css`, made shared for this), the white summary card became that panel (same counts, the materiaallijst as rows, the warnings as `.cfg-warn`/`.cfg-tip`, the four buttons, the bottom bar under 980 px), and a third step "Projectboek" came under the lines with exactly the blocks of the railconfigurator's last step. The book order follows the railconfigurator: introduction after the cover, Lichtberekening and lichtplan after that, the lichtlijn's own pages, the chapter Armaturen with the armaturenlijst, the PRX-Line family sheet, the stamped presenters, the back pages. Two choices made on the way: the fixtures are a typed list beside the line (as in the railconfigurator — the LED modules are in the materiaallijst and have their own family sheet), and the project fields stay in step 1 and are mirrored into `P.boek` rather than typed twice. The file name is now the projectboek's `PB…` name instead of `… - Lichtlijn.pdf`. Measured with the workbook demo plus two fixtures and two briefing sources: 25 pages (was 17), no console errors, the panel pixel-identical in style to the railconfigurator's. `controleer-logica.mjs` checks the book order (`lichtlijnBoekDelen`, with and without lichtplan), the empty boek, the mirroring, the payload, the restore (fields over defaults, slots merged, a slot beyond twelve, a project without boek) and what counts as empty; `controleer-suite.mjs` that the shared scripts are loaded and the panel style is not copied.
 
 ### December 2026 — the first version, on the old lichtlijn
 

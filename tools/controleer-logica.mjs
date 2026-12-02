@@ -1767,6 +1767,44 @@ function is(wat, gekregen, verwacht){
   is('geen presenter is een keuze', m.presenterVan({presenter: '-'}, pir, pir.varianten[0]), {id: null, bron: 'geen'});
 }
 
+/* ======================= lichtlijn: het projectboek ======================= */
+{
+  /* December 2026: de lichtlijn maakt het projectenboek met dezelfde gedeelde scripts
+     als de railconfigurator. P.boek is wat die scripts "st" noemen; de projectgegevens
+     van stap 1 worden erin gespiegeld, en een opgeslagen project van voor het boek
+     opent gewoon met een leeg boek. */
+  const armRij = readFileSync(join(root, 'armatuur-rij.js'), 'utf8');
+  const m = await laadUit('lichtlijn.html',
+    ['PROJECT_VERSIE', 'vandaag', 'ruimteNummer', 'leegRuimte', 'volgnummer', 'leegLijn', 'lengteMm', 'ARMATUREN', 'leegArmSlot', 'leegBoek', 'boekBijwerken',
+     'leegProject', 'P', 'herstelProject', 'projectPayload', 'projectLeeg', 'totaalArmaturen'],
+    snijUit(armRij, 'armSlotLeeg') + '\n' + snijUit(armRij, 'armAccessoires') + '\n' + snijUit(armRij, 'specialPresenterId') + '\n' + snijUit(armRij, 'armEigenPresenters') + '\n'
+    + snijUit(readFileSync(join(root, 'briefing.js'), 'utf8'), 'BRIEF_VELDEN') + '\n'
+    + 'const Lichtplan = {zetPdf(){}, get pdf(){ return null; }}; const window = {};');
+  console.log('\nlichtlijn: het projectboek');
+  const leeg = m.leegProject();
+  is('een leeg project heeft een leeg boek: briefing aan, lichtberekening, lijst aan, twaalf lege sloten',
+    [leeg.boek.soort, leeg.boek.toonBriefing, leeg.boek.toonLijst, Object.keys(leeg.boek.armaturen).length, m.ARMATUREN.length, leeg.boek.lichtplan],
+    ['lichtberekening', true, true, 12, 12, null]);
+  m.P.project.naam = 'Magazijn'; m.P.project.nr = 'P.1'; m.P.project.inst = 'Inst'; m.P.project.datum = '2026-12-02';
+  is('boekBijwerken spiegelt de projectgegevens van stap 1 in het boek',
+    (b => [b.proj, b.projNr, b.installateur, b.datum])(m.boekBijwerken()), ['Magazijn', 'P.1', 'Inst', '2026-12-02']);
+  is('de payload draagt het boek, met de gespiegelde naam', m.projectPayload().boek.proj, 'Magazijn');
+  m.herstelProject({project:{nr:'P.2'}, boek:{bestek:'Bestek B', toonBriefing:false,
+    armaturen:{arm01:{aanduiding:'A', name:'Punto', code:'2001111', groep:'', qty:3}, arm14:{aanduiding:'', name:'Dio', code:'', groep:'', qty:1}}}});
+  is('herstellen: boekvelden over de lege heen, sloten gemergd, een slot voorbij de twaalf erbij en op volgorde',
+    [m.P.boek.bestek, m.P.boek.toonBriefing, m.P.boek.armaturen.arm01.qty, m.P.boek.armaturen.arm02.qty, m.ARMATUREN.map(a => a.id).slice(-2), m.totaalArmaturen()],
+    ['Bestek B', false, 3, 0, ['arm12', 'arm14'], 4]);
+  is('en de projectgegevens van stap 1', [m.P.project.nr, m.boekBijwerken().projNr], ['P.2', 'P.2']);
+  is('een project zonder boek (van voor december 2026) opent met een leeg boek',
+    (m.herstelProject({project:{nr:'P.3'}, lijnen:[]}), [m.P.boek.bestek, m.P.boek.toonBriefing, m.ARMATUREN.length]), ['', true, 12]);
+  is('leeg: pas met een bron, een lichtplan of een armatuur niet meer', [
+    (m.herstelProject({}), m.projectLeeg()),
+    (m.herstelProject({boek:{tekeningen:'E-01'}}), m.projectLeeg()),
+    (m.herstelProject({boek:{lichtplan:[{naam:'plan.pdf', paginas:2}]}}), m.projectLeeg()),
+    (m.herstelProject({boek:{armaturen:{arm03:{aanduiding:'', name:'Dio', code:'', groep:'', qty:0}}}}), m.projectLeeg()),
+  ], [true, false, false, false]);
+}
+
 /* ======================= armaturenboek: totaal projectboek ======================= */
 {
   /* Het lichtplan komt direct na de introductie, achter het hoofdstukblad
@@ -1786,6 +1824,14 @@ function is(wat, gekregen, verwacht){
   is('introductie over twee pagina\'s', m.boekDelen(3, 5, true).map(kort)[0], 'eigen 0-3');
   is('niets na de introductie: geen leeg stuk', m.boekDelen(2, 2, true).map(kort),
     ['eigen 0-2', 'lichtberekening', 'lichtplan', 'presenters', 'achterpaginas']);
+  /* De lichtlijn (december 2026): dezelfde regel, met het familieblad van de PRX-Line
+     tussen de eigen pagina's en de presenters van de armaturen. Voorblad + introductie
+     (2), dan bestelgegevens, onderdelen per ruimte, installatieoverzicht, hoofdstuk
+     Armaturen en armaturenlijst (6). */
+  const ll = await laadUit('lichtlijn.html', ['lichtlijnBoekDelen'], lpDelen);
+  is('lichtlijn met lichtplan: na de introductie, het familieblad voor de presenters', ll.lichtlijnBoekDelen(2, 6, true).map(kort),
+    ['eigen 0-2', 'lichtberekening', 'lichtplan', 'eigen 2-6', 'lichtlijn', 'presenters', 'achterpaginas']);
+  is('lichtlijn zonder lichtplan', ll.lichtlijnBoekDelen(2, 6, false).map(kort), ['eigen 0-6', 'lichtlijn', 'presenters', 'achterpaginas']);
   /* De railtool: dezelfde regel. Met contactpersonen voorblad + introductie (2), anders
      alleen het voorblad (1); daarna Bestelgegevens, Installatieoverzicht enz. */
   is('railtool met introductie', r.railBoekDelen(2, 6, true).map(kort),

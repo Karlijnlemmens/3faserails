@@ -281,7 +281,9 @@ PAGINAS.forEach(p => {
      armaturenboek, de lichtlijn en de bandrasters. Een pagina die het paneel gebruikt
      laadt dat bestand, en houdt er geen eigen kopie van - twee kopieën waren al eens uit
      elkaar gelopen (het armaturenboek miste .cfg-tip en de ghost-knop). */
-  const regels = ['.cfg-layout{', '.cfg-summary{', '.cfg-balk{', '.cfg-actions{', '.cfg-art-row{', '.cfg-warn{'];
+  /* .cfg-layout staat er niet bij: de kolombreedte mag een tool afstemmen (de lichtlijn
+     zet minmax(0,1fr), anders drukt de brede lijntekening het paneel van het scherm) */
+  const regels = ['.cfg-summary{', '.cfg-balk{', '.cfg-actions{', '.cfg-art-row{', '.cfg-warn{'];
   for(const p of PAGINAS){
     const t = lees(p);
     const laadt = t.includes('src="zijpaneel.css"') || t.includes('href="zijpaneel.css"');
