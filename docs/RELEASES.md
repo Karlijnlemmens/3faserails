@@ -24,6 +24,30 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-i — 2-12-2026 — `77b44ff`
+
+Drie tools krijgen hetzelfde **donkerblauwe zijpaneel** als de railconfigurator, en de
+lichtlijn maakt het projectenboek:
+
+- **Lichtlijn**: rechts het live overzicht (lijnen, ruimtes, armaturen, lichtplan, de
+  materiaallijst, waarschuwingen, de knoppen). Links een nieuwe stap 3 "Projectboek"
+  met dezelfde blokken als de laatste stap van de railconfigurator: briefing met
+  contactpersonen, lichtplan, armaturen uit Excel, de armatuurregels, armaturenlijst aan
+  of uit. De PDF is nu het volledige projectenboek: voorblad, introductie,
+  lichtberekening en lichtplan, de lichtlijnpagina's, hoofdstuk Armaturen met
+  armaturenlijst, het PRX-Line familieblad, de presenters, achterpagina's. De
+  bestandsnaam is die van het projectenboek (`PB<nr> - installateur - naam.pdf`). Een
+  eerder opgeslagen lichtlijnproject opent gewoon, met een leeg projectboek.
+- **Bandrasters**: hetzelfde paneel rechts met de open positie in cijfers, de RFQ-lijst
+  (klikken is bewerken), de open velden en alle knoppen; "Alles wissen" is nieuw. De
+  tekening staat links onder de intake. De PDF's zijn ongewijzigd.
+- **Railconfigurator en Armaturenboek**: geen zichtbaar verschil; het paneel komt nu uit
+  één gedeeld bestand (`zijpaneel.css`).
+
+Op een smal scherm (onder 980 px) zakt het paneel onder het formulier en blijft een
+knoppenbalk onderin staan, zoals in de railconfigurator. PDF-regressie: alleen de
+lichtlijn anders (25 in plaats van 16 pagina's), de rest gelijk aan release-2026-12-h.
+
 ## release-2026-12-h — 2-12-2026 — `5daee3c`
 
 Alleen de **Bandrasters**, een reeks verbeteringen van de gebruiker van 2 december:
