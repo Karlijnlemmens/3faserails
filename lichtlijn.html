@@ -160,7 +160,7 @@
   .tekenvak{border:1px solid var(--border); border-radius:12px; background:#F6FAFE; padding:14px 16px; overflow-x:auto;}
   .tekenvak svg{display:block; width:100%; height:auto;}
   svg .pos rect.vlak{stroke:#1E2A4A; stroke-width:1.2;}
-  svg .pos.module rect.vlak{fill:#fff;}
+  svg .pos.module rect.vlak{fill:#FFF3C4;}   /* geel: daar zit het armatuur, alsof hij aan staat */
   svg .pos.blind rect.vlak{fill:#E3E8EF; stroke:#CBD4E1;}
   svg .pos.over rect.vlak{stroke:var(--orange); stroke-width:3;}
   svg .pos.weg{cursor:pointer;}
@@ -183,7 +183,7 @@
   .legenda{display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--slate); margin-top:8px;}
   .legenda span{display:inline-flex; align-items:center; gap:5px;}
   .legenda i{display:inline-block; width:14px; height:10px; border:1px solid var(--navy-900); border-radius:2px;}
-  .legenda i.module{background:#fff;}
+  .legenda i.module{background:#FFF3C4;}
   .legenda i.blind{background:#E3E8EF;}
   .legenda i.kop{background:var(--navy-900);}
   .legenda i.rond{border-radius:50%; width:10px; border-color:var(--green); background:var(--green);}
@@ -1165,7 +1165,7 @@ function tekenSectie(lijn){
     tk.appendChild(el('div', {class:'legenda', html:
       '<span><i class="module"></i> armatuur</span><span><i class="blind"></i> blindplaat</span>'
       + '<span><i class="rond"></i> nood (noodmodule, of blindplaat + Maximus)</span><span><i class="sensor"></i> sensor</span>'
-      + '<span><i class="kop"></i> invoer / afdekking</span><span><i class="profiel"></i> draagprofiel (mm)</span>'
+      + '<span><i class="kop"></i> invoer / afdekking</span>'
       + '<span><i class="stip"></i> montagepunt</span>'}));
 
     /* --- de uitkomst van deze lijn --- */
@@ -1194,7 +1194,7 @@ function tekenSectie(lijn){
 /* Altijd op één regel: de schaal volgt de lengte van de lijn (een korte lijn wordt niet
    groter dan een BU van 92 eenheden). Wordt een BU smaller dan 24, dan staat niet meer
    elk nummer erboven maar elk vijfde (en het eerste en het laatste). */
-const SVG_B = 1000, SVG_RIJ_H = 124, SVG_BU_MAX = 92;
+const SVG_B = 1000, SVG_RIJ_H = 100, SVG_BU_MAX = 92;
 function nummerStap(buBreedte, grens){ return buBreedte < grens ? 5 : 1; }
 function toonNummer(i, n, stap){ return stap === 1 || i === 0 || i === n - 1 || (i + 1) % stap === 0; }
 function lijnSvg(ob, vrij){
@@ -1222,7 +1222,7 @@ function lijnSvg(ob, vrij){
            + '<rect class="vlak" x="' + x + '" y="' + yBar + '" width="' + w + '" height="' + hBar + '" rx="3"/>'
            + (toonNummer(p.i, ob.n, stap) ? '<text class="nr" x="' + (x + w / 2) + '" y="' + (yBar - 6) + '" text-anchor="middle">' + (p.i + 1) + '</text>' : '');
         if(p.soort === 'module'){
-          s += '<rect x="' + (x + 6) + '" y="' + (yBar + 14) + '" width="' + (w - 12) + '" height="6" rx="2" fill="#3E8EDE"/>';
+          s += '<rect x="' + (x + 6) + '" y="' + (yBar + 14) + '" width="' + (w - 12) + '" height="6" rx="2" fill="#F2C94C"/>';
           if(p.nood) s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
         } else if(p.nood){
           s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
@@ -1250,17 +1250,10 @@ function lijnSvg(ob, vrij){
       }
     });
     s += naden;
-    /* profielen */
-    const yP = yBar + hBar + 16;
-    rij.profielen.forEach((pf, i) => {
-      const x = X(rij, pf.van), w = (pf.tot - pf.van) * sc;
-      /* één blauw, geen afwisseling: de spleet van 2 px tussen twee profielen zegt al waar
-         de een ophoudt en de ander begint */
-      s += '<rect x="' + (x + 1) + '" y="' + yP + '" width="' + Math.max(w - 2, 1) + '" height="12" rx="2" fill="#3E8EDE"/>';
-      if(w > 40) s += '<text class="mm" x="' + (x + w / 2) + '" y="' + (yP + 9.5) + '" text-anchor="middle">' + pf.pr.mm + '</text>';
-    });
-    /* montagepunten */
-    const yM = yP + 24;
+    /* De draagprofielen staan niet in de schermtekening (de gebruiker, 2 december 2026:
+       "die vlakken met 4584 hoeft van mij ook niet"); ze staan in de uitkomst eronder, in
+       de bestellijst en in de PDF (tekenLijnPdf). Wel de montagepunten. */
+    const yM = yBar + hBar + 22;
     s += '<line x1="' + X(rij, rij.van) + '" y1="' + yM + '" x2="' + X(rij, rij.tot) + '" y2="' + yM + '" stroke="#DCE6F2" stroke-width="1"/>';
     rij.montage.forEach(mm => { s += '<circle cx="' + X(rij, mm) + '" cy="' + yM + '" r="3.5" fill="#8FA0B8"/>'; });
   });
