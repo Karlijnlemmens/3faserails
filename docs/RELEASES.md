@@ -24,6 +24,31 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-h — 2-12-2026 — `5daee3c`
+
+Alleen de **Bandrasters**, een reeks verbeteringen van de gebruiker van 2 december:
+
+- **De RFQ is één liggend blad**: alle posities onder elkaar, elke specificatie in een
+  eigen kolom (de kolommen van de schets, met IP en UGR erbij), altijd 8 pt, een cel
+  loopt over regels door. Boven de tabel alleen Date en Reference (het projectnummer);
+  geen projectnaam, installateur, fabrikant of contactpersoon. Rustige opmaak: titel,
+  logo en een dunne lijn, lichtblauwe tabelkop, de prijskolom licht oranje omdat de
+  fabrikant die invult. Geen omschrijving en geen basisarmatuur meer in de RFQ
+  (Flexcore komt er niet in). De Excel-knop blijft, met dezelfde kop en kolommen.
+- **De productcode maakt de tool zelf**: `RFQ dd-mm-jjjj_N.P` - de dag van exporteren,
+  het volgnummer van die dag (nieuw veld in de projectkaart, standaard 1) en het
+  product; twee posities met hetzelfde product (ander aantal, andere ruimte) delen een
+  code. Het vrije veld "Product code" is weg. Het bestand heet `RFQ_dd-mm-jjjj_N.pdf`.
+- **Aansluiting volgt de sturing**: zodra je de sturing kiest en de aansluiting nog
+  leeg is, staat er GST18i3 chassis, bij DALI GST18i5 - gewoon te wijzigen.
+- **Plenum** vraagt nu ook de zijde (één kant / beide kanten) en een afmeting in mm
+  (niet verplicht). **IP-klasse** is een nieuw veld rechts; **UGR** volgt uit de
+  optiek. Beide staan ook op het productblad, en vallen weg als ze leeg zijn.
+- De foto van **Hook-Over Metal Ceiling** is de gecorrigeerde versie (zonder het losse
+  stukje profiel in het plafond). Geen CCT in de lijst Lichtkleur, en dat blijft zo.
+
+Verder alles gelijk aan release-2026-12-g (PDF-regressie van de andere tools: gelijk).
+
 ## release-2026-12-g — 1-12-2026 — `40cb686`
 
 Alleen de **Lichtlijn**: in het installatieoverzicht is de lange tabel "Opbouw van de
