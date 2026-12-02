@@ -277,8 +277,8 @@
         <div><label class="vl" for="pType">Projecttype</label><select id="pType"></select></div>
         <div><label class="vl" for="pInst">Installateur / calculator / engineer</label><input type="text" id="pInst"></div>
         <div><label class="vl" for="pDatum">Datum</label><input type="date" id="pDatum"></div>
-        <div><label class="vl" for="pContact">Contactpersoon (RFQ)</label><input type="text" id="pContact"></div>
-        <div><label class="vl" for="pFabrikant">Fabrikant (RFQ &ldquo;To&rdquo;)</label><input type="text" id="pFabrikant"></div>
+        <div><label class="vl" for="pContact">Contactpersoon</label><input type="text" id="pContact"></div>
+        <div><label class="vl" for="pFabrikant">Fabrikant</label><input type="text" id="pFabrikant"></div>
         <div><label class="vl" for="pRfqNr">RFQ-volgnummer (de hoeveelste RFQ van vandaag)</label><input type="number" id="pRfqNr" min="1" step="1"></div>
       </div>
       <div style="margin-top:10px"><label class="vl" for="pOpm">Opmerkingen</label><textarea id="pOpm"></textarea></div>
@@ -2249,17 +2249,15 @@ function rfqVelden(c){
     ['Remarks',             rechts(c,'extras')],
   ];
 }
-/* De kop van de RFQ: de datum van vandaag (de RFQ-datum: de dag van exporteren), het
-   projectnummer als verwijzing, het RFQ-nummer, de fabrikant (To) en onze contactpersoon.
-   Geen projectnaam en geen installateur: met de fabrikant wordt geen klantinformatie
-   gedeeld (de gebruiker, december 2026). */
+/* De kop van de RFQ: alleen de datum van vandaag (de RFQ-datum: de dag van exporteren)
+   en het projectnummer als verwijzing (de gebruiker, 2 december 2026: "enkel date en
+   reference erboven, dus geen rfq, to, person in charge"). Het RFQ-nummer zit al in elke
+   productcode en in de bestandsnaam. Geen projectnaam en geen installateur: met de
+   fabrikant wordt geen klantinformatie gedeeld. */
 function rfqKop(){
   return {
-    date:    datumRfq(vandaag()),
-    ref:     String(P.project.nr||'').trim(),
-    rfq:     rfqBasis(),
-    to:      String(P.project.fabrikant||'').trim(),
-    persoon: String(P.project.contact||'').trim(),
+    date: datumRfq(vandaag()),
+    ref:  String(P.project.nr||'').trim(),
   };
 }
 /* De productcode in de RFQ is "RFQ dd-mm-jjjj_N.P": de datum van vandaag (de RFQ wordt
@@ -2395,30 +2393,36 @@ async function bouwRfqPdf(){
 
   /* Een liggend vel met één tabel op 8 pt: alle posities onder elkaar, elke
      specificatie in zijn eigen kolom (RFQ_KOLOMMEN) - zo past de hele RFQ op één blad,
-     zoals de schets van de gebruiker van 24 november 2026. De prijskolom is de enige
-     die de fabrikant invult: die kop staat in de accentkleur en de cellen licht. */
+     zoals de schets van de gebruiker van 24 november 2026. De opmaak is de rustige
+     variant van de huisstijl (de gebruiker: "wel mooi in Distrilight-stijl, maar wat
+     subtieler"): geen blauwe kopbalk, maar de titel met het logo en een dunne lijn, zoals
+     de vervolgpagina's van elk Distrilight-document; daarboven alleen Date en Reference;
+     een lichte tabelkop. De prijskolom is de enige die de fabrikant invult: die kop en
+     die cellen staan in een lichte tint van het accentoranje. */
   let pg = null, y = 0;
   const paginas = [];
   const HS = await PdfHuisstijl.tekenaar(doc, {
     haalY:()=>y, zetY:v=>{y=v;}, haalPg:()=>pg, zetPg:p=>{pg=p;},
-    paginas, fonts:'distrilight', logos:['dlLicht','dlDonker'], beelden:['ruitpatroon'],
-    liggend:true, marge:RFQ_PDF.marge,
+    paginas, fonts:'distrilight', logos:['dlDonker'], liggend:true, marge:RFQ_PDF.marge,
   });
-  const {W, Mg, BALK_H, C, text, meet, need, paginaKop, zetSectie, tableStart, tableRow, flush, beginPage,
-         logo, logoBreedte} = HS;
+  const {W, Mg, C, text, meet, need, line, zetSectie, tableStart, tableRow, flush, beginPage, logo, logoBreedte} = HS;
 
   zetSectie('Request for quotation');
   beginPage(true);
-  paginaKop('Request for quotation', 'Bandraster luminaires');
-  /* het logo rechts in de kopbalk, zoals op de vervolgpagina's rechts van de kop */
+  /* de kop: titel links, logo rechts, lijn eronder - de kop van de vervolgpagina's, een
+     maat groter en met een ondertitel */
   const lh = RFQ_PDF.logoH;
-  logo(W - Mg - logoBreedte(lh), (BALK_H - lh) / 2, lh, true);
+  logo(W - Mg - logoBreedte(lh), y, lh, false);
+  text(Mg, y + RFQ_PDF.titelY, RFQ_PDF.titelPt, 'REQUEST FOR QUOTATION', {bold:true, cond:true, color:C.hoofd});
+  text(Mg, y + RFQ_PDF.ondertitelY, RFQ_PDF.ondertitelPt, 'Bandraster luminaires', {color:C.grijs});
+  y += RFQ_PDF.lijnY;
+  line(Mg, y, W - Mg, y, 1.1, C.hoofd);
+  y += RFQ_PDF.naLijn;
 
-  /* de kop: drie velden naast elkaar, label boven waarde */
+  /* alleen de datum en de verwijzing: label boven waarde */
   const kop = rfqKop();
-  const velden = [['Date', kop.date], ['Reference', kop.ref], ['RFQ', kop.rfq], ['To', kop.to], ['Person in charge', kop.persoon]];
   let x = Mg;
-  velden.forEach(function(r){
+  [['Date', kop.date], ['Reference', kop.ref]].forEach(function(r){
     text(x, y, RFQ_PDF.labelPt, r[0].toUpperCase(), {bold:true, color:C.hoofd, tc:0.6});
     text(x, y + RFQ_PDF.labelPt + 4, RFQ_PDF.waardePt, r[1] || '-', {bold:true, cond:true, color:C.tekst});
     x += RFQ_PDF.veldB;
@@ -2431,10 +2435,10 @@ async function bouwRfqPdf(){
   const kolommen = RFQ_KOLOMMEN.map(function(k, j){
     const kol = {h:k.h, w:opmaak.breedtes[j]};
     if(k.num) kol.align = 'right';
-    if(k.fabrikant){ kol.kopVulling = RFQ_PDF.accent; kol.vulling = RFQ_PDF.accentLicht; }
+    if(k.fabrikant){ kol.kopVulling = RFQ_PDF.accentLicht; kol.kopTekst = RFQ_PDF.accent; kol.vulling = RFQ_PDF.accentLicht; }
     return kol;
   });
-  const T = tableStart(kolommen, {pt:opmaak.pt, kopPt:opmaak.kopPt, pad:pad});
+  const T = tableStart(kolommen, {pt:opmaak.pt, kopPt:opmaak.kopPt, pad:pad, kopVulling:C.lt, kopTekst:C.tekst});
   regels.forEach(function(r){ tableRow(T, r.map(v => v == null ? '' : String(v))); });
 
   y += 10;
@@ -2448,7 +2452,8 @@ async function bouwRfqPdf(){
    huisstijl, hier eenmalig gebruikt om de kolom uit te lichten die de fabrikant
    invult - precies waar de accentkleuren voor bedoeld zijn. */
 const RFQ_PDF = {
-  marge:16, pt:8, kopPt:7, pad:2, logoH:26,
+  marge:16, pt:8, kopPt:7, pad:2,
+  logoH:30, titelPt:18, titelY:8, ondertitelPt:9, ondertitelY:28, lijnY:44, naLijn:18,
   labelPt:7, waardePt:11, veldB:150, kopH:36,
   accent:'#F28C28', accentLicht:'#FDF1E4',
 };
@@ -2553,11 +2558,8 @@ function rfqXlsx(){
   /* dezelfde kop en kolommen als de PDF (rfqKop, RFQ_KOLOMMEN) */
   push(1, [T('Date:', 1), T(kop.date)]);
   push(2, [T('Reference:', 1), T(kop.ref)]);
-  push(3, [T('RFQ:', 1), T(kop.rfq)]);
-  push(4, [T('To:', 1), T(kop.to)]);
-  push(5, [T('Person in charge:', 1), T(kop.persoon)]);
-  push(7, RFQ_KOLOMMEN.map(function(k){ return T(k.h, 2); }));
-  rfqRegels().forEach(function(r, i){ push(8 + i, r.map(function(v){ return T(v); })); });
+  push(4, RFQ_KOLOMMEN.map(function(k){ return T(k.h, 2); }));
+  rfqRegels().forEach(function(r, i){ push(5 + i, r.map(function(v){ return T(v); })); });
 
   const breedtes = [10, 20, 12, 14, 26, 12, 12, 12, 18, 8, 10, 8, 8, 26, 16, 10, 20, 30, 34, 18, 30, 30, 30];
   const cols = '<cols>' + breedtes.map(function(w, i){

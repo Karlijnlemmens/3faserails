@@ -863,10 +863,8 @@ function is(wat, gekregen, verwacht){
   console.log('\nbandrasters: de RFQ naar de schets van 24 november 2026');
   const d = m.datumRfq(m.vandaag());
   is('datumRfq: dd-mm-jjjj', [m.datumRfq('2026-11-24'), /^\d{2}-\d{2}-\d{4}$/.test(d)], ['24-11-2026', true]);
-  is('de kop: de dag van vandaag, projectnummer, RFQ-nummer, fabrikant en contactpersoon - geen projectnaam of installateur',
-    m.rfqKop(), {date:d, ref:'P.12551', rfq:'RFQ ' + d + '_1', to:'Fabrikant BV', persoon:'Binnendienst'});
-  is('en niets van de kop bevat de projectnaam of de installateur',
-    Object.values(m.rfqKop()).some(v => /Klant|Installateur/.test(v)), false);
+  is('de kop: alleen de dag van vandaag en het projectnummer - geen RFQ-nummer, fabrikant, contactpersoon, projectnaam of installateur',
+    m.rfqKop(), {date:d, ref:'P.12551'});
   m.P.project.rfqNr = '3';
   is('het volgnummer uit de projectkaart', m.rfqBasis(), 'RFQ ' + d + '_3');
   m.P.project.rfqNr = '';
