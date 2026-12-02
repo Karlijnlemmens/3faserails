@@ -1165,7 +1165,7 @@ function tekenSectie(lijn){
     tk.appendChild(el('div', {class:'legenda', html:
       '<span><i class="module"></i> armatuur</span><span><i class="blind"></i> blindplaat</span>'
       + '<span><i class="rond"></i> nood (noodmodule, of blindplaat + Maximus)</span><span><i class="sensor"></i> sensor</span>'
-      + '<span><i class="kop"></i> invoer / afdekking</span>'
+      + '<span><i class="kop"></i> invoer / afdekking</span><span><i class="profiel"></i> draagprofiel (units)</span>'
       + '<span><i class="stip"></i> montagepunt</span>'}));
 
     /* --- de uitkomst van deze lijn --- */
@@ -1194,7 +1194,9 @@ function tekenSectie(lijn){
 /* Altijd op één regel: de schaal volgt de lengte van de lijn (een korte lijn wordt niet
    groter dan een BU van 92 eenheden). Wordt een BU smaller dan 24, dan staat niet meer
    elk nummer erboven maar elk vijfde (en het eerste en het laatste). */
-const SVG_B = 1000, SVG_RIJ_H = 100, SVG_BU_MAX = 92;
+const SVG_B = 1000, SVG_RIJ_H = 124, SVG_BU_MAX = 92;
+/* de lengte van een draagprofiel in bouweenheden: 4584 mm = 3 units, 3056 = 2, 1528 = 1 */
+function unitsTekst(mm){ const n = Math.round(mm / UNIT); return n + (n === 1 ? ' unit' : ' units'); }
 function nummerStap(buBreedte, grens){ return buBreedte < grens ? 5 : 1; }
 function toonNummer(i, n, stap){ return stap === 1 || i === 0 || i === n - 1 || (i + 1) % stap === 0; }
 function lijnSvg(ob, vrij){
@@ -1250,10 +1252,17 @@ function lijnSvg(ob, vrij){
       }
     });
     s += naden;
-    /* De draagprofielen staan niet in de schermtekening (de gebruiker, 2 december 2026:
-       "die vlakken met 4584 hoeft van mij ook niet"); ze staan in de uitkomst eronder, in
-       de bestellijst en in de PDF (tekenLijnPdf). Wel de montagepunten. */
-    const yM = yBar + hBar + 22;
+    /* De draagprofielen, in één blauw, met hun lengte in units in plaats van millimeters
+       (de gebruiker, 2 december 2026: "ipv 4584 noem het 3 units, bij 3056 2 units en bij
+       1528 1 unit"); de millimeters staan in de bestellijst en in de PDF. */
+    const yP = yBar + hBar + 16;
+    rij.profielen.forEach(pf => {
+      const x = X(rij, pf.van), w = (pf.tot - pf.van) * sc;
+      s += '<rect x="' + (x + 1) + '" y="' + yP + '" width="' + Math.max(w - 2, 1) + '" height="12" rx="2" fill="#3E8EDE"/>';
+      if(w > 40) s += '<text class="mm" x="' + (x + w / 2) + '" y="' + (yP + 9.5) + '" text-anchor="middle">' + unitsTekst(pf.pr.mm) + '</text>';
+    });
+    /* montagepunten */
+    const yM = yP + 24;
     s += '<line x1="' + X(rij, rij.van) + '" y1="' + yM + '" x2="' + X(rij, rij.tot) + '" y2="' + yM + '" stroke="#DCE6F2" stroke-width="1"/>';
     rij.montage.forEach(mm => { s += '<circle cx="' + X(rij, mm) + '" cy="' + yM + '" r="3.5" fill="#8FA0B8"/>'; });
   });

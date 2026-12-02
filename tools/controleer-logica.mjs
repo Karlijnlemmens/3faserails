@@ -3207,10 +3207,12 @@ function is(wat, gekregen, verwacht){
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'mTekst', 'lijnRijen'],
+     'lijnMeldingen', 'mTekst', 'lijnRijen', 'unitsTekst'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
+  /* de draagprofielen in de schermtekening heten naar hun lengte in units (de gebruiker, 2 december 2026) */
+  is('draagprofiel in units: 4584 = 3 units, 3056 = 2 units, 1528 = 1 unit', [4584, 3056, 1528].map(m.unitsTekst), ['3 units', '2 units', '1 unit']);
 
   /* Het voorbeeld (voorbeeld-berekening.csv): ruimte A twee lijnen L1/L2 van 25 BU om en
      om met module 40120-L-HO en drie blindplaten met de Maximus-noodarmatuur, ruimte B een
