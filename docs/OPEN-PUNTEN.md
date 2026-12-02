@@ -13,7 +13,6 @@ verzameld uit de docs en uit "Nog vast te leggen" in de code.*
 | 3 | bandrasters | Flexcore 21/39W = 815 mm: "R&D check" in de lijst | R&D | de maat staat erin, met de noot erbij |
 | 4 | bandrasters | Wattage en lumen per basisarmatuur | R&D | de oude rendementsberekening, gemarkeerd "indicatief" |
 | 5 | bandrasters | Combinaties die niet in de tabel staan (3 of 4 buizen van 120/150 cm, 2 van 90 cm) | team | geen voorstel |
-| 6 | bandrasters | Welke aansluitingen horen bij welke sturing: 1-10V, PushDim, fase, draadloos, en wat nood eraan verandert (Aan-Uit → GST18i3 en DALI → GST18i5 staan vast sinds de RFQ-schets van 24 november 2026) | team | de tool vult GST18i3/i5 in bij Aan-Uit/DALI; bij de rest blijft de aansluiting open |
 | 7 | bandrasters | Gelden manueel/zelftest, brandduur en DALI ook bij centrale noodverlichting? | team | de vervolgvragen worden altijd gesteld |
 | 8 | bandrasters | "Opbouw" is zowel een plafondtype als een montagekeuze | team | beide bestaan naast elkaar |
 | 9 | bandrasters | Wat de special-opties van het plenum zijn, en wat de afmeting van een plenum precies beschrijft (breedte × hoogte? per kant?) | Jose, Christophe | vrij tekstveld voor special; zijde als keuze, afmeting als vrij veld in mm |

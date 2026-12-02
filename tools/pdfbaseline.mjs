@@ -33,7 +33,10 @@ function normaliseer(buf) {
 
 const ALLEEN = process.env.ALLEEN;
 const bandrasterProject = async (page) => page.evaluate(() => {
-  Object.assign(P.project, {nr:'P.12551', naam:'Kantoor Klant BV', inst:'Installateur BV', datum:'2026-11-19', rfqDatum:'2026-11-24', rfqNr:'1'});
+  Object.assign(P.project, {nr:'P.12551', naam:'Kantoor Klant BV', inst:'Installateur BV', datum:'2026-11-19', rfqNr:'1',
+    fabrikant:'Fabrikant BV', contact:'Binnendienst'});
+  /* de RFQ-datum is de dag van exporteren: vastzetten, anders verschilt elke vergelijking op een andere dag */
+  window.vandaag = () => '2026-11-24';
   const maak = (aantal, sturing, extra) => {
     const c = leegConcept();
     Object.assign(c.oud, {lengte:'1500', breedte:'100', hoogte:'30', plafondtype:'Lay-On Ceiling', montage:'Inleg',
