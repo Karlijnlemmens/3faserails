@@ -1,0 +1,81 @@
+/* Het zijpaneel van de suite: de tweekolomsopmaak met rechts het donkerblauwe
+   "live overzicht" (aantallen, materiaallijst, waarschuwingen, de knoppen), en op een
+   smal scherm de vaste knoppenbalk onderin. Gedeeld door de railconfigurator
+   (index.html), het armaturenboek, de lichtlijn en de bandrasters - tot december 2026
+   stond dit als kopie in index.html en armaturenboek.html; met vier tools werd dat vier
+   keer dezelfde regels om uit elkaar te lopen. Laad dit na suite-stijl.css en voor de
+   eigen <style> van de pagina, zodat een tool nog iets kan overschrijven; een pagina die
+   het laadt houdt geen eigen kopie (controleer-suite.mjs).
+
+   Navy en geen blauw: dit paneel draagt de conclusie van de tool (aantallen, herkende
+   typen, waarschuwingen) in kleine letters, en op het blauw haalde die tekst 1,9 tot
+   2,6:1 contrast waar 4,5:1 de norm is - zelfs zuiver wit kwam daar niet verder dan
+   4,7:1. Op dit navy haalt wit 11:1 en de grijsblauwe labels 6:1. Het blauw blijft waar
+   het zijn werk doet: op de knoppen en de actieve tab. */
+
+/* ---------- de twee kolommen ---------- */
+.cfg-layout{display:grid; grid-template-columns:1fr 380px; gap:22px; align-items:start;}
+@media(max-width:980px){.cfg-layout{grid-template-columns:1fr;}}
+.cfg-panel{display:flex; flex-direction:column; gap:10px; align-self:stretch;}
+
+/* ---------- het paneel ---------- */
+.cfg-summary{
+  position:sticky; top:150px; color:#fff; border-radius:var(--radius); padding:20px; display:flex; flex-direction:column; gap:14px;
+  background:linear-gradient(150deg, #2A3A63 0%, #1A2440 100%);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84'%3E%3Cpath d='M0 0 L42 0 L0 42 Z' fill='%23ffffff' fill-opacity='0.035'/%3E%3Cpath d='M84 84 L42 84 L84 42 Z' fill='%23ffffff' fill-opacity='0.035'/%3E%3C/svg%3E"), linear-gradient(150deg, #2A3A63 0%, #1A2440 100%);
+  box-shadow:0 10px 26px rgba(30,42,74,.30);
+}
+.cfg-summary h4{margin:0; font-size:14px; color:#fff;}
+.cfg-summary .eyebrow{color:#A9BBD8;}
+.cfg-metric-row{display:flex; justify-content:space-between; font-size:13px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.12);}
+.cfg-metric-row .k{color:#AFC0DA;}
+.cfg-metric-row .v{font-family:'JetBrains Mono',monospace; font-weight:700;}
+.cfg-art-list{display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;}
+.cfg-art-row{display:flex; justify-content:space-between; font-size:12px; background:rgba(255,255,255,.06); border-radius:6px; padding:7px 10px; cursor:default;}
+.cfg-art-row .code{font-family:'JetBrains Mono',monospace; color:#fff; font-weight:700;}
+.cfg-art-row .name{color:#C6D2E8; margin-right:8px;}
+.cfg-art-row .qty{color:#A9BBD8; font-family:'JetBrains Mono',monospace;}
+.cfg-art-row.hoverable:hover{background:rgba(255,255,255,.14);}
+.cfg-warns{display:flex; flex-direction:column; gap:8px;}
+.cfg-warn{background:rgba(214,54,43,.18); border-left:3px solid var(--red); padding:8px 10px; border-radius:6px; font-size:11.5px; line-height:1.5; color:#FFE3E0;}
+.cfg-tip{background:rgba(255,255,255,.08); border-left:3px solid #A9BBD8; padding:8px 10px; border-radius:6px; font-size:11.5px; line-height:1.5; color:#DCE4F0;}
+
+/* ---------- de knoppen ---------- */
+.cfg-actions{display:flex; gap:8px;}
+.cfg-actions .knop-gevaar{flex:0 0 auto; margin-left:4px;}
+.cfg-actions button{
+  flex:1; background:#fff; color:var(--blue-dark); border:none; border-radius:999px; padding:10px; font-weight:800; font-size:12.5px; cursor:pointer; font-family:'Nunito Sans',sans-serif;
+}
+/* .hoofd is de ene oranje knop (Download PDF); .ghost een knop die nog niet kan */
+.cfg-actions button.hoofd{background:var(--orange); color:#fff; box-shadow:0 4px 12px rgba(236,100,49,.35);}
+.cfg-actions button.hoofd:hover{background:var(--orange-dark);}
+.cfg-actions button.ghost{background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.3);}
+.cfg-actions button.hoofd.ghost{background:transparent; box-shadow:none; cursor:not-allowed;}
+.cfg-actions button.hoofd.ghost:hover{background:transparent;}
+.cfg-actions button:hover{opacity:.9;}
+
+/* ---------- de balk onderin op een smal scherm ---------- */
+/* Onder 980px zakt het overzichtspaneel onder het formulier, en daarmee ook de
+   knoppen: op een laptop scroll je dan langs het hele formulier voor je iets kunt
+   downloaden. Deze balk blijft dan onderin staan. Boven 980px bestaat hij niet.
+   Een knop erin draagt data-spiegel="<id>" van de echte knop; het stukje script
+   onderaan de pagina geeft de klik door en neemt de tekst en disabled over. */
+.cfg-balk{display:none;}
+@media(max-width:980px){
+  .cfg-balk{
+    display:flex; gap:8px; position:fixed; left:0; right:0; bottom:0; z-index:110;
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    background:rgba(255,255,255,.94); backdrop-filter:blur(6px);
+    border-top:1px solid var(--border); box-shadow:0 -4px 14px rgba(30,42,74,.07);
+  }
+  .cfg-balk button{
+    flex:1; border:1.5px solid var(--border); background:#fff; color:var(--blue-dark);
+    border-radius:999px; padding:10px 8px; font-family:'Nunito Sans',sans-serif;
+    font-weight:800; font-size:12.5px; cursor:pointer; white-space:nowrap;
+  }
+  .cfg-balk button:hover{border-color:var(--blue);}
+  .cfg-balk button:disabled{opacity:.6; cursor:default;}
+  .cfg-balk button.hoofd{background:var(--orange); border-color:var(--orange); color:#fff;}
+  /* html body: wint van een body-regel in de eigen <style> van de pagina, die later komt */
+  html body{padding-bottom:72px;}   /* de balk mag de laatste regel niet afdekken */
+}

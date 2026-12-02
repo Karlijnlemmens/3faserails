@@ -15,7 +15,9 @@
  *   5. de gedeelde scripts worden overal ingeladen waar ze gebruikt worden;
  *   6. de GROEPEN-tabel van maak-presenters.mjs kent elke groep uit armatuur-groepen.js;
  *   7. armaturen-data.js, catalogus-data.js, lichtlijn-data.js en vergelijking.html zijn
- *      gebouwd uit de huidige bronnen.
+ *      gebouwd uit de huidige bronnen;
+ *   8. het zijpaneel (zijpaneel.css) wordt geladen waar het gebruikt wordt, en geen
+ *      pagina houdt er een eigen kopie van.
  *
  * Eindigt met afsluitcode 1 als er iets niet klopt. Geen pakketten nodig, alleen Node.
  */
@@ -269,6 +271,25 @@ PAGINAS.forEach(p => {
       if(staat[naam] !== vinger(pad))
         meld(bestand + ' is niet gebouwd uit de huidige ' + pad + ' - draai ' + commando);
     }
+  }
+}
+
+/* ---------- 8. het zijpaneel staat maar op één plek ---------- */
+{
+  /* December 2026: de opmaak van het donkerblauwe zijpaneel (.cfg-layout, .cfg-summary,
+     .cfg-balk, .cfg-actions) staat in zijpaneel.css, gedeeld door de railconfigurator, het
+     armaturenboek, de lichtlijn en de bandrasters. Een pagina die het paneel gebruikt
+     laadt dat bestand, en houdt er geen eigen kopie van - twee kopieën waren al eens uit
+     elkaar gelopen (het armaturenboek miste .cfg-tip en de ghost-knop). */
+  const regels = ['.cfg-layout{', '.cfg-summary{', '.cfg-balk{', '.cfg-actions{', '.cfg-art-row{', '.cfg-warn{'];
+  for(const p of PAGINAS){
+    const t = lees(p);
+    const laadt = t.includes('src="zijpaneel.css"') || t.includes('href="zijpaneel.css"');
+    const gebruikt = /class="[^"]*\bcfg-summary\b/.test(t);
+    if(gebruikt && !laadt) meld(p + ' gebruikt het zijpaneel (.cfg-summary) maar laadt zijpaneel.css niet');
+    if(!laadt) continue;
+    const eigen = zonderCommentaar(t).replace(/\s+/g, '');
+    for(const r of regels) if(eigen.includes(r)) meld(p + ' heeft een eigen ' + r.slice(0, -1) + '-regel; die hoort in zijpaneel.css');
   }
 }
 

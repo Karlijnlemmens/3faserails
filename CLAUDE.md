@@ -49,6 +49,7 @@ A suite of standalone HTML tools, in Dutch, for Distrilight's inside-sales staff
 |---|---|
 | `*.html` (root) | the tools, one file each |
 | `suite-stijl.css`, `fonts/` | palette, badge row, focus ring; the screen fonts |
+| `zijpaneel.css` | the two-column layout with the dark-blue "live overzicht" side panel and the bottom button bar on a narrow screen, shared by the railtool, the armaturenboek, the lichtlijn and the bandrasters |
 | `pdf-huisstijl.js` | the PDF drawing layer shared by the three PDF tools |
 | `armatuur-groepen.js` | fixture types (`ARM_GROEPEN`) and their recognition (`matchArmGroep`) |
 | `armatuur-rij.js` | one fixture row and the book that follows from it (the code stamp with its red remark, the armaturenlijst and its column ticks), shared by the armaturenboek and the railtool so both make it the same way |
