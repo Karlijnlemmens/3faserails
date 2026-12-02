@@ -712,7 +712,7 @@ function is(wat, gekregen, verwacht){
      'basisNaam', 'basisEn', 'ralNummer', 'rfqVelden', 'figuurVormen', 'strookTekst',
      'ipWaarde', 'ugrVanOptiek', 'AANSLUITING_BIJ_STURING', 'aansluitVoorstel', 'stelAansluitingVoor', 'zetRechts',
      'vandaag', 'rfqKop', 'datumRfq', 'rfqVolgnr', 'rfqBasis', 'rfqCode', 'rfqBestandsnaam', 'RFQ_KOLOMMEN', 'rfqCel',
-     'rfqRegels', 'rfqStukken', 'rfqOpmaak', 'RFQ_PDF'],
+     'rfqRegels', 'rfqStukken', 'rfqOpmaak', 'RFQ_PDF', 'LIJST'],
     'const P = {instellingen:{efficacy:140, maxWatt:60}, project:{nr:"P.12551", naam:"Kantoor Klant BV", inst:"Installateur BV", ' +
     'datum:"2026-11-19", rfqDatum:"2026-11-24", rfqNr:"1"}, posities:[]};', ['P']);
   console.log('\nbandrasters: plafondtypes, stroken en vervolgvragen');
@@ -937,6 +937,12 @@ function is(wat, gekregen, verwacht){
   is('op 300 pt past het zelfs op 6,5 niet: dan naar verhouding, en de breedte klopt nog', [krap.pt, som(krap.breedtes)], [6.5, 300]);
   const leeg = m.rfqOpmaak([[2, 'RFQ 24-11-2026_1.1', '', 'Inlay', 'Lay-On Ceiling', 600, 300, 50, '560 x 40', 10, 1300, '', '', 'Diffuser', '3000K', 'CRI 80', 'On-Off', 'No', 'GST18i3 chassis', '9016', 'No', 'No', '']], 802, meet, pad);
   is('een gewone regel past op 8 pt', leeg.pt, 8);
+  /* De EU-bandraster kan geen CCT, dus CCT is geen keuze in de tool (de gebruiker,
+     2 december 2026): alleen vaste kleuren in de lijst, en de ingebakken lijst is
+     wat hij was. */
+  is('geen CCT of schakelbare kleurtemperatuur in de lijst Lichtkleur',
+    m.LIJST.kleurtemp.filter(k => /cct|tunable|schakelbaar|-/i.test(k)), []);
+  is('de lijst Lichtkleur: vaste kleuren', m.LIJST.kleurtemp, ['2700K', '3000K', '4000K', '6500K']);
 }
 
 /* ===================== bandrasters: de foto's bij de keuzes ===================== */

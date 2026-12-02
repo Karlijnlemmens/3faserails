@@ -555,6 +555,9 @@ const LIJST = {
   projecttype:  ['Renovatie', 'Nieuwbouw'],
   plafondtype:  PLAFONDTYPE.map(p=>p.naam).concat(ANDERS),
   montage:      MONTAGE.map(m=>m.naam),
+  /* Vaste kleuren alleen: geen CCT (schakelbare kleurtemperatuur) - de EU-bandraster
+     kan dat niet, dus het mag niet aangevraagd kunnen worden (de gebruiker, 2 december
+     2026). controleer-logica.mjs bewaakt het. */
   kleurtemp:    ['2700K', '3000K', '4000K', '6500K'],
   cri:          ['80+', '90+'],
   aantalLb:     ['1', '2', '3', '4'],
