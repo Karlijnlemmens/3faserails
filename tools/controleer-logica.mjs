@@ -3215,11 +3215,12 @@ function is(wat, gekregen, verwacht){
   globalThis.__lichtlijnData = venster.LICHTLIJN_DATA;
   const m = await laadUit('lichtlijn.html',
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
-     'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS', 'MARGE_WAND',
+     'VERSTELBAAR', 'DAMWANDHAKEN', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS', 'MARGE_WAND',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'metVersie'],
+     'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'metVersie',
+     'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
@@ -3332,7 +3333,7 @@ function is(wat, gekregen, verwacht){
   /* de modulecode uit de keuzes, alleen als hij in de lijst staat */
   is('modulecode uit de keuzes', [m.moduleCode({kelvin:'40', bundel:'120', opaal:false, dali:true, ho:true}), m.moduleCode({kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false})],
     ['40120-L-DA-HO', null]);
-  is('modulecode terug naar velden', m.moduleVelden('65120-O-L-DA-HO-NA'), {kelvin:'65', bundel:'120', opaal:true, dali:true, ho:true, nood:'NA'});
+  is('modulecode terug naar velden', m.moduleVelden('65120-O-L-DA-HO-NA'), {kelvin:'65', bundel:'120', opaal:true, uo:false, dali:true, ho:true, nood:'NA'});
   is('een zelf getypte code wint, maar alleen uit de lijst', [m.lijnModule(Object.assign(m.leegLijn(), ZONDER_MARGE, {module:{code:' 4090-l-da '}})), m.lijnModule(Object.assign(m.leegLijn(), ZONDER_MARGE, {module:{code:'4090-X'}}))], ['4090-L-DA', null]);
 
   /* de meldingen */
@@ -3421,6 +3422,31 @@ function is(wat, gekregen, verwacht){
   is('onderdelen per lijn x aantal = de bestellijst van het project', Object.entries(perLijn).sort(), pa.totaal.map(a => [a.code, a.aantal]).sort());
   /* elke download een versienummer in de bestandsnaam (7-12-2026) */
   is('de bestandsnaam krijgt het versienummer voor .pdf', [m.metVersie('PB11673LS - Installateur - Project.pdf', 3), m.metVersie('Lichtlijn.PDF', 1)], ['PB11673LS - Installateur - Project - v3.pdf', 'Lichtlijn - v1.pdf']);
+  /* ---- de UO-modules van 2039 mm, naar de materialenlijst van 7-12-2026 (project
+     10160, docs/bronnen/lichtlijn/voorbeeld-materialen-per-lijn.xlsx): L1 is 32 BU met
+     7 x 4060-UO-L-DA, 7 halve blindplaten (1015), 15 + 1 + 2 volle blindplaten,
+     10 x 4584 + 1 x 3056, 26 kettingsets; L7 is 22 BU met 6 UO, 6 halve, 8 + 1 + 1 volle,
+     7 x 4584 + 1 x 1528. De werktekening laat zien hoe: UO + halve plaat + 3 (L1) of 2
+     (L7) volle platen, herhaald, met UO + halve plaat aan het einde. ---- */
+  is('modulecode met UO', [m.moduleVelden('4060-UO-L-DA'), m.moduleCode({kelvin:'40', bundel:'60', opaal:false, uo:true, dali:true, ho:false})],
+    [{kelvin:'40', bundel:'60', opaal:false, uo:true, dali:true, ho:false, nood:''}, '4060-UO-L-DA']);
+  const uoMod = {kelvin:'40', bundel:'60', opaal:false, uo:true, dali:true, ho:false, code:''};
+  const L1 = met({lengte:'50,396', patroon:'kwart', module:uoMod, montage:'ketting2', damwand:true, damwandType:'3.0', sensoren:{3:'ED', 1:'ES', 23:'ES'}});
+  const L1ob = m.lijnOpbouw(L1);
+  const soortBU = o => o.posities.map(p => p.soort[0] + p.bu).join(' ');
+  is('L1: 25 posities, 32 BU: 7 UO-armaturen van 2 BU op 3 blindplaten, speling 0,5 m', [L1ob.n, L1ob.buTotaal, L1ob.posities.filter(p => p.uo).length, L1ob.speling, soortBU(L1ob).slice(0, 20)], [25, 32, 7, 500, 'm2 b1 b1 b1 m2 b1 b1']);
+  const L1art = Object.fromEntries(m.lijnArtikelen(L1, L1ob).map(a => [a.code, a.aantal]));
+  is('L1: de materialen van de lijst', ['4060-UO-L-DA', '1006321', '1006314', '1005065-ED', '1005065-ES', '1027708', '1027692', '1027715', '1027722', '1006444', '1024783'].map(c => L1art[c] || 0),
+    [7, 7, 15, 1, 2, 10, 1, 1, 1, 26, 26]);
+  const L7 = met({lengte:'35,116', patroon:'derde', module:uoMod, montage:'ketting2'});
+  const L7ob = m.lijnOpbouw(L7);
+  const L7art = Object.fromEntries(m.lijnArtikelen(L7, L7ob).map(a => [a.code, a.aantal]));
+  is('L7: 16 posities, 22 BU: 6 UO op 2 blindplaten; 7 x 4584 + 1 x 1528', [L7ob.n, L7ob.buTotaal, L7art['4060-UO-L-DA'], L7art['1006321'], L7art['1006314'], L7art['1027708'], L7art['1027685']], [16, 22, 6, 6, 10, 7, 1]);
+  is('L7: 19 montagepunten (de lijst zegt 18: 34,1 m / 2 + 1 = 18,05 naar beneden afgerond)', L7ob.montagepunten, 19);
+  is('de UO-positie is 2 BU breed en de module erin 2039 mm', [L1ob.posities[0].mm, m.UO_MM, L1ob.posities[1].van - L1ob.posities[0].van], [3056, 2039, 3056]);
+  is('nood op een UO-module: de -N-variant bestaat', m.noodCode('4060-UO-L-DA'), '4060-UO-L-DA-N');
+  is('vrij patroon met UO: het budget telt een armatuur voor 2', [m.telPosities(10, 2, null), m.telPosities(10, 1, null), m.telPosities(10, 2, [0, 2]), m.telPosities(3, 2, null)], [8, 10, 8, 1]);
+  is('damwandhaak naar keuze: 4,0 mm standaard, 3,0 mm uit de lijst', [m.damwandhaak('4.0').code, m.damwandhaak('3.0').code, m.damwandhaak('onzin').code, !!m.artikel('1024783')], ['1088204', '1024783', '1088204', true]);
   is('het voorbeeld (?demo) op 39,7 en 25,95 m houdt dezelfde aantallen als het werkboek', [m.lijnOpbouw(met({lengte:'39,7', patroon:'half'})).n, m.lijnOpbouw(met({lengte:'25,95', patroon:'derde'})).n], [25, 16]);
 }
 

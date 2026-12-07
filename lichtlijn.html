@@ -183,6 +183,7 @@
   svg .maat{font-size:9.5px; fill:var(--slate);}
   svg .maatcijfer{font-size:8.5px; fill:var(--slate); font-family:'JetBrains Mono',monospace;}
   svg .muur{fill:#8FA0B8; opacity:.7;}
+  svg .halfplaat{fill:#E3E8EF; stroke:var(--navy-900); stroke-width:1.2;}
   .legenda{display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--slate); margin-top:8px;}
   .legenda span{display:inline-flex; align-items:center; gap:5px;}
   .legenda i{display:inline-block; width:14px; height:10px; border:1px solid var(--navy-900); border-radius:2px;}
@@ -406,7 +407,21 @@ const MONTAGES = [
   {id:'staal4',   naam:'Pendel — staalkabelophanging 4 m',               set:'1006437', pendel:true},
 ];
 const VERSTELBAAR = '1044965';  /* verstelbare bevestigingsklembeugel ketting (4 cm correctie) */
-const DAMWANDHAAK = '1088204';  /* damwandhaak hard verzinkte draad Ø 4.0 mm */
+/* twee damwandhaken: Ø 4,0 mm (het werkboek) en Ø 3,0 mm (de materialenlijst van
+   7-12-2026 en het montageblad); per lijn te kiezen */
+const DAMWANDHAKEN = [
+  {id:'4.0', code:'1088204', naam:'Ø 4,0 mm'},
+  {id:'3.0', code:'1024783', naam:'Ø 3,0 mm'},
+];
+const DAMWANDHAAK = DAMWANDHAKEN[0].code;
+function damwandhaak(id){ return DAMWANDHAKEN.find(d => d.id === id) || DAMWANDHAKEN[0]; }
+/* De UO-module (Highlum) is 2039 mm en krijgt in de lijn altijd een halve blindplaat
+   van 1015 mm achter zich: samen 3054 mm, twee bouweenheden op 2 mm na (de
+   materialenlijst van 7-12-2026: per UO-module een 1015-plaat; het configuratieblad
+   tekent UO + 1015 + 1528 in een profiel van 3 units). De tool rekent zo'n positie als
+   2 BU; de 2 mm verdwijnen in de montagespeling. */
+const UO_MM = 2039;
+const HALVE_BLINDPLAAT = '1006321';
 const BLINDPLATEN = [
   {id:'kunststof', naam:'Kunststof', code:'1006314'},
   {id:'aluminium', naam:'Aluminium', code:'1005065'},
@@ -460,12 +475,12 @@ function tussenstuk(id){ return TUSSENSTUKKEN.find(t => t.id === id) || null; }
    Alleen een code die in de lijst staat telt; moduleCode() geeft null voor een
    combinatie die er niet is. */
 function moduleVelden(code){
-  const m = /^(30|40|50|65)(120|D25|15|30|60|90)(-O)?-L(-DA)?(-G)?(-HO)?(-N|-NA|-TN|-PN)?$/.exec(String(code || '').trim().toUpperCase());
+  const m = /^(30|40|50|65)(120|D25|15|30|60|90)(-O)?(-UO)?-L(-DA)?(-G)?(-HO)?(-N|-NA|-TN|-PN)?$/.exec(String(code || '').trim().toUpperCase());
   if(!m) return null;
-  return {kelvin:m[1], bundel:m[2], opaal:!!m[3], dali:!!m[4], ho:!!m[6], nood:(m[7] || '').slice(1)};
+  return {kelvin:m[1], bundel:m[2], opaal:!!m[3], uo:!!m[4], dali:!!m[5], ho:!!m[7], nood:(m[8] || '').slice(1)};
 }
 function moduleCode(v){
-  const code = v.kelvin + v.bundel + (v.opaal ? '-O' : '') + '-L' + (v.dali ? '-DA' : '') + (v.ho ? '-HO' : '');
+  const code = v.kelvin + v.bundel + (v.opaal ? '-O' : '') + (v.uo ? '-UO' : '') + '-L' + (v.dali ? '-DA' : '') + (v.ho ? '-HO' : '');
   return artikel(code) ? code : null;
 }
 /* De noodvariant van een module: -N (3 uur) waar die bestaat, anders -NA (1 uur
@@ -492,8 +507,8 @@ function leegLijn(){
   return {
     id:'l' + (volgnummer++), naam:'', ruimte:null /* id van de ruimte */, aantal:1, lengte:'',
     patroon:'half',
-    module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:false, code:''},
-    aansluiting:'plug', doorlussen:false,
+    module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:false, uo:false, code:''},
+    aansluiting:'plug', doorlussen:false, damwandType:'4.0',
     margeNegeren:false,   /* minder dan 0,5 m vanaf de muur bewust toegestaan */
     montage:'ketting2', verstelbaar:false, damwand:false,
     blindplaat:'kunststof',
@@ -535,6 +550,17 @@ function vrijeArmaturen(lijn, n){
   if(Array.isArray(lijn.armaturen)) return lijn.armaturen.filter(i => i >= 0 && i < n);
   return n > 1 ? [0, n - 1] : [0];
 }
+/* Hoeveel posities er in een budget van B bouweenheden passen als een armatuur modBU
+   kost en een blindplaat 1 (vrij patroon). Zonder aangeklikte armaturen staan alleen de
+   uiteinden op armatuur. */
+function telPosities(B, modBU, armaturen){
+  if(!Array.isArray(armaturen)){
+    if(B >= 2 * modBU) return B - 2 * modBU + 2;
+    return B >= modBU ? 1 : 0;
+  }
+  let i = 0, gebruikt = 0;
+  for(;;){ const bu = armaturen.includes(i) ? modBU : 1; if(gebruikt + bu > B) return i; gebruikt += bu; i++; }
+}
 /* Een blindplaat weghalen of toevoegen in de tekening. De lijn volgt dan niet meer het
    vaste patroon, dus hij wordt "zelf vormgeven" met de opbouw zoals hij was (maakVrij),
    en alles wat op een positie of naad zit schuift mee (schuifIndices). */
@@ -543,7 +569,7 @@ function maakVrij(lijn, ob){
     lijn.armaturen = ob.posities.filter(p => p.soort === 'module').map(p => p.i);
     lijn.patroon = 'vrij';
   } else if(!Array.isArray(lijn.armaturen)) lijn.armaturen = vrijeArmaturen(lijn, ob.n);
-  lijn.aantalBU = ob.n;
+  lijn.aantalBU = ob.buTotaal;   /* het budget in bouweenheden (een UO-positie telt 2) */
 }
 function schuifIndices(lijn, vanaf, delta){
   const schuif = i => i >= vanaf ? i + delta : i;
@@ -564,7 +590,7 @@ function verwijderPositie(lijn, ob, i){
   delete lijn.sensoren[i];
   if(lijn.tussen[i] != null){ if(i > 0 && lijn.tussen[i - 1] == null) lijn.tussen[i - 1] = lijn.tussen[i]; delete lijn.tussen[i]; }
   schuifIndices(lijn, i + 1, -1);
-  lijn.aantalBU = ob.n - 1;
+  lijn.aantalBU = ob.buTotaal - ob.posities[i].bu;
   return true;
 }
 /* een blindplaat achter positie s (s = ob.n - 1: achteraan); alleen als hij in de
@@ -573,7 +599,7 @@ function voegBlindToe(lijn, ob, s){
   if(!ob.n || ob.rest < UNIT || s < 0 || s >= ob.n) return false;
   maakVrij(lijn, ob);
   schuifIndices(lijn, s + 1, 1);
-  lijn.aantalBU = ob.n + 1;
+  lijn.aantalBU = ob.buTotaal + 1;
   return true;
 }
 function lijnOpbouw(lijn){
@@ -583,31 +609,42 @@ function lijnOpbouw(lijn){
   const L = lengteMm(lijn);
   const marge = lijn.margeNegeren ? 0 : MARGE_WAND;
   const alleTussen = Object.keys(lijn.tussen || {}).map(Number).filter(i => lijn.tussen[i] && tussenstuk(lijn.tussen[i])).sort((a, b) => a - b);
+  const basis = lijnModule(lijn);
+  const uo = !!(moduleVelden(basis || '') || {}).uo;
+  const modBU = uo ? 2 : 1;   /* een UO-module met zijn halve blindplaat is 2 BU */
   let tussen = alleTussen.slice(), n = 0;
   for(let k = 0; k < 10; k++){
     const vrijMm = L - koppen - tussen.length * DOORVOER;
-    /* wat past met de marge aan beide kanten; zonder marge alleen voor een bewust
-       aangeklikte blindplaat erbij (aantalBU), die dan de fout "minder dan 0,5 m" geeft */
-    const nMax = Math.floor((vrijMm - 2 * marge) / UNIT + 1e-9);
-    const nMaxZonder = Math.floor(vrijMm / UNIT + 1e-9);
-    n = nMax < 1 ? 0 : nMax - ((nMax - 1) % p);
-    if(pat.vrij && lijn.aantalBU != null && lijn.aantalBU >= 1) n = Math.max(0, Math.min(nMaxZonder, Math.round(lijn.aantalBU)));
+    /* het budget in bouweenheden: wat past met de marge aan beide kanten; zonder marge
+       alleen voor een bewust aangeklikte blindplaat erbij (aantalBU), die dan de fout
+       "minder dan 0,5 m" geeft */
+    const budget = Math.floor((vrijMm - 2 * marge) / UNIT + 1e-9);
+    const budgetZonder = Math.floor(vrijMm / UNIT + 1e-9);
+    if(pat.vrij){
+      const B = lijn.aantalBU != null && lijn.aantalBU >= 1 ? Math.max(0, Math.min(budgetZonder, Math.round(lijn.aantalBU))) : budget;
+      n = telPosities(B, modBU, Array.isArray(lijn.armaturen) ? lijn.armaturen : null);
+    } else {
+      /* k herhalingen van het patroon plus de armatuur aan het einde: (p-1) blindplaten
+         en een armatuur per herhaling */
+      const kk = budget < modBU ? -1 : Math.floor((budget - modBU) / ((p - 1) + modBU));
+      n = kk < 0 ? 0 : p * kk + 1;
+    }
     const past = tussen.filter(i => i < n - 1);
     if(past.length === tussen.length) break;
     tussen = past;
   }
-  const uit = {n, p, koppen, marge, lengteBeschikbaar:L, posities:[], tussen:[], profielen:[], montagepunten:0, montagePlekken:[], lengteMm:0, rest:0, speling:0, begin:0, fout:''};
+  const uit = {n, p, koppen, marge, uo, modBU, buTotaal:0, lengteBeschikbaar:L, posities:[], tussen:[], profielen:[], montagepunten:0, montagePlekken:[], lengteMm:0, rest:0, speling:0, begin:0, fout:''};
   if(!L){ uit.fout = 'Vul de beschikbare lengte in.'; return uit; }
-  if(!n){ uit.fout = 'Te kort voor een armatuur: minstens ' + mTekst(koppen + UNIT + 2 * marge) + ' m muur tot muur' + (marge ? ' (met 0,5 m vrij aan beide kanten)' : '') + '.'; return uit; }
+  if(!n){ uit.fout = 'Te kort voor een armatuur: minstens ' + mTekst(koppen + modBU * UNIT + 2 * marge) + ' m muur tot muur' + (marge ? ' (met 0,5 m vrij aan beide kanten)' : '') + '.'; return uit; }
 
-  const basis = lijnModule(lijn);
   const nood = noodCode(basis);
   const bp = BLINDPLATEN.find(b => b.id === lijn.blindplaat) || BLINDPLATEN[0];
   const vrij = pat.vrij ? vrijeArmaturen(lijn, n) : null;
   let x = aan.kop ? KOP : 0;
   for(let i = 0; i < n; i++){
     const isModule = vrij ? vrij.includes(i) : i % p === 0;
-    const pos = {i, van:x, mm:UNIT, soort:isModule ? 'module' : 'blind', nood:false, sensor:null, code:null};
+    const bu = isModule ? modBU : 1;
+    const pos = {i, van:x, mm:bu * UNIT, bu, uo:isModule && uo, soort:isModule ? 'module' : 'blind', nood:false, sensor:null, code:null};
     if(isModule){
       pos.nood = (lijn.nood || []).includes(i) && !!nood;
       pos.noodGevraagd = (lijn.nood || []).includes(i);
@@ -621,7 +658,8 @@ function lijnOpbouw(lijn){
       pos.code = s ? s.code : bp.code;
     }
     uit.posities.push(pos);
-    x += UNIT;
+    uit.buTotaal += bu;
+    x += pos.mm;
     if(tussen.includes(i)){
       const t = tussenstuk(lijn.tussen[i]);
       uit.tussen.push({i, van:x, mm:DOORVOER, soort:t.id, code:t.code, naam:t.naam, kort:t.kort});
@@ -643,7 +681,7 @@ function lijnOpbouw(lijn){
   let start = aan.kop ? KOP : 0, k = 0;
   const stukken = [];
   for(let i = 0; i < n; i++){
-    k++;
+    k += uit.posities[i].bu;
     const t = uit.tussen.find(t => t.i === i);
     if(t || i === n - 1){ stukken.push({van:start, bu:k}); k = 0; start = t ? t.van + DOORVOER : start; }
   }
@@ -681,14 +719,14 @@ function lijnArtikelen(lijn, ob){
   plus(aan.begin, 1); plus(aan.eind, 1);
   if(lijn.doorlussen) plus(DOORLUS, 1);
   ob.tussen.forEach(t => plus(t.code, 1));
-  ob.posities.forEach(pos => plus(pos.code, 1));
+  ob.posities.forEach(pos => { plus(pos.code, 1); if(pos.uo) plus(HALVE_BLINDPLAAT, 1); });
   const mo = montage(lijn.montage);
   const noodModules = ob.posities.filter(pos => pos.nood && pos.soort === 'module').length;
   /* het familieblad: bij modules met noodverlichting een extra montagekit vanwege het gewicht */
   plus(mo.set, ob.montagepunten + noodModules);
   if(mo.ketting && lijn.verstelbaar) plus(VERSTELBAAR, ob.montagepunten);
-  if(mo.pendel && lijn.damwand) plus(DAMWANDHAAK, ob.montagepunten);
-  return Object.values(tel);
+  if(mo.pendel && lijn.damwand) plus(damwandhaak(lijn.damwandType).code, ob.montagepunten);
+  return Object.values(tel).sort((a, b) => groepVolgorde(a.code, a.groep) - groepVolgorde(b.code, b.groep));
 }
 function groepVolgorde(code, groep){
   const gi = GROEPEN.findIndex(g => g[0] === groep);
@@ -1143,7 +1181,8 @@ function tekenLijn(){
   const mo = montage(lijn.montage), aan = aansluiting(lijn.aansluiting);
   const vinken = el('div', {class:'balk'});
   if(mo.ketting) vinken.appendChild(vink('Verstelbare bevestigingsklembeugel ketting (4 cm correctie)', lijn.verstelbaar, v => wijzig(() => { lijn.verstelbaar = v; })));
-  if(mo.pendel) vinken.appendChild(vink('Damwandhaak Ø 4,0 mm per montagepunt', lijn.damwand, v => wijzig(() => { lijn.damwand = v; })));
+  if(mo.pendel) vinken.appendChild(vink('Damwandhaak per montagepunt', lijn.damwand, v => wijzig(() => { lijn.damwand = v; })));
+  if(mo.pendel && lijn.damwand) vinken.appendChild(keuze('Damwandhaak', lijn.damwandType, DAMWANDHAKEN.map(d => [d.id, d.naam + ' (' + d.code + ')']), v => wijzig(() => { lijn.damwandType = v; })));
   vinken.appendChild(vink('Doorgelust vanuit de vorige lijn (elektro feed-out 1006390 erbij)', lijn.doorlussen, v => wijzig(() => { lijn.doorlussen = v; })));
   vinken.appendChild(vink('Minder dan 0,5 m vanaf de muur bewust toegestaan (de foutmelding negeren)', lijn.margeNegeren, v => wijzig(() => { lijn.margeNegeren = v; })));
   if(vinken.children.length) vak.appendChild(vinken);
@@ -1156,13 +1195,14 @@ function tekenLijn(){
   mr.appendChild(keuze('Bundel', lijn.module.bundel, mk.bundel.map(b => [b, BUNDEL_NAAM[b] || b]), v => wijzig(() => { lijn.module.bundel = v; lijn.module.code = ''; })));
   const vinkvak = el('div', {}, [el('label', {class:'vl', text:'Uitvoering'}),
     vink('Opaal', lijn.module.opaal, v => wijzig(() => { lijn.module.opaal = v; lijn.module.code = ''; })),
-    vink('HO (high output)', lijn.module.ho, v => wijzig(() => { lijn.module.ho = v; lijn.module.code = ''; })),
+    vink('HO (high output)', lijn.module.ho, v => wijzig(() => { lijn.module.ho = v; if(v) lijn.module.uo = false; lijn.module.code = ''; })),
+    vink('UO (2039 mm, met halve blindplaat)', lijn.module.uo, v => wijzig(() => { lijn.module.uo = v; if(v) lijn.module.ho = false; lijn.module.code = ''; })),
     vink('DALI', lijn.module.dali, v => wijzig(() => { lijn.module.dali = v; lijn.module.code = ''; })),
   ]);
   mr.appendChild(vinkvak);
   mr.appendChild(tekst('Of typ een code uit de lijst', lijn.module.code, v => wijzigLicht(() => {
     lijn.module.code = v; const f = moduleVelden(v);
-    if(f && artikel(v.trim().toUpperCase())) Object.assign(lijn.module, {kelvin:f.kelvin, bundel:f.bundel, opaal:f.opaal, dali:f.dali, ho:f.ho});
+    if(f && artikel(v.trim().toUpperCase())) Object.assign(lijn.module, {kelvin:f.kelvin, bundel:f.bundel, opaal:f.opaal, dali:f.dali, ho:f.ho, uo:f.uo});
     const oud = sec.querySelector('.modulenoot'); if(oud) oud.replaceWith(moduleNoot(lijn));
     vernieuwTekening(lijn);
   }), {placeholder:'bijv. 40120-L-HO'}));
@@ -1237,7 +1277,7 @@ function tekenSectie(lijn){
     const sens = ob.posities.filter(p => p.sensor).length;
     const profTxt = (() => { const t = {}; ob.profielen.forEach(p => { t[p.bu] = (t[p.bu] || 0) + 1; }); return Object.keys(t).sort((a, b) => b - a).map(bu => t[bu] + ' × ' + bu + ' BU').join(', '); })();
     const u = el('div', {class:'uitkomst', style:'margin-top:12px'}, [
-      el('div', {}, [el('b', {text:ob.n + ' BU'}), el('span', {text:'lijn van ' + mTekst(ob.lengteMm) + ' m, speling ' + mTekst(ob.speling) + ' m aan elke kant'})]),
+      el('div', {}, [el('b', {text:ob.buTotaal + ' BU'}), el('span', {text:'lijn van ' + mTekst(ob.lengteMm) + ' m, speling ' + mTekst(ob.speling) + ' m aan elke kant' + (ob.uo ? '; UO: elke armatuur 2039 mm met een halve blindplaat erachter' : '')})]),
       el('div', {}, [el('b', {text:String(modules)}), el('span', {text:'armaturen' + (noodN ? ', waarvan ' + noodN + ' met nood' : '')})]),
       el('div', {}, [el('b', {text:String(blind + sens + noodB)}), el('span', {text:'blindplaten' + (noodB ? ', waarvan ' + noodB + ' met nood (Maximus)' : '') + (sens ? (noodB ? ' en ' : ', waarvan ') + sens + ' met sensor' : '')})]),
       el('div', {}, [el('b', {text:String(ob.profielen.length)}), el('span', {text:'draagprofielen: ' + profTxt})]),
@@ -1265,6 +1305,7 @@ function lijnSvg(ob, vrij){
   /* de schaal op de maat muur tot muur, zodat de muren en de speling meetekenen */
   const sc = Math.min((SVG_B - 20) / ob.lengteBeschikbaar, SVG_BU_MAX / UNIT);
   const stap = nummerStap(UNIT * sc, 24);
+  const stapMaat = nummerStap(UNIT * sc, 46);   /* een maat als "12,974" is breder dan een nummer */
   const X = (rij, mm) => 10 + (ob.begin + mm - rij.van) * sc;
   const xMuur0 = 10, xMuur1 = 10 + ob.lengteBeschikbaar * sc;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -1288,8 +1329,11 @@ function lijnSvg(ob, vrij){
            + '<rect class="vlak" x="' + x + '" y="' + yBar + '" width="' + w + '" height="' + hBar + '" rx="3"/>'
            + (toonNummer(p.i, ob.n, stap) ? '<text class="nr" x="' + (x + w / 2) + '" y="' + (yBar - 6) + '" text-anchor="middle">' + (p.i + 1) + '</text>' : '');
         if(p.soort === 'module'){
-          s += '<rect x="' + (x + 6) + '" y="' + (yBar + 14) + '" width="' + (w - 12) + '" height="6" rx="2" fill="#F2C94C"/>';
-          if(p.nood) s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
+          /* een UO-module vult 2039 mm van zijn positie van 2 BU; de rest is zijn halve blindplaat */
+          const wm = p.uo ? UO_MM * sc : w;
+          if(p.uo) s += '<rect class="halfplaat" x="' + (x + wm) + '" y="' + yBar + '" width="' + (w - wm) + '" height="' + hBar + '" rx="3"/>';
+          s += '<rect x="' + (x + 6) + '" y="' + (yBar + 14) + '" width="' + (wm - 12) + '" height="6" rx="2" fill="#F2C94C"/>';
+          if(p.nood) s += '<circle cx="' + (x + wm / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + wm / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
         } else if(p.nood){
           s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
         } else if(p.sensor){
@@ -1342,7 +1386,7 @@ function lijnSvg(ob, vrij){
     s += '<line x1="' + xMuur0 + '" y1="' + yT + '" x2="' + xMuur1 + '" y2="' + yT + '" stroke="#8FA0B8" stroke-width="1"/>';
     /* het begin en het einde van de lijn op een tweede regel: 0,5 en 0,75 (de invoer
        van 25 cm) zouden anders over elkaar vallen */
-    maatpunten(ob, stap).forEach(mp => {
+    maatpunten(ob, stapMaat).forEach(mp => {
       const x = xMuur0 + mp.mm * sc, laag = mp.soort === 'begin' || mp.soort === 'eind';
       s += '<line x1="' + x + '" y1="' + (yT - 4) + '" x2="' + x + '" y2="' + (yT + (laag ? 18 : 4)) + '" stroke="#5A6B84" stroke-width="1"/>'
          + '<text class="maatcijfer" x="' + x + '" y="' + (yT + (laag ? 29 : 15)) + '" text-anchor="middle">' + mTekst(mp.mm) + '</text>';
@@ -1590,6 +1634,7 @@ async function buildPdf(){
     /* de schaal op de maat muur tot muur: de muren en de speling tekenen mee */
     const sc = Math.min((boxW - 12) / ob.lengteBeschikbaar, PDF_BU_MAX / UNIT);
     const stap = nummerStap(UNIT * sc, 14);
+    const stapMaat = nummerStap(UNIT * sc, 26);
     const X = (rij, mm) => Mg + 6 + (ob.begin + mm - rij.van) * sc;
     const xMuur0 = Mg + 6, xMuur1 = Mg + 6 + ob.lengteBeschikbaar * sc;
     const hoog = rijen.length * RIJ_H + 10;
@@ -1606,10 +1651,12 @@ async function buildPdf(){
           text(e.soort === 'kop' ? x : x + w, yBar + hBar + 2, 5.5, e.naam, {color:C.grey, align:e.soort === 'kop' ? 'left' : 'right'});
         } else if(e.soort === 'pos'){
           const p = e.pos;
-          rect(x, yBar, w, hBar, p.soort === 'module' ? '#FFF3C4' : '#E3E8EF', C.hoofd, 0.7);
-          if(toonNummer(p.i, ob.n, stap)) text(x + w / 2, yBar - 8, 6, String(p.i + 1), {bold:true, color:C.grey, align:'center'});
-          if(p.soort === 'module') rect(x + 3, yBar + 7, w - 6, 4, '#F2C94C');
-          if(p.nood){ circle(x + w / 2, yBar + hBar / 2, 5, '#22935F'); text(x + w / 2, yBar + hBar / 2 - 3, 5.5, 'N', {bold:true, color:C.wit, align:'center'}); }
+          const wm = p.uo ? UO_MM * sc : w;   /* een UO-module met zijn halve blindplaat erachter */
+          rect(x, yBar, wm, hBar, p.soort === 'module' ? '#FFF3C4' : '#E3E8EF', C.hoofd, 0.7);
+          if(p.uo) rect(x + wm, yBar, w - wm, hBar, '#E3E8EF', C.hoofd, 0.7);
+          if(toonNummer(p.i, ob.n, stap)) text(x + wm / 2, yBar - 8, 6, String(p.i + 1), {bold:true, color:C.grey, align:'center'});
+          if(p.soort === 'module') rect(x + 3, yBar + 7, wm - 6, 4, '#F2C94C');
+          if(p.nood){ circle(x + wm / 2, yBar + hBar / 2, 5, '#22935F'); text(x + wm / 2, yBar + hBar / 2 - 3, 5.5, 'N', {bold:true, color:C.wit, align:'center'}); }
           else if(p.sensor){
             circle(x + w / 2, yBar + hBar / 2, 5.5, p.sensor.dali ? '#2C72BA' : '#26365E');
             text(x + w / 2, yBar + hBar / 2 - 2.6, 4.6, p.sensor.kort, {bold:true, color:C.wit, align:'center'});
@@ -1636,7 +1683,7 @@ async function buildPdf(){
       const yT = yM + 10;
       line(xMuur0, yT, xMuur1, yT, 0.5, C.mount);
       /* het begin en het einde van de lijn op een tweede regel, anders vallen 0,5 en 0,75 over elkaar */
-      maatpunten(ob, stap).forEach(mp => {
+      maatpunten(ob, stapMaat).forEach(mp => {
         const x = xMuur0 + mp.mm * sc, laag = mp.soort === 'begin' || mp.soort === 'eind';
         line(x, yT - 2.5, x, yT + (laag ? 10 : 2.5), 0.5, C.grey);
         text(x, yT + (laag ? 11.5 : 4), 4.8, mTekst(mp.mm), {color:C.grey, align:'center'});
@@ -1661,7 +1708,7 @@ async function buildPdf(){
       const noodB = ob.posities.filter(p => p.nood && p.soort === 'blind').length;
       const sens = ob.posities.filter(p => p.sensor).length, blind = ob.posities.filter(p => p.soort === 'blind').length;
       const blindTxt = [noodB ? noodB + ' met nood' : '', sens ? sens + ' met sensor' : ''].filter(Boolean).join(', ');
-      para((keer > 1 ? keer + ' identieke lijnen.   ' : '') + ob.n + ' BU, lijn van ' + mTekst(ob.lengteMm) + ' m tussen muren van ' + mTekst(ob.lengteBeschikbaar) + ' m; speling ' + mTekst(ob.speling) + ' m aan elke kant'
+      para((keer > 1 ? keer + ' identieke lijnen.   ' : '') + ob.buTotaal + ' BU, lijn van ' + mTekst(ob.lengteMm) + ' m tussen muren van ' + mTekst(ob.lengteBeschikbaar) + ' m; speling ' + mTekst(ob.speling) + ' m aan elke kant'
         + (ob.speling < MARGE_WAND - 1 ? ' (minder dan ' + mTekst(MARGE_WAND) + ' m, bewust toegestaan)' : '')
         + '   ·   ' + patroon(lijn.patroon).naam.toLowerCase() + '   ·   ' + modules + ' armaturen' + (noodN ? ' (' + noodN + ' met nood)' : '')
         + ', ' + blind + ' blindplaten' + (blindTxt ? ' (' + blindTxt + ')' : '') + '.', 8.5, C.tekst);
@@ -1670,7 +1717,7 @@ async function buildPdf(){
       para('Montage: ' + mo.naam.toLowerCase() + ' — ' + ob.montagepunten + ' montagepunten, minstens een per 2 m, gelijk verdeeld over ' + mTekst(ob.lengteMm) + ' m'
         + (noodN ? '; bij elke module met nood een extra montageset vanwege het gewicht' : '')
         + (mo.ketting && lijn.verstelbaar ? '; per punt een verstelbare bevestigingsklembeugel' : '')
-        + (mo.pendel && lijn.damwand ? '; per punt een damwandhaak' : '') + '.', 8.5, C.tekst);
+        + (mo.pendel && lijn.damwand ? '; per punt een damwandhaak ' + damwandhaak(lijn.damwandType).naam : '') + '.', 8.5, C.tekst);
       para('Aansluiting: ' + aansluiting(lijn.aansluiting).naam.toLowerCase() + (lijn.doorlussen ? '. Doorgelust vanuit de vorige lijn (elektro feed-out)' : '') + '. De maten onder de tekening zijn gemeten vanaf de muur aan de kant van de invoer: het begin van de lijn, het begin van elke positie met een nummer, de tussenstukken en het einde; de profielen liggen in de getekende volgorde.', 8, C.grey);
 
       /* de legenda */
