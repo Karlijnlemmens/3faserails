@@ -23,7 +23,8 @@ blindplaten, sensoren_nood); `controleer-suite.mjs` checks the fingerprint. `art
 is the one lookup; a code that is not in it does not exist for the tool. The product
 rules sit as constants at the top of the script: `UNIT`, `KOP` (25 cm of profile that
 the invoer and the afdekking bring), `DOORVOER` (54 cm for a doorvoerstuk or
-middenvoeding), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
+middenvoeding), `MARGE_WAND` (0,5 m free from the wall at both ends; the available length is wall to
+wall), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
 or zelfbouw), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERSTELBAAR`
 and `DAMWANDHAAK`, `BLINDPLATEN`, `NOOD_BLINDPLAAT` (blindplaat + Maximus, the emergency luminaire on a
 blind plate), `SENSOREN` (blindplaat + Esylux Basic / Esylux DUO DALI / Esylux Slave, and the BEG
@@ -61,9 +62,14 @@ was dragged in: `nood` (position indices), `sensoren` (index → sensor id), `tu
 
 **The derivation** is `lijnOpbouw(lijn)` — pure, cut out and tested by
 `tools/controleer-logica.mjs`:
-- `n` = the number of BU that fits: `floor((lengte − koppen − tussenstukken × 540) / 1528)`,
+- `n` = the number of BU that fits: `floor((lengte − 2 × marge − koppen − tussenstukken × 540) / 1528)`
+  with `marge` = `MARGE_WAND` unless the line's `margeNegeren` is ticked,
   then lowered until `n ≡ 1 (mod patroonlengte)`, because **both ends are always an
-  armature**. The **free pattern** (`vrij`) takes everything that fits and fills it with
+  armature**. The line sits in the middle: `rest` is what is left wall to wall,
+  `speling` (= `begin`) half of it, the distance from the wall to the invoer. Only a
+  blind plate dragged in on purpose (`aantalBU`, free pattern) may go beyond the margin,
+  up to what fits without it — and then the line gets the fout "minder dan 0,5 m vanaf
+  de muur" until "bewust toegestaan" is ticked (a let-op then). The **free pattern** (`vrij`) takes everything that fits and fills it with
   blind plates; `vrijeArmaturen(lijn, n)` says which positions are an armature: the ones
   in `lijn.armaturen`, or the two ends while that is still `null`. A tussenstuk whose
   seam no longer exists after that drops out (iterated).
@@ -294,7 +300,22 @@ as armatures but left out of the list, and the export alert said the line "komt 
 het boek" while it did. `lijnTelt()` closes that: a line with a `fout` is out of the
 list, the room pages and the installation overview alike, the alert text is true
 again, and the export refuses when no line counts. Three proofs, one made red on
-purpose. The other findings (no wall margin, no per-line parts, no dimensions from the
+purpose.
+
+**The wall margin** (7-12-2026, the user: "ik wil dat hij aan beide kanten minimaal
+0,5 meter vanaf de muur zit, anders geeft hij een foutmelding; deze mag genegeerd
+worden maar enkel als dit actief wordt aangegeven"). Until then the tool filled the
+available length to the millimetre: the workbook example sat at 38,7 m used of 38,7 m
+available, with no clearance and no warning, which is how a client's dimension that
+is a few centimetres off ends in a line that does not fit. Now the available length is
+wall to wall, the tool keeps 0,5 m free at both ends and centres the line, the screen
+and the PDF say the speling per side, and a line that gets closer (a blind plate
+dragged into the margin, or a saved project from before) is a fout that keeps it out
+of the book until the tick "minder dan 0,5 m vanaf de muur bewust toegestaan" is set,
+which turns it into a let-op that the PDF prints with the line. The demo and the
+workbook proofs: the demo lines are 39,7 and 25,95 m now (the same 25 and 16 BU, with
+exactly 0,5 m per side), the proofs from before the margin run with the tick on, as
+the workbook did. Eight proofs, one made red on purpose. The other findings (no wall margin, no per-line parts, no dimensions from the
 wall, a new line copying the length, no version on the book) follow in the next
 entries.
 

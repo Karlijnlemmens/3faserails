@@ -58,8 +58,10 @@ noodvariant van de module) of op een blindplaat (blindplaat + Maximus) en een
 sensor (Esylux Basic, Esylux DUO DALI, Esylux Slave, BEG Master / Master DALI-2 /
 Slave voor grote hoogte) op een blindplaat, en een fase-onderbreking of middenvoeding tussen twee posities.
 
-De tool leidt af: het aantal BU dat in de lengte past (aan beide uiteinden altijd
-een armatuur, dus het aantal is 1 modulo de patroonlengte), de werkelijke lengte
+De tool leidt af: het aantal BU dat in de lengte past, met aan beide kanten
+0,5 m vrij van de muur (minder is een fout, alleen met een bewust vinkje toe te
+staan; aan beide uiteinden altijd een armatuur, dus het aantal is 1 modulo de
+patroonlengte), de werkelijke lengte
 en wat er overblijft, de verdeling in profielen van 3 → 2 → 1 BU per stuk tussen de
 onderbrekingen, de artikelcodes van modules met en zonder nood, de blindplaten,
 de montagepunten (minstens één per 2 m, dus ⌈lengte / 2⌉ + 1) en het

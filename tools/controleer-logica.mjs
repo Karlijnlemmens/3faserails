@@ -3215,7 +3215,7 @@ function is(wat, gekregen, verwacht){
   globalThis.__lichtlijnData = venster.LICHTLIJN_DATA;
   const m = await laadUit('lichtlijn.html',
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
-     'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS',
+     'VERSTELBAAR', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS', 'MARGE_WAND',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
@@ -3223,6 +3223,10 @@ function is(wat, gekregen, verwacht){
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
+  /* Sinds 7-12-2026 houdt de tool 0,5 m vrij van de muur aan beide kanten. Het werkboek
+     en de proeven van daarvoor rekenen zonder die marge: zij zetten het vinkje "bewust
+     toegestaan"; de marge zelf heeft eigen proeven onderaan dit blok. */
+  const ZONDER_MARGE = {margeNegeren:true};
   /* de draagprofielen in de schermtekening heten naar hun lengte in units (de gebruiker, 2 december 2026) */
   is('draagprofiel in units: 4584 = 3 units, 3056 = 2 units, 1528 = 1 unit', [4584, 3056, 1528].map(m.unitsTekst), ['3 units', '2 units', '1 unit']);
 
@@ -3231,9 +3235,9 @@ function is(wat, gekregen, verwacht){
      lijn L3 van 16 BU met 40120-O-L op een armatuur per twee blindplaten en drie Maximus;
      ketting 2 m met verstelbare beugel en damwandhaak. */
   const ruimtes = [{id:'ra', naam:'A'}, {id:'rb', naam:'B'}];
-  const lijnA = Object.assign(m.leegLijn(), {ruimte:'ra', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true,
+  const lijnA = Object.assign(m.leegLijn(), ZONDER_MARGE, {ruimte:'ra', aantal:2, lengte:'38,7', patroon:'half', montage:'ketting2', verstelbaar:true, damwand:true,
     module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}, nood:[3, 11, 19]});
-  const lijnB = Object.assign(m.leegLijn(), {ruimte:'rb', aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true,
+  const lijnB = Object.assign(m.leegLijn(), ZONDER_MARGE, {ruimte:'rb', aantal:1, lengte:'24,95', patroon:'derde', montage:'ketting2', verstelbaar:true, damwand:true,
     module:{kelvin:'40', bundel:'120', opaal:true, dali:false, ho:false, code:''}, nood:[1, 7, 13]});
   const A = m.lijnOpbouw(lijnA), B = m.lijnOpbouw(lijnB);
   const tel = (ob, f) => ob.posities.filter(f).length;
@@ -3261,7 +3265,7 @@ function is(wat, gekregen, verwacht){
 
   /* ruimtes en de doorlopende nummering: bedrijfshal 1 lijn 1 t/m 4, bedrijfshal 2 lijn 5 t/m 11 */
   const hal = [{id:'h1', naam:'Bedrijfshal 1'}, {id:'h2', naam:''}];
-  const l = (id, ruimte, aantal) => Object.assign(m.leegLijn(), {id, ruimte, aantal, lengte:'10'});
+  const l = (id, ruimte, aantal) => Object.assign(m.leegLijn(), ZONDER_MARGE, {id, ruimte, aantal, lengte:'10'});
   const halLijnen = [l('a', 'h1', 1), l('b', 'h2', 7), l('c', 'h1', 1), l('d', 'h1', 2), l('e', 'onbekend', 1)];
   const nrs = m.lijnNummers(halLijnen, hal);
   is('nummering per ruimte in volgorde van de ruimtes, daarbinnen van het project; aantal telt mee',
@@ -3277,7 +3281,7 @@ function is(wat, gekregen, verwacht){
   is('check: BU profielen = BU modules + blindplaten', [buProf(A), buProf(B)], [A.posities.length, B.posities.length]);
 
   /* ---- de regels ---- */
-  const ob = (l, extra) => m.lijnOpbouw(Object.assign(m.leegLijn(), l, extra || {}));
+  const ob = (l, extra) => m.lijnOpbouw(Object.assign(m.leegLijn(), ZONDER_MARGE, l, extra || {}));
   is('aan beide uiteinden een armatuur: om en om is oneven (24 BU beschikbaar -> 23)', ob({lengte:'37,2', patroon:'half'}).n, 23);
   is('1 op 2: 1 modulo 3 (24 BU -> 22; 25 -> 25)', [ob({lengte:'37,2', patroon:'derde'}).n, ob({lengte:'38,7', patroon:'derde'}).n], [22, 25]);
   is('1 op 3: 1 modulo 4 (25 BU -> 25; 24 -> 21)', [ob({lengte:'38,7', patroon:'kwart'}).n, ob({lengte:'37,2', patroon:'kwart'}).n], [25, 21]);
@@ -3288,14 +3292,14 @@ function is(wat, gekregen, verwacht){
   is('vrij: 24 BU passen allemaal (geen modulo), uiteinden armatuur, de rest blindplaat', soorten(ob({lengte:'37,2', patroon:'vrij'})), 'm' + 'b'.repeat(22) + 'm');
   is('vrij: de aangeklikte posities zijn armatuur, ook als een uiteinde eraf gaat', soorten(ob({lengte:'10', patroon:'vrij', armaturen:[1, 4]})), 'bmbbmb');
   is('vrij: een aangeklikte positie voorbij de lijn telt niet', soorten(ob({lengte:'10', patroon:'vrij', armaturen:[0, 9]})), 'mbbbbb');
-  is('vrij: alles blindplaat mag, met een waarschuwing', [soorten(ob({lengte:'10', patroon:'vrij', armaturen:[]})), m.lijnMeldingen(Object.assign(m.leegLijn(), {lengte:'10', patroon:'vrij', armaturen:[]})).some(x => /Geen armatuur/.test(x.tekst))], ['bbbbbb', true]);
+  is('vrij: alles blindplaat mag, met een waarschuwing', [soorten(ob({lengte:'10', patroon:'vrij', armaturen:[]})), m.lijnMeldingen(Object.assign(m.leegLijn(), ZONDER_MARGE, {lengte:'10', patroon:'vrij', armaturen:[]})).some(x => /Geen armatuur/.test(x.tekst))], ['bbbbbb', true]);
   is('vrij: een lijn van een BU is een armatuur', m.vrijeArmaturen({armaturen:null}, 1), [0]);
   is('een vast patroon negeert de aangeklikte armaturen', soorten(ob({lengte:'10', patroon:'half', armaturen:[1]})), 'mbmbm');
   is('te kort, of geen lengte: n = 0 met een reden', [ob({lengte:'1,5'}).n, !!ob({lengte:'1,5'}).fout, ob({lengte:''}).n, !!ob({lengte:''}).fout], [0, true, 0, true]);
   is('zelfbouw: geen 2 x 25 cm, dus 25 BU in 38,2 m', [ob({lengte:'38,2', aansluiting:'zelfbouw'}).n, ob({lengte:'38,2'}).n], [25, 23]);
-  const zb = Object.assign(m.leegLijn(), {lengte:'10', aansluiting:'zelfbouw', doorlussen:true});
+  const zb = Object.assign(m.leegLijn(), ZONDER_MARGE, {lengte:'10', aansluiting:'zelfbouw', doorlussen:true});
   is('zelfbouw: feed-in, afsluitkap en bij doorlussen de feed-out', m.lijnArtikelen(zb).filter(a => a.groep === 'elektrisch').map(a => a.code).sort(), ['1006376', '1006390', '1006406']);
-  is('plug & play: invoer en afdekking', m.lijnArtikelen(Object.assign(m.leegLijn(), {lengte:'10'})).filter(a => a.groep === 'elektrisch').map(a => a.code).sort(), ['1027715', '1027722']);
+  is('plug & play: invoer en afdekking', m.lijnArtikelen(Object.assign(m.leegLijn(), ZONDER_MARGE, {lengte:'10'})).filter(a => a.groep === 'elektrisch').map(a => a.code).sort(), ['1027715', '1027722']);
 
   /* nood: de module wordt zijn noodvariant, -N waar die bestaat en -NA bij de HO-modules */
   is('noodvariant: -N, bij HO -NA, en niets als hij er niet is', [m.noodCode('40120-O-L'), m.noodCode('40120-L-HO'), m.noodCode('40120-L-DA'), m.noodCode('bestaat-niet')],
@@ -3304,7 +3308,7 @@ function is(wat, gekregen, verwacht){
   is('nood op positie 1 en 25 maakt de module zijn noodvariant; op een blindplaat (2) de blindplaat + Maximus', metNood.posities.filter(p => p.nood).map(p => [p.i, p.code]), [[0, '40120-L-HO-NA'], [1, '1005065-M'], [24, '40120-L-HO-NA']]);
   is('de andere modules houden de gewone code', metNood.posities[2].code, '40120-L-HO');
   is('nood en sensor op dezelfde blindplaat: nood gaat voor', ob({lengte:'10', nood:[1], sensoren:{1:'EB'}}).posities[1].code, '1005065-M');
-  const noodArt = m.lijnArtikelen(Object.assign(m.leegLijn(), {lengte:'38,7', patroon:'half', nood:[0, 24], montage:'opbouw', module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}}));
+  const noodArt = m.lijnArtikelen(Object.assign(m.leegLijn(), ZONDER_MARGE, {lengte:'38,7', patroon:'half', nood:[0, 24], montage:'opbouw', module:{kelvin:'40', bundel:'120', opaal:false, dali:false, ho:true, code:''}}));
   const noodAantal = code => (noodArt.find(a => a.code === code) || {}).aantal || 0;
   is('bestellijst: 11 gewone en 2 noodmodules, en per noodmodule een extra montageset (familieblad)', [noodAantal('40120-L-HO'), noodAantal('40120-L-HO-NA'), noodAantal('1006413')], [11, 2, 23]);
 
@@ -3325,10 +3329,10 @@ function is(wat, gekregen, verwacht){
   is('modulecode uit de keuzes', [m.moduleCode({kelvin:'40', bundel:'120', opaal:false, dali:true, ho:true}), m.moduleCode({kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false})],
     ['40120-L-DA-HO', null]);
   is('modulecode terug naar velden', m.moduleVelden('65120-O-L-DA-HO-NA'), {kelvin:'65', bundel:'120', opaal:true, dali:true, ho:true, nood:'NA'});
-  is('een zelf getypte code wint, maar alleen uit de lijst', [m.lijnModule(Object.assign(m.leegLijn(), {module:{code:' 4090-l-da '}})), m.lijnModule(Object.assign(m.leegLijn(), {module:{code:'4090-X'}}))], ['4090-L-DA', null]);
+  is('een zelf getypte code wint, maar alleen uit de lijst', [m.lijnModule(Object.assign(m.leegLijn(), ZONDER_MARGE, {module:{code:' 4090-l-da '}})), m.lijnModule(Object.assign(m.leegLijn(), ZONDER_MARGE, {module:{code:'4090-X'}}))], ['4090-L-DA', null]);
 
   /* de meldingen */
-  const meld = (l, extra) => m.lijnMeldingen(Object.assign(m.leegLijn(), l, extra || {})).map(x => x.soort + ':' + x.tekst.slice(0, 80));
+  const meld = (l, extra) => m.lijnMeldingen(Object.assign(m.leegLijn(), ZONDER_MARGE, l, extra || {})).map(x => x.soort + ':' + x.tekst.slice(0, 80));
   is('boven de 50 m zonder middenvoeding: let op; met middenvoeding niet', [meld({lengte:'60'}).some(x => /middenvoeding/.test(x)), meld({lengte:'60', tussen:{10:'midden'}}).some(x => /middenvoeding/.test(x))], [true, false]);
   is('13 armaturen op een sensor: meer dan 10 per sensor', meld({lengte:'38,7', sensoren:{1:'EB'}}).some(x => /^letop:13 modules/.test(x)), true);
   is('de Maximus is geen sensor: geen sensormelding bij nood op blindplaten', meld({lengte:'38,7', nood:[1, 3, 5]}).some(x => /sensor/.test(x)), false);
@@ -3342,7 +3346,7 @@ function is(wat, gekregen, verwacht){
   /* Een lijn met zo'n fout telt nergens mee (7-12-2026, na de terugkoppeling van een
      installateur: de lijst mag nooit anders zijn dan de tekening). Eerst werd hij wel
      getekend (16 armaturen) maar stonden zijn modules niet in de lijst. */
-  const onbekend = Object.assign(m.leegLijn(), {ruimte:'ra', lengte:'38,7', module:{kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false, code:''}});
+  const onbekend = Object.assign(m.leegLijn(), ZONDER_MARGE, {ruimte:'ra', lengte:'38,7', module:{kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false, code:''}});
   is('onbekende module: de lijn tekent wel 13 armaturen, maar telt niet', [m.lijnOpbouw(onbekend).posities.filter(p => p.soort === 'module').length, m.lijnTelt(onbekend)], [13, false]);
   is('en komt dan ook niet in de bestellijst of per ruimte', [m.projectArtikelen([onbekend], ruimtes).totaal.length, m.projectArtikelen([onbekend], ruimtes).ruimtes.length], [0, 0]);
   is('een lijn zonder lengte telt niet, een gewone wel', [m.lijnTelt(m.leegLijn()), m.lijnTelt(lijnA)], [false, true]);
@@ -3356,8 +3360,8 @@ function is(wat, gekregen, verwacht){
   is('wordt een BU smal, dan elk vijfde nummer plus het eerste en het laatste', [m.nummerStap(30, 24), m.nummerStap(20, 24), [0, 1, 4, 9, 24, 23].map(i => m.toonNummer(i, 25, 5))], [1, 5, [true, false, true, true, true, false]]);
   /* doorlussen (de binnendienst, 1-12-2026): lijn 1 -> 2 -> 3 aan elkaar, dan alleen voor
      lijn 2 en 3 de elektro feed-out 1006390, bij elke aansluiting, en verder niets */
-  const keten = [Object.assign(m.leegLijn(), {id:'k1', ruimte:'r', lengte:'10'}), Object.assign(m.leegLijn(), {id:'k2', ruimte:'r', lengte:'10', doorlussen:true}),
-                 Object.assign(m.leegLijn(), {id:'k3', ruimte:'r', lengte:'10', doorlussen:true, aansluiting:'zelfbouw'})];
+  const keten = [Object.assign(m.leegLijn(), ZONDER_MARGE, {id:'k1', ruimte:'r', lengte:'10'}), Object.assign(m.leegLijn(), ZONDER_MARGE, {id:'k2', ruimte:'r', lengte:'10', doorlussen:true}),
+                 Object.assign(m.leegLijn(), ZONDER_MARGE, {id:'k3', ruimte:'r', lengte:'10', doorlussen:true, aansluiting:'zelfbouw'})];
   const ketenTotaal = m.projectArtikelen(keten, [{id:'r', naam:'Hal'}]).totaal;
   is('lijn 1, 2 en 3 aan elkaar: twee keer de feed-out, en de aansluitingen van elke lijn blijven',
     ['1006390', '1027715', '1027722', '1006376', '1006406'].map(c => (ketenTotaal.find(a => a.code === c) || {}).aantal || 0), [2, 2, 2, 1, 1]);
@@ -3366,20 +3370,39 @@ function is(wat, gekregen, verwacht){
 
   /* een blindplaat eruit of erbij (de gebruiker, 1-12-2026): de lijn wordt "zelf vormgeven"
      met de opbouw zoals hij was, en alles schuift mee */
-  const bl = Object.assign(m.leegLijn(), {lengte:'38,7', patroon:'half', nood:[4], sensoren:{3:'BM'}, tussen:{12:'midden'}});
+  const bl = Object.assign(m.leegLijn(), ZONDER_MARGE, {lengte:'38,7', patroon:'half', nood:[4], sensoren:{3:'BM'}, tussen:{12:'midden'}});
   let blOb = m.lijnOpbouw(bl);
   is('blindplaat 2 eruit: 22 BU (23 met de middenvoeding), vrij patroon, de armaturen op hun oude plek min een', [m.verwijderPositie(bl, blOb, 1), bl.patroon, bl.aantalBU, soorten(m.lijnOpbouw(bl)).slice(0, 8)], [true, 'vrij', 22, 'mmbmbmbm']);
   is('nood, sensor en middenvoeding schuiven mee', [bl.nood, bl.sensoren, bl.tussen], [[3], {2:'BM'}, {11:'midden'}]);
   blOb = m.lijnOpbouw(bl);
   is('weghalen van de positie waar het tussenstuk achter zit: het tussenstuk schuift naar de naad ervoor', [m.verwijderPositie(bl, blOb, 11), bl.tussen, m.lijnOpbouw(bl).n], [true, {10:'midden'}, 21]);
-  const vol = Object.assign(m.leegLijn(), {lengte:'38,7', patroon:'half'});
+  const vol = Object.assign(m.leegLijn(), ZONDER_MARGE, {lengte:'38,7', patroon:'half'});
   is('erbij past alleen als er een BU over is: bij 38,7 m niet', m.voegBlindToe(vol, m.lijnOpbouw(vol), 0), false);
-  const ruim = Object.assign(m.leegLijn(), {lengte:'41', patroon:'half', nood:[2]});
+  const ruim = Object.assign(m.leegLijn(), ZONDER_MARGE, {lengte:'41', patroon:'half', nood:[2]});
   const ruimOb = m.lijnOpbouw(ruim);
   is('bij 41 m wel: 26 BU, blindplaat achter positie 1, de nood schuift op', [ruimOb.n, m.voegBlindToe(ruim, ruimOb, 0), m.lijnOpbouw(ruim).n, soorten(m.lijnOpbouw(ruim)).slice(0, 6), ruim.nood], [25, true, 26, 'mbbmbm', [3]]);
   is('achteraan erbij: achter de laatste positie', [m.voegBlindToe(ruim, m.lijnOpbouw(ruim), 25), m.lijnOpbouw(ruim).n, soorten(m.lijnOpbouw(ruim)).slice(-2)], [false, 26, 'bm']);
   is('weer alles wat past: aantalBU los', (ruim.aantalBU = null, m.lijnOpbouw(ruim).n), 26);
   is('een lijn die korter wordt neemt niet meer dan er past', (ruim.aantalBU = 26, ruim.lengte = '30', m.lijnOpbouw(ruim).n), 19);
+
+  /* ---- de wandmarge (de gebruiker, 7-12-2026): 0,5 m aan beide kanten ---- */
+  const met = (l) => Object.assign(m.leegLijn(), l);
+  const A2 = m.lijnOpbouw(met({lengte:'39,7', patroon:'half'}));
+  is('39,7 m muur tot muur: 25 BU, speling precies 0,5 m aan elke kant, geen fout', [A2.n, A2.speling, A2.begin, m.lijnMeldingen(met({lengte:'39,7', patroon:'half'})).some(x => x.soort === 'fout')], [25, 500, 500, false]);
+  const A3 = m.lijnOpbouw(met({lengte:'38,7', patroon:'half'}));
+  is('38,7 m zonder het vinkje: 23 BU (24 past, om en om maakt 23), speling 1,528 m', [A3.n, A3.speling], [23, 1528]);
+  is('met het vinkje weer de 25 BU van het werkboek, met een let-op in plaats van een fout', [m.lijnOpbouw(met({lengte:'38,7', patroon:'half', margeNegeren:true})).n,
+    m.lijnMeldingen(met({lengte:'38,7', patroon:'half', margeNegeren:true})).map(x => x.soort + ':' + x.tekst.slice(0, 18))], [25, ['letop:Bewust toegestaan:']]);
+  /* een blindplaat erbij in de marge: mag, maar geeft de fout tot het vinkje aan staat */
+  const krap = met({lengte:'40,3', patroon:'half'});
+  const krapOb = m.lijnOpbouw(krap);
+  is('40,3 m: 25 BU met 0,8 m speling; een blindplaat erbij past in de ruimte', [krapOb.n, krapOb.speling, m.voegBlindToe(krap, krapOb, 0)], [25, 800, true]);
+  const krap2 = m.lijnOpbouw(krap);
+  is('daarna 26 BU en 0,036 m speling: de fout "minder dan 0,5 m", de lijn telt niet', [krap2.n, krap2.speling, m.lijnMeldingen(krap, krap2).some(x => x.soort === 'fout' && /Minder dan 0,5 m/.test(x.tekst)), m.lijnTelt(krap)], [26, 36, true, false]);
+  krap.margeNegeren = true;
+  is('het vinkje: geen fout meer, wel een let-op, en de lijn telt weer', [m.lijnMeldingen(krap).some(x => x.soort === 'fout'), m.lijnMeldingen(krap).some(x => /Bewust toegestaan/.test(x.tekst)), m.lijnTelt(krap)], [false, true, true]);
+  is('te kort: de fout noemt de maat muur tot muur, met de marge', [m.lijnOpbouw(met({lengte:'3'})).fout, m.lijnOpbouw(met({lengte:'3', margeNegeren:true})).n], ['Te kort voor een armatuur: minstens 3,028 m muur tot muur (met 0,5 m vrij aan beide kanten).', 1]);
+  is('het voorbeeld (?demo) op 39,7 en 25,95 m houdt dezelfde aantallen als het werkboek', [m.lijnOpbouw(met({lengte:'39,7', patroon:'half'})).n, m.lijnOpbouw(met({lengte:'25,95', patroon:'derde'})).n], [25, 16]);
 }
 
 /* ---------------------------------------------------------------- verslag ---- */
