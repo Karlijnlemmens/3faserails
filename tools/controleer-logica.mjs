@@ -3219,7 +3219,7 @@ function is(wat, gekregen, verwacht){
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst'],
+     'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'metVersie'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
@@ -3419,6 +3419,8 @@ function is(wat, gekregen, verwacht){
   const perLijn = {};
   [lijnA, lijnB].forEach(l => m.lijnArtikelen(l).forEach(a => { perLijn[a.code] = (perLijn[a.code] || 0) + a.aantal * l.aantal; }));
   is('onderdelen per lijn x aantal = de bestellijst van het project', Object.entries(perLijn).sort(), pa.totaal.map(a => [a.code, a.aantal]).sort());
+  /* elke download een versienummer in de bestandsnaam (7-12-2026) */
+  is('de bestandsnaam krijgt het versienummer voor .pdf', [m.metVersie('PB11673LS - Installateur - Project.pdf', 3), m.metVersie('Lichtlijn.PDF', 1)], ['PB11673LS - Installateur - Project - v3.pdf', 'Lichtlijn - v1.pdf']);
   is('het voorbeeld (?demo) op 39,7 en 25,95 m houdt dezelfde aantallen als het werkboek', [m.lijnOpbouw(met({lengte:'39,7', patroon:'half'})).n, m.lijnOpbouw(met({lengte:'25,95', patroon:'derde'})).n], [25, 16]);
 }
 

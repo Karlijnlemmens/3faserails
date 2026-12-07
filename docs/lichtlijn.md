@@ -148,7 +148,11 @@ Draagprofiel, Artikelnummer) → the chapter page Armaturen and the Armaturenlij
 `lichtlijnBoekDelen()` gives the order: `lichtplanDelen()` (with a lichtplan the Lichtberekening sheet and the lichtplan PDFs right after the introduction), then `lichtlijn` (the `lichtlijn-prxline` family sheet), `presenters` (one per fixture type from `armBoekGroepen()`, stamped with `stempelPresenter()`) and `achterpaginas`; `assembleFinalPdf()` walks it.
 `maakPdfBytes()` warns (alert) about lines that do not count, the let-op list, fixtures without a recognised type or presenter, a special without PDF, a missing lichtplan and the briefing, then
 `PdfVerkleinen.tot()` keeps it under 10 MB. `previewPdf()` / `exportPdf()` as in the
-other tools; the file is named by `boekBestandsnaam(P.boek, true)`: `PB<nr> - <installateur> - <naam>.pdf`, like the railconfigurator's book.
+other tools; the file is named by `boekBestandsnaam(P.boek, true)`: `PB<nr> - <installateur> - <naam>.pdf`, like the railconfigurator's book, with ` - v<n>` before `.pdf`
+(`metVersie()`). Every download counts `P.pdfVersie` up (saved with the project); the
+page headers carry "versie n van <exportdatum>" (`pdfVersieNu()`, `exportDatum()`: today,
+or the project date in `?demo` so the PDF regression stays stable), the preview shows
+the number the next download gets.
 
 **Project save/restore** as in `bandrasters.html`: `slaProjectOp()` bakes
 `projectPayload()` (project, ruimtes, lijnen, actief, boek, the uploaded presenter PDFs from `armEigenPresenters()`, the lichtplan PDFs) into a copy of the page
@@ -345,7 +349,14 @@ times their aantal add up exactly to the project's Bestelgegevens.
 line clicked by accident was a full line in the bill of materials at once. A new line
 now takes the settings but no length, counts nowhere and shows as "Nieuwe lijn · nog
 geen lengte"; and only lines that count get a number, so a forgotten line no longer
-leaves a gap in "lijn 5 t/m 11". One proof, made red once. The other findings (no wall margin, no per-line parts, no dimensions from the
+leaves a gap in "lijn 5 t/m 11". One proof, made red once.
+
+**Version and export date** (7-12-2026, the installer: "alles even afstemmen van te
+voren"). Two versions of the same book could not be told apart: no date of export (a
+resumed project printed the old project date), no version in the file name. Every
+download now counts a version on the project, the file name ends in " - v3", and the
+headers of Bestelgegevens, Onderdelen per ruimte and Installatieoverzicht say "versie 3
+van 7-12-2026" next to the project date. One proof, made red once. The other findings (no wall margin, no per-line parts, no dimensions from the
 wall, a new line copying the length, no version on the book) follow in the next
 entries.
 

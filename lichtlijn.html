@@ -867,7 +867,7 @@ function boekBijwerken(){
 function leegProject(){
   const r = leegRuimte(), l = leegLijn();
   l.ruimte = r.id;
-  return {project:{nr:'', naam:'', inst:'', datum:vandaag()}, ruimtes:[r], lijnen:[l], actief:l.id, boek:leegBoek()};
+  return {project:{nr:'', naam:'', inst:'', datum:vandaag()}, ruimtes:[r], lijnen:[l], actief:l.id, boek:leegBoek(), pdfVersie:0};
 }
 /* --- de armaturen van het project, dezelfde regels als in het armaturenboek --- */
 function armLabel(a){ return 'Armatuur ' + a.id.replace('arm', ''); }
@@ -900,10 +900,18 @@ function totaalArmaturen(){ return ARMATUREN.reduce((t, a) => t + ((P.boek.armat
 const OPGESLAGEN_PROJECT = /*__PROJECT_DATA_START__*/null/*__PROJECT_DATA_END__*/;
 let P = leegProject();
 let startKlaar = false;
+/* Elke gedownloade PDF krijgt een versienummer en de datum van die dag, in de koppen
+   en in de bestandsnaam (7-12-2026: de installateur moet twee versies van een boek uit
+   elkaar kunnen houden). Het voorbeeld (?demo) zet DEMO: dan is de exportdatum de
+   projectdatum, zodat de PDF-regressie niet elke dag verschilt. */
+let DEMO = false;
+function exportDatum(){ return DEMO ? P.project.datum : vandaag(); }
+function pdfVersieNu(){ return (Number(P.pdfVersie) || 0) + 1; }
+function metVersie(naam, versie){ return String(naam).replace(/\.pdf$/i, '') + ' - v' + versie + '.pdf'; }
 
 function herstelProject(bron){
   const leeg = leegProject();
-  P = {project:Object.assign(leeg.project, (bron && bron.project) || {}), ruimtes:[], lijnen:[], actief:null, boek:leeg.boek};
+  P = {project:Object.assign(leeg.project, (bron && bron.project) || {}), ruimtes:[], lijnen:[], actief:null, boek:leeg.boek, pdfVersie:Number(bron && bron.pdfVersie) || 0};
   /* het projectboek: het lichtplan zelf (uit een opgeslagen bestand altijd, uit het hoekje
      van de browser alleen als het daar in paste), de geüploade presenter-PDF's, en de
      boekvelden over de lege heen - de armaturen per slot gemergd, en sloten voorbij de
@@ -956,7 +964,7 @@ function herstelProject(bron){
    presenter-PDF's (sp<armId>, armEigenPresenters() in armatuur-rij.js) en het lichtplan
    gaan mee in het bestand; het hoekje laat ze weg (zie ProjectOpslag.koppel). */
 function projectPayload(){
-  const payload = {versie:PROJECT_VERSIE, project:P.project, ruimtes:P.ruimtes, lijnen:P.lijnen, actief:P.actief,
+  const payload = {versie:PROJECT_VERSIE, project:P.project, ruimtes:P.ruimtes, lijnen:P.lijnen, actief:P.actief, pdfVersie:P.pdfVersie || 0,
                    boek:boekBijwerken(), presenters:armEigenPresenters(Object.keys(P.boek.armaturen))};
   if(Lichtplan.pdf) payload.lichtplan = Lichtplan.pdf;
   return payload;
@@ -1519,7 +1527,8 @@ async function buildPdf(){
   });
   const {W, H, Mg, MB, C, BEELD, text, meet, line, rect, circle, poly, metUitsnede, beeldVullend, flush, beginPage, need, para, paginaKop, omslag, zetSectie, tableStart, tableRow, datumNL} = HS;
   const datum = datumNL(P.project.datum);
-  const projectTxt = (P.project.naam || '').trim() + ((P.project.naam || '').trim() ? '  —  ' : '') + datum;
+  const versieTxt = 'versie ' + pdfVersieNu() + ' van ' + datumNL(exportDatum());
+  const projectTxt = (P.project.naam || '').trim() + ((P.project.naam || '').trim() ? '  —  ' : '') + datum + '  ·  ' + versieTxt;
   function h2(t){ need(30); y += 8; text(Mg, y, 12.5, String(t).toUpperCase(), {bold:true, cond:true, color:C.hoofd}); y += 17; }
   const groepNaam = g => { const x = GROEPEN.find(k => k[0] === g); return x ? x[1] : g; };
   const artikelTabel = (lijst, metGroep) => {
@@ -1640,7 +1649,7 @@ async function buildPdf(){
   if(lijnenMetOpbouw.length){
     zetSectie('Installatieoverzicht');
     beginPage(true);
-    paginaKop('Installatieoverzicht', 'PRX-Line lichtlijn  —  ' + ((P.project.naam || '').trim() || 'Projectnaam') + '  —  ' + datum);
+    paginaKop('Installatieoverzicht', 'PRX-Line lichtlijn  —  ' + ((P.project.naam || '').trim() || 'Projectnaam') + '  —  ' + datum + '  ·  ' + versieTxt);
     lijnenMetOpbouw.forEach((x, k) => {
       const {lijn, ob} = x;
       if(k) { flush(); beginPage(false); }
@@ -1843,7 +1852,11 @@ function download(naam, inhoud, type){
 async function exportPdf(){
   return metBezigKnop('llPdf', async () => {
     const bytes = await maakPdfBytes();
-    if(bytes) download(pdfBestandsnaam(), bytes, 'application/pdf');
+    if(!bytes) return;
+    /* de versie telt pas bij het downloaden; het voorbeeld laat alvast het volgende nummer zien */
+    P.pdfVersie = pdfVersieNu();
+    ververs();
+    download(metVersie(pdfBestandsnaam(), P.pdfVersie), bytes, 'application/pdf');
   });
 }
 let pdfVoorbeeldUrl = null;
@@ -1955,6 +1968,7 @@ function bindProject(){
    om met drie Maximus-sensoren, ruimte B een lijn van 16 BU met een armatuur op twee
    blindplaten. De datum ligt vast, zodat de PDF-regressie niet elke dag verschilt. */
 function vulDemo(){
+  DEMO = true;
   P = leegProject();
   P.project = {nr:'P.00000', naam:'Voorbeeld uit het werkboek', inst:'Installateur BV', datum:'2026-01-15'};
   P.ruimtes[0].naam = 'Ruimte A';
