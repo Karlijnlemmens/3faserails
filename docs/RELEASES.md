@@ -24,6 +24,43 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-l — 7-12-2026 — `f7b91be`
+
+Alleen de **Lichtlijn**, naar aanleiding van de terugkoppeling van een installateur
+(materiaallijst en tekening liepen uiteen, de maten van de klant klopten niet, er was
+geen plan met maten vanaf de muur) en de lijst "Materialen per lijn" van de binnendienst:
+
+- **0,5 m vrij van de muur, aan beide kanten.** Past dat niet, dan geeft de lijn een
+  foutmelding en telt hij nergens mee (niet in de nummering, de bestellijst of de PDF)
+  tot je een blindplaat weghaalt, de lijn korter maakt of per lijn het vinkje "Minder
+  dan 0,5 m vanaf de muur bewust toegestaan" zet; dan blijft er een let-op staan.
+- **Maten vanaf de muur** in de tekening op het scherm en in de PDF: de muren staan
+  erin, elke positie heeft zijn afstand vanaf de muur, en de tabel "Draagprofielen in
+  volgorde" kreeg de kolom "Vanaf de muur (m)". De installateur kan de lijn zo uitzetten
+  zonder zelf te rekenen.
+- **Onderdelen van deze lijn** in de PDF: onder elke lijntekening de artikelcodes met
+  aantallen van die lijn, zodat tekening en lijst niet meer uiteen kunnen lopen.
+- **Versie en datum**: het boek draagt "versie 1 van 7-12-2026" op elke pagina en in de
+  bestandsnaam (`… - v1.pdf`); elke volgende export van hetzelfde project telt op, zodat
+  iedereen ziet of hij de laatste heeft.
+- **Een nieuwe lijn begint leeg** en heet "Nieuwe lijn" tot er een lengte in staat; een
+  lijn zonder lengte of met een fout krijgt geen nummer en staat nergens in mee.
+- **De UO-module (Highlum, 2039 mm)** is te kiezen bij de module ("UO (2039 mm, met
+  halve blindplaat)"): hij krijgt altijd zijn halve blindplaat van 1015 mm erachter en
+  neemt samen 2 units in; de damwandhaak van 3,0 mm (1024783) staat in de artikellijst.
+- **"Materialen per lijn uit Excel inladen"**, de knop onder de ruimtes: kies het Excel
+  (of csv) van het project en de tool vult projectgegevens, ruimtes en lijnen in, leidt
+  per lijn de lengte, de module, het patroon, de sensoren, nood, tussenstukken en
+  montage af uit de aantallen, rekent elke lijn na en zet het verslag boven de ruimtes:
+  "klopt met de lijst" of per code wat de lijst zegt en wat de tool uitrekent. De
+  posities van sensoren en nood zijn een nette verdeling (de lijst weet niet waar ze
+  zitten); versleep ze als het anders moet. Gemeten op project 10160: 17 kolommen → 6
+  lijnen, alles gelijk behalve de montagepunten van de lijnen van 22 units (lijst 18,
+  tool 19, de tool rondt naar boven).
+
+PDF-regressie: alleen de lichtlijn anders (26 in plaats van 25 pagina's, de onderdelen
+per lijn), de andere zeven gelijk aan release-2026-12-k.
+
 ## release-2026-12-k — 2-12-2026 — `3cc6758`
 
 Alleen de **Bandrasters**: de drie berekende waarden in de intake — de bestaande
