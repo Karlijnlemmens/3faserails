@@ -1790,7 +1790,7 @@ function is(wat, gekregen, verwacht){
   const armRij = readFileSync(join(root, 'armatuur-rij.js'), 'utf8');
   const m = await laadUit('lichtlijn.html',
     ['PROJECT_VERSIE', 'vandaag', 'ruimteNummer', 'leegRuimte', 'volgnummer', 'leegLijn', 'lengteMm', 'ARMATUREN', 'leegArmSlot', 'leegBoek', 'boekBijwerken',
-     'leegProject', 'P', 'herstelProject', 'projectPayload', 'projectLeeg', 'totaalArmaturen'],
+     'leegProject', 'P', 'herstelProject', 'projectPayload', 'projectLeeg', 'lijnenLeeg', 'totaalArmaturen'],
     snijUit(armRij, 'armSlotLeeg') + '\n' + snijUit(armRij, 'armAccessoires') + '\n' + snijUit(armRij, 'specialPresenterId') + '\n' + snijUit(armRij, 'armEigenPresenters') + '\n'
     + snijUit(readFileSync(join(root, 'briefing.js'), 'utf8'), 'BRIEF_VELDEN') + '\n'
     + 'const Lichtplan = {zetPdf(){}, get pdf(){ return null; }}; const window = {};');
@@ -1822,6 +1822,11 @@ function is(wat, gekregen, verwacht){
   is('de werktekening gaat mee in het project: in de payload en terug, per lijn ook (en zonder lijnen is het geen werktekening)',
     [m.P.werktekening.naam, m.P.werktekening.lijnen.length, m.P.lijnen[0].werktekening.gespiegeld, m.projectPayload().werktekening.naam, (m.herstelProject({werktekening:{naam:'kapot'}}), m.P.werktekening)],
     ['w.pdf', 1, true, 'w.pdf', null]);
+  is('lijnenLeeg: alleen een werktekening is nog geen lijn (de Excel-import vraagt dan niet), een lijn met lengte of een ruimtenaam wel',
+    [(m.herstelProject({werktekening:{naam:'w.pdf', vak:{x0:0, y0:0, x1:1, y1:1}, lijnen:[{x1:0, y1:0, x2:1, y2:0, len:1, labels:[], symbolen:[]}]}}), m.lijnenLeeg()),
+     (m.herstelProject({lijnen:[{id:'l1', ruimte:'r1', lengte:'20'}], ruimtes:[{id:'r1', naam:''}]}), m.lijnenLeeg()),
+     (m.herstelProject({lijnen:[{id:'l1', ruimte:'r1', lengte:''}], ruimtes:[{id:'r1', naam:'Hal'}]}), m.lijnenLeeg())],
+    [true, false, false]);
 }
 
 /* ======================= armaturenboek: totaal projectboek ======================= */
@@ -3231,7 +3236,7 @@ function is(wat, gekregen, verwacht){
      'KOLOM_LIJN', 'excelDatum', 'verdeel', 'materialenKolommen', 'lijnUitKolom', 'materialenUitRijen',
      'WT_MIN_LIJN', 'WT_LIJN_AFSTAND', 'WT_SYMBOOL_GAT', 'WT_SYMBOOL_LANG', 'WT_OP_LIJN', 'WT_LABEL_AFSTAND', 'WT_OVERIG_MAX', 'WT_LABEL',
      'pdfOpdrachten', 'cmapTabel', 'tekeningUitOpdrachten', 'kleurKlasse', 'lijnenUitStukken', 'symbolenUitVormen', 'afstandTotLijn', 'werktekeningOntleden',
-     'werktekeningLezen', 'plaatsingUitLijn', 'sensorenOpPlekken', 'werktekeningKoppelen', 'werktekeningToepassen', 'spiegelLijn', 'overzichtPrimitieven', 'overzichtSvg'],
+     'werktekeningLezen', 'plaatsingUitLijn', 'mvTekst', 'sensorenOpPlekken', 'werktekeningKoppelen', 'werktekeningToepassen', 'spiegelLijn', 'overzichtPrimitieven', 'overzichtSvg'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
@@ -3529,7 +3534,7 @@ function is(wat, gekregen, verwacht){
   const wtVerslag = m.werktekeningToepassen(PW, WT, 'voorbeeld-werktekening.pdf');
   is('toegepast: de sensoren van L1 t/m L6 op 2, 12 en 23 (slave, master, slave), van L7 op 2 en 14; elke lijn is op de tekening 2 m korter getekend dan de lijst lang is',
     [PW.lijnen[0].sensoren, PW.lijnen[1].sensoren, PW.lijnen.map(l => l.werktekening.lengteMm), PW.lijnen[0].werktekening.labels.length], [{1:'ES', 11:'ED', 22:'ES'}, {1:'ES', 13:'ED'}, [47363, 32115, 32115, 32115, 47357, 32121], 6]);
-  is('het verslag: elke lijn een let-op (korter getekend), L8 en L9 boven elkaar', [wtVerslag.length, wtVerslag.every(v => v.soort === 'letop'), wtVerslag[2].tekst.includes('L8 ligt op dezelfde lijn als L9')], [6, true, true]);
+  is('het verslag: elke lijn een let-op (korter getekend), L8 en L9 boven elkaar', [wtVerslag.length, wtVerslag.every(v => v.soort === 'letop'), wtVerslag[2].tekst.includes('L8 ligt op dezelfde getekende lijn als L9 (boven elkaar)')], [6, true, true]);
   is('de lijn zelf waarschuwt: 47,363 m getekend, de lijn is 2,033 m langer', m.lijnMeldingen(PW.lijnen[0]).filter(x => x.soort === 'letop').map(x => [x.tekst.includes('deze lijn 47,363 m getekend'), x.tekst.includes('49,396 m, 2,033 m langer')]), [[true, true]]);
   is('P.werktekening bewaart de tekening met per label de lijn van de tool', [PW.werktekening.lijnen.length, PW.werktekening.lijnen[7].labels.map(l => l.tekst + '>' + l.lijnId + '/' + l.k), PW.werktekening.lijnen[0].labels[0].lijnId === PW.lijnen[0].id, PW.werktekening.lijnen[5].labels[0].k],
     [16, ['L8>' + PW.lijnen[2].id + '/0', 'L9>' + PW.lijnen[3].id + '/0'], true, 5]);
@@ -3549,6 +3554,83 @@ function is(wat, gekregen, verwacht){
     [PW2.lijnen.length, PW2.lijnen.slice(0, 6).map(l => l.aantal), PW2.lijnen[2].werktekening.verschillen, PW2.lijnen[2].werktekening.verplaatst, PW2.lijnen[1].werktekening.verplaatst, v2[0].tekst.includes('gesplitst in 6')],
     [11, [1, 1, 1, 1, 1, 1], ['tekening 6 armaturen, lijn 7'], false, true, true]);
   is('… en die lijn meldt het aantal', m.lijnMeldingen(PW2.lijnen[2]).some(x => x.tekst.includes('staan 6 armaturen op deze lijn, de lijn heeft er 7')), true);
+  is('zonder steek (ander aantal) is er geen getekende lengte: de lengte van het symbool is geen maat', [PW2.lijnen[2].werktekening.lengteMm, PW2.lijnen[2].werktekening.schaal], [null, null]);
+
+  /* ---- na de review van 7-12-2026: wat de tegenlezers vonden, elk met een proef ---- */
+  const kopie = () => ({ruimtes:M.ruimtes, lijnen:M.lijnen.map(r => JSON.parse(JSON.stringify(r.lijn))), werktekening:null});
+  /* de let-op "korter getekend" vanaf 250 mm verschil */
+  const lKort = JSON.parse(JSON.stringify(PW.lijnen[0])); const obKort = m.lijnOpbouw(lKort);
+  const kortLetop = d => { lKort.werktekening.lengteMm = obKort.lengteMm - d; return m.lijnMeldingen(lKort).some(x => x.tekst.includes('m getekend')); };
+  is('de let-op "korter getekend" komt vanaf 251 mm verschil, niet bij 249', [kortLetop(249), kortLetop(251)], [false, true]);
+  /* splitsen op een echte tolerantie van 250 mm, niet op een afgeronde emmer */
+  const metL2 = extra => { const W = JSON.parse(JSON.stringify(WT)); W.lijnen[1].len += extra; W.lijnen[1].x2 = W.lijnen[1].x1; W.lijnen[1].y2 = W.lijnen[1].y1 + W.lijnen[1].len; const Q = kopie(); m.werktekeningToepassen(Q, W, 'x.pdf'); return Q.lijnen.length; };
+  is('L2 12 mm langer getekend (0,2 pt) blijft bij de lijn x6; 300 mm langer (5 pt) splitst haar', [metL2(0.2), metL2(5)], [6, 11]);
+  /* de labels van de lijst op de lijn, en een lijn zonder lengte die niet meetelt */
+  is('de lijst zet haar labels op de lijn: L1 t/m L6, L7, …', [M.lijnen[0].lijn.labels, M.lijnen[1].lijn.labels, M.lijnen[5].lijn.labels], [[1, 2, 3, 4, 5, 6], [7], [16, 17]]);
+  const PW3 = kopie(); PW3.lijnen[1].lengte = '';
+  const v3 = m.werktekeningToepassen(PW3, WT, 'x.pdf');
+  is('een lijn zonder lengte (L7) verschuift de koppeling niet: Hal 3 Mezz krijgt L8, de lege lijn een eigen regel, L7 niet "zonder lijn"',
+    [PW3.lijnen[2].werktekening.labels, PW3.lijnen[1].werktekening, v3.some(v => v.tekst.includes('telt niet mee') && v.tekst.includes('(L7)')), v3.some(v => v.tekst.includes('niet in het project'))], [['L8'], null, true, false]);
+  const PW4 = kopie(); PW4.lijnen.forEach(l => { l.labels = null; }); PW4.lijnen[1].lengte = '';
+  const v4 = m.werktekeningToepassen(PW4, WT, 'x.pdf');
+  is('zonder labels (met de hand gemaakt) zegt het verslag dat de nummers erna verschoven kunnen zijn', v4.some(v => v.tekst.includes('een ander nummer hebben dan op de tekening')), true);
+  /* een getekende sensor op de blindplaat waar de lijst de nood had gezet */
+  const PW5 = kopie(); PW5.lijnen[0].nood = [17, 22];
+  const v5 = m.werktekeningToepassen(PW5, WT, 'x.pdf');
+  is('een sensor getekend op de noodplaat (positie 23): de nood schuift naar de vrije plaat ernaast, de sensor telt mee, het verslag zegt het',
+    [PW5.lijnen[0].nood, PW5.lijnen[0].sensoren, m.lijnOpbouw(PW5.lijnen[0]).posities.filter(p => p.sensor).length, v5[0].tekst.includes('nood van positie 23 naar 22'), v5[0].soort], [[17, 21], {1:'ES', 11:'ED', 22:'ES'}, 3, true, 'letop']);
+  is('een sensor die toch op een noodplaat staat (uit een bestand) geeft een let-op', (() => { const l = JSON.parse(JSON.stringify(PW.lijnen[0])); l.nood = [22]; return m.lijnMeldingen(l).some(x => x.tekst.includes('sensor op positie 23 staat niet op een vrije blindplaat')); })(), true);
+  /* het vrije patroon: evenveel armaturen, maar anders verdeeld */
+  const vrijLijn = Object.assign(m.leegLijn(), {lengte:'12', patroon:'vrij', armaturen:[0, 3, 6], sensoren:{4:'EB'}, margeNegeren:true});
+  const vrijOb = m.lijnOpbouw(vrijLijn);
+  const getekend = (mods, sens, len) => ({x1:0, y1:0, x2:len, y2:0, len, ux:1, uy:0, n:1, labels:[{tekst:'L1', nummer:1}], symbolen:mods.map(t => ({t, soort:'module', lang:8})).concat(sens.map(t => ({t, soort:'sensor', lang:2}))).sort((a, b) => a.t - b.t)});
+  is('vrij patroon: armaturen op 0, 3, 6 maar getekend op 0, 5, 6 — geen steek, de sensor blijft staan', (() => { const pl = m.plaatsingUitLijn(vrijLijn, vrijOb, getekend([5, 55, 65], [25], 70)); return [vrijOb.n, pl.schaal, pl.lengteMm, pl.sensorIdx, pl.verschillen]; })(),
+    [7, null, null, null, ['de armaturen staan op de tekening anders verdeeld dan in de lijn']]);
+  is('vrij patroon zoals getekend: wel een steek, de sensor naar plaat 5', (() => { const pl = m.plaatsingUitLijn(vrijLijn, vrijOb, getekend([5, 35, 65], [45], 70)); return [Math.round(pl.schaal), pl.sensorIdx, pl.verschillen]; })(), [153, [4], []]);
+  const eenLijn = Object.assign(m.leegLijn(), {lengte:'6', patroon:'vrij', armaturen:[0], sensoren:{2:'EB'}, margeNegeren:true});
+  is('een lijn met één armatuur heeft geen steek: de sensor blijft staan en het verslag zegt waarom', m.plaatsingUitLijn(eenLijn, m.lijnOpbouw(eenLijn), getekend([5], [15], 30)).verschillen, ['geen steek bij 1 armatuur, dus geen plek voor de sensoren']);
+  /* spiegelen neemt alles mee: nood, tussenstukken, de armaturen van het vrije patroon */
+  const sp = Object.assign(m.leegLijn(), {lengte:'20', patroon:'vrij', armaturen:[0, 4], nood:[1], tussen:{2:'midden'}, sensoren:{3:'ES'}, margeNegeren:true});
+  const spN = m.lijnOpbouw(sp).n; m.spiegelLijn(sp);
+  is('gespiegeld: nood, tussenstuk, sensor en de vrije armaturen gaan mee (i wordt n-1-i, naad s wordt n-2-s)', [spN > 6, sp.nood, Object.keys(sp.tussen), Object.keys(sp.sensoren), sp.armaturen.slice().sort((a, b) => a - b)], [true, [spN - 2], [String(spN - 4)], [String(spN - 4)], [spN - 5, spN - 1]]);
+  /* de lezer: de regels die de echte tekening niet raakt */
+  const ont = ops => m.werktekeningOntleden(m.tekeningUitOpdrachten(m.pdfOpdrachten(ops), {fonts:{'/F1':{bytes:1, tabel:null}}}));
+  is('zonder label begint een lijn links of boven', (() => { const o = ont('1 0 0 RG 110 100 m 10 100 l S 200 10 m 200 110 l S'); return o.lijnen.map(l => [l.x1, l.y1, l.x2, l.y2]); })(), [[10, 100, 110, 100], [200, 110, 200, 10]]);
+  is('geen rode lijn: geen lijnen (de knop meldt dat dan)', ont('0 0 1 RG 0 0 m 100 100 l S').lijnen, []);
+  is('een lijn in drie stukken, de brug het kortst en als laatste: toch één lijn', ont('1 0 0 RG 100 100 m 200 100 l S 230 100 m 280 100 l S 200 100 m 230 100 l S').lijnen.map(l => [l.x1, l.x2]), [[100, 280]]);
+  is('vullen én omranden (B): de rand telt ook, dus een geel omrand wit symbool is een armatuur en een rood omrande balk een lijn',
+    (() => { const o = ont('1 0 0 RG 1 1 1 rg 100 499 300 1.7 re B 1 0.83 0 RG 1 1 1 rg 110 496 m 144 496 l 144 504 l 110 504 l h B'); return [o.lijnen.length, o.aantallen.modules]; })(), [1, 1]);
+  is('een label in stukken (L en 12 als twee Tj\'s) is toch L12', ont('1 0 0 RG 100 500 m 400 500 l S BT /F1 10 Tf 1 0 0 1 100 485 Tm (L) Tj 6 0 Td (12) Tj ET').lijnen[0].labels.map(l => l.tekst), ['L12']);
+  is('twee labels ver uit elkaar op één getekende lijn: in elkaars verlengde, en het verslag zegt dat de tool ze niet kan scheiden', (() => {
+    const o = ont('1 0 0 RG 100 500 m 700 500 l S BT /F1 10 Tf 1 0 0 1 100 485 Tm (L1) Tj 300 0 Td (L2) Tj ET');
+    const Q = {ruimtes:[{id:'r1', naam:'Hal'}], lijnen:[Object.assign(m.leegLijn(), {id:'a', ruimte:'r1', lengte:'10'}), Object.assign(m.leegLijn(), {id:'b', ruimte:'r1', lengte:'10'})], werktekening:null};
+    const v = m.werktekeningToepassen(Q, o, 'x.pdf');
+    return [o.lijnen[0].verlengde, v[0].soort, v[0].tekst.includes('in elkaars verlengde')]; })(), [true, 'letop', true]);
+  is('het overige (grijs en de vlakken) blijft onder WT_OVERIG_MAX punten; wat erbuiten valt wordt geteld', (() => {
+    let ops = '0.5 G '; for(let k = 0; k < 4100; k++) ops += (k % 100) + ' ' + Math.floor(k / 100) + ' m ' + (k % 100 + 1) + ' ' + Math.floor(k / 100) + ' l S ';
+    ops += '0 0.5 1 RG '; for(let k = 0; k < 50; k++) ops += '0 0 m 1 0 l 1 1 l 0 1 l h S ';
+    const o = ont(ops); return [o.overig.length + o.vlakken.length <= m.WT_OVERIG_MAX / 2, o.overigWeg > 0, o.vlakken.length < 50]; })(), [true, true, true]);
+  is('meervoud: 1 symbool, 2 symbolen', [m.mvTekst(1, 'symbool', 'symbolen'), m.mvTekst(2, 'symbool', 'symbolen')], ['1 symbool', '2 symbolen']);
+  /* de PDF-kant: XObjects die één Resources delen (één keer lezen, anders N^8), een XObject zonder eigen Resources, een beveiligde PDF */
+  const pdfMet = async opzet => { const doc = await PDFLIB.PDFDocument.create(); const page = doc.addPage([800, 600]); const ctx = doc.context; const font = await doc.embedFont(PDFLIB.StandardFonts.Helvetica); opzet(doc, page, ctx, font); return doc.save({useObjectStreams:false}); };
+  const NM = v => PDFLIB.PDFName.of(v);
+  const rood = '1 0 0 RG 100 500 m 600 500 l S 100 501.7 m 600 501.7 l S ', geelOp = x => '1 0.83 0 RG ' + x + ' 499 m ' + (x + 34) + ' 499 l S ' + x + ' 501 m ' + (x + 34) + ' 501 l S ';
+  const gedeeld = await pdfMet((doc, page, ctx, font) => {
+    const res = ctx.obj({Font:{F1:font.ref}, XObject:{}}); const resRef = ctx.register(res); const xo = res.get(NM('XObject'));
+    for(let k = 1; k <= 8; k++) xo.set(NM('X' + k), ctx.register(ctx.stream(geelOp(100 + 50 * k), {Type:'XObject', Subtype:'Form', BBox:[0, 0, 800, 600], Resources:resRef})));
+    page.node.set(NM('Resources'), resRef);
+    page.node.set(NM('Contents'), ctx.register(ctx.stream(rood + 'BT /F1 10 Tf 1 0 0 1 100 485 Tm (L1) Tj ET ' + Array.from({length:8}, (_, k) => '/X' + (k + 1) + ' Do').join(' '))));
+  });
+  const t0 = Date.now(); const gTek = await m.werktekeningLezen(gedeeld, PDFLIB); const gMs = Date.now() - t0;
+  is('acht XObjects die de Resources van de pagina delen: in een oogwenk gelezen (was N^8), alle acht armaturen gevonden', [gMs < 2000, m.werktekeningOntleden(gTek).aantallen], [true, {lijnen:1, labels:1, modules:8, sensoren:0}]);
+  const erft = await pdfMet((doc, page, ctx, font) => {
+    const binnen = ctx.register(ctx.stream(rood + geelOp(110), {Type:'XObject', Subtype:'Form', BBox:[0, 0, 800, 600]}));
+    const buiten = ctx.register(ctx.stream('BT /F1 10 Tf 1 0 0 1 100 485 Tm (L1) Tj ET /X2 Do', {Type:'XObject', Subtype:'Form', BBox:[0, 0, 800, 600]}));
+    page.node.set(NM('Resources'), ctx.obj({Font:{F1:font.ref}, XObject:{X1:buiten, X2:binnen}}));
+    page.node.set(NM('Contents'), ctx.register(ctx.stream('/X1 Do')));
+  });
+  is('een XObject zonder eigen Resources erft die van de pagina: het geneste XObject en het label komen door', m.werktekeningOntleden(await m.werktekeningLezen(erft, PDFLIB)).aantallen, {lijnen:1, labels:1, modules:1, sensoren:0});
+  is('een beveiligde PDF (tegen bewerken, zonder wachtwoord te openen) krijgt een duidelijke melding', await m.werktekeningLezen(readFileSync(join(root, 'tools/proef-beveiligd.pdf')), PDFLIB).then(() => 'gelezen', e => e.message.slice(0, 22)), 'de PDF is beveiligd (t');
 }
 
 /* ---------------------------------------------------------------- verslag ---- */
