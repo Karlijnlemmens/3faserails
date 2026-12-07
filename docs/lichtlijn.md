@@ -127,9 +127,12 @@ the seam behind a removed position moves to the seam before it). "Weer alles wat
 clears `aantalBU` and `tussen:<id>` on a seam (`[data-naad]`, drawn after the positions so it
 lies on top); a wrong target gets a `Melding`. A click on a placed nood, sensor or
 tussenstuk removes it. The drawing is always **one row**: `lijnSvg()` scales to the
-line's length (a BU never wider than `SVG_BU_MAX`), and once a BU gets narrow only every
-fifth number is printed (`nummerStap()`, `toonNummer()`); the PDF's `tekenLijnPdf()` does
-the same with `PDF_BU_MAX`. In the free pattern a click on a plain position toggles it
+wall-to-wall length (a BU never wider than `SVG_BU_MAX`), draws the two walls and the
+speling, and once a BU gets narrow only every fifth number is printed (`nummerStap()`,
+`toonNummer()`); the PDF's `tekenLijnPdf()` does the same with `PDF_BU_MAX`. Under both
+runs a dimension line with the distances from the wall on the invoer side, from
+`maatpunten(ob, stap)`: the start of the line, the start of every numbered position,
+every tussenstuk and the end; the profile table prints "Vanaf de muur (m)" the same way. In the free pattern a click on a plain position toggles it
 between armature and blind plate (a nood or sensor on it goes first), and four quick
 buttons set a start (alles blindplaat, alleen de uiteinden, om en om, alles armatuur).
 `lijnRijen(ob, maxMm)` breaks the line into rows and serves both the SVG and the PDF.
@@ -315,7 +318,18 @@ of the book until the tick "minder dan 0,5 m vanaf de muur bewust toegestaan" is
 which turns it into a let-op that the PDF prints with the line. The demo and the
 workbook proofs: the demo lines are 39,7 and 25,95 m now (the same 25 and 16 BU, with
 exactly 0,5 m per side), the proofs from before the margin run with the tick on, as
-the workbook did. Eight proofs, one made red on purpose. The other findings (no wall margin, no per-line parts, no dimensions from the
+the workbook did. Eight proofs, one made red on purpose.
+
+**Dimensions from the wall** (7-12-2026, the installer: "een projectietekening met de
+maatvoering die jullie hebben gehanteerd bij intekenen vanaf de wand"). The drawings
+measured from the start of the line and, since the long table went, printed no
+position distance at all. Now both drawings run wall to wall, with the walls drawn, the
+speling visible as the gap before the invoer, and a dimension line underneath with the
+distance from the wall on the invoer side to the start of the line, of every numbered
+position (every fifth when a BU is narrow), of every tussenstuk and to the end — the
+same `maatpunten()` on screen and in the PDF, so the installer checks the PDF against
+the wall with a tape measure. The profile table measures from the wall too. Three
+proofs, one made red on purpose; the demo book keeps its page count. The other findings (no wall margin, no per-line parts, no dimensions from the
 wall, a new line copying the length, no version on the book) follow in the next
 entries.
 

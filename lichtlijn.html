@@ -181,6 +181,8 @@
   svg .mm{font-size:9px; fill:#fff; font-weight:700;}
   svg .mm.klein{font-size:6.5px;}
   svg .maat{font-size:9.5px; fill:var(--slate);}
+  svg .maatcijfer{font-size:8.5px; fill:var(--slate); font-family:'JetBrains Mono',monospace;}
+  svg .muur{fill:#8FA0B8; opacity:.7;}
   .legenda{display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--slate); margin-top:8px;}
   .legenda span{display:inline-flex; align-items:center; gap:5px;}
   .legenda i{display:inline-block; width:14px; height:10px; border:1px solid var(--navy-900); border-radius:2px;}
@@ -781,6 +783,19 @@ function lijnTelt(lijn, ob){
   return ob.n > 0 && !lijnMeldingen(lijn, ob).some(m => m.soort === 'fout');
 }
 function mTekst(mm){ return (mm / 1000).toFixed(3).replace(/\.?0+$/, '').replace('.', ','); }
+/* De maten vanaf de muur onder de tekening (de installateur, 7-12-2026: "de maatvoering
+   die jullie hebben gehanteerd bij intekenen vanaf de wand"): het begin van de lijn (de
+   invoer), het begin van elke positie die ook een nummer draagt (bij een smalle BU elk
+   vijfde), het begin van elk tussenstuk, en het einde van de lijn. Afstanden in mm
+   vanaf de muur aan de kant van de invoer. */
+function maatpunten(ob, stap){
+  if(!ob.n) return [];
+  const uit = [{mm:ob.begin, soort:'begin'}];
+  ob.posities.forEach(p => { if(toonNummer(p.i, ob.n, stap)) uit.push({mm:ob.begin + p.van, soort:'pos', i:p.i}); });
+  ob.tussen.forEach(t => uit.push({mm:ob.begin + t.van, soort:'tussen'}));
+  uit.push({mm:ob.begin + ob.lengteMm, soort:'eind'});
+  return uit.sort((a, b) => a.mm - b.mm);
+}
 
 /* De tekening in rijen: de lijn van links naar rechts, afgebroken waar een rij vol is.
    Dezelfde indeling dient het scherm (SVG) en de PDF; alleen de schaal verschilt. */
@@ -1224,16 +1239,18 @@ function tekenSectie(lijn){
 /* Altijd op één regel: de schaal volgt de lengte van de lijn (een korte lijn wordt niet
    groter dan een BU van 92 eenheden). Wordt een BU smaller dan 24, dan staat niet meer
    elk nummer erboven maar elk vijfde (en het eerste en het laatste). */
-const SVG_B = 1000, SVG_RIJ_H = 124, SVG_BU_MAX = 92;
+const SVG_B = 1000, SVG_RIJ_H = 160, SVG_BU_MAX = 92;
 /* de lengte van een draagprofiel in bouweenheden: 4584 mm = 3 units, 3056 = 2, 1528 = 1 */
 function unitsTekst(mm){ const n = Math.round(mm / UNIT); return n + (n === 1 ? ' unit' : ' units'); }
 function nummerStap(buBreedte, grens){ return buBreedte < grens ? 5 : 1; }
 function toonNummer(i, n, stap){ return stap === 1 || i === 0 || i === n - 1 || (i + 1) % stap === 0; }
 function lijnSvg(ob, vrij){
   const rijen = lijnRijen(ob, Infinity);
-  const sc = Math.min((SVG_B - 20) / ob.lengteMm, SVG_BU_MAX / UNIT);
+  /* de schaal op de maat muur tot muur, zodat de muren en de speling meetekenen */
+  const sc = Math.min((SVG_B - 20) / ob.lengteBeschikbaar, SVG_BU_MAX / UNIT);
   const stap = nummerStap(UNIT * sc, 24);
-  const X = (rij, mm) => 10 + (mm - rij.van) * sc;
+  const X = (rij, mm) => 10 + (ob.begin + mm - rij.van) * sc;
+  const xMuur0 = 10, xMuur1 = 10 + ob.lengteBeschikbaar * sc;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const klein = ob.profielen.some(pr => pr.mm * sc < 44);
   let s = '';
@@ -1299,9 +1316,24 @@ function lijnSvg(ob, vrij){
     const yM = yP + 24;
     s += '<line x1="' + X(rij, rij.van) + '" y1="' + yM + '" x2="' + X(rij, rij.tot) + '" y2="' + yM + '" stroke="#DCE6F2" stroke-width="1"/>';
     rij.montage.forEach(mm => { s += '<circle cx="' + X(rij, mm) + '" cy="' + yM + '" r="3.5" fill="#8FA0B8"/>'; });
+    /* de muren aan beide kanten, en de maten vanaf de muur (maatpunten()) */
+    const yMuur0 = yBar - 18, yMuurH = (yM + 10) - yMuur0;
+    s += '<rect class="muur" x="' + (xMuur0 - 6) + '" y="' + yMuur0 + '" width="6" height="' + yMuurH + '"/>'
+       + '<rect class="muur" x="' + xMuur1 + '" y="' + yMuur0 + '" width="6" height="' + yMuurH + '"/>'
+       + '<text class="maat" x="' + (xMuur0 - 3) + '" y="' + (yMuur0 - 4) + '" text-anchor="middle">muur</text>'
+       + '<text class="maat" x="' + (xMuur1 + 3) + '" y="' + (yMuur0 - 4) + '" text-anchor="middle">muur</text>';
+    const yT = yM + 16;
+    s += '<line x1="' + xMuur0 + '" y1="' + yT + '" x2="' + xMuur1 + '" y2="' + yT + '" stroke="#8FA0B8" stroke-width="1"/>';
+    /* het begin en het einde van de lijn op een tweede regel: 0,5 en 0,75 (de invoer
+       van 25 cm) zouden anders over elkaar vallen */
+    maatpunten(ob, stap).forEach(mp => {
+      const x = xMuur0 + mp.mm * sc, laag = mp.soort === 'begin' || mp.soort === 'eind';
+      s += '<line x1="' + x + '" y1="' + (yT - 4) + '" x2="' + x + '" y2="' + (yT + (laag ? 18 : 4)) + '" stroke="#5A6B84" stroke-width="1"/>'
+         + '<text class="maatcijfer" x="' + x + '" y="' + (yT + (laag ? 29 : 15)) + '" text-anchor="middle">' + mTekst(mp.mm) + '</text>';
+    });
   });
   const h = rijen.length * SVG_RIJ_H;
-  const breed = Math.max(Math.ceil(ob.lengteMm * sc) + 20, 300);
+  const breed = Math.max(Math.ceil(ob.lengteBeschikbaar * sc) + 20, 300);
   return '<svg viewBox="0 0 ' + breed + ' ' + h + '" xmlns="http://www.w3.org/2000/svg" style="max-height:' + (h * 0.9) + 'px; max-width:' + Math.round(breed * 1.4) + 'px">' + s + '</svg>';
 }
 /* Zolang er een chip gesleept wordt staat body.sleept: dan laat de tekening de naden zien. */
@@ -1534,13 +1566,15 @@ async function buildPdf(){
 
   /* --- Installatieoverzicht per lijn --- */
   const boxW = W - 2 * Mg;
-  const RIJ_H = 70, PDF_BU_MAX = 48;
+  const RIJ_H = 94, PDF_BU_MAX = 48;
   /* ook hier op één regel; onder de 14 punt per BU elk vijfde nummer */
   function tekenLijnPdf(ob){
     const rijen = lijnRijen(ob, Infinity);
-    const sc = Math.min((boxW - 12) / ob.lengteMm, PDF_BU_MAX / UNIT);
+    /* de schaal op de maat muur tot muur: de muren en de speling tekenen mee */
+    const sc = Math.min((boxW - 12) / ob.lengteBeschikbaar, PDF_BU_MAX / UNIT);
     const stap = nummerStap(UNIT * sc, 14);
-    const X = (rij, mm) => Mg + 6 + (mm - rij.van) * sc;
+    const X = (rij, mm) => Mg + 6 + (ob.begin + mm - rij.van) * sc;
+    const xMuur0 = Mg + 6, xMuur1 = Mg + 6 + ob.lengteBeschikbaar * sc;
     const hoog = rijen.length * RIJ_H + 10;
     need(hoog + 4);
     rect(Mg, y, boxW, hoog, C.wit, C.line, 1);
@@ -1577,6 +1611,19 @@ async function buildPdf(){
       const yM = yP + 13;
       line(X(rij, rij.van), yM, X(rij, rij.tot), yM, 0.5, C.line);
       rij.montage.forEach(mm => circle(X(rij, mm), yM, 1.7, C.mount));
+      /* de muren, en de maten vanaf de muur aan de kant van de invoer (maatpunten()) */
+      const yMuur0 = yBar - 10, yMuurH = (yM + 5) - yMuur0;
+      rect(xMuur0 - 3, yMuur0, 3, yMuurH, C.mount); rect(xMuur1, yMuur0, 3, yMuurH, C.mount);
+      text(xMuur0 - 1.5, yMuur0 - 7, 5, 'muur', {color:C.grey, align:'center'});
+      text(xMuur1 + 1.5, yMuur0 - 7, 5, 'muur', {color:C.grey, align:'center'});
+      const yT = yM + 10;
+      line(xMuur0, yT, xMuur1, yT, 0.5, C.mount);
+      /* het begin en het einde van de lijn op een tweede regel, anders vallen 0,5 en 0,75 over elkaar */
+      maatpunten(ob, stap).forEach(mp => {
+        const x = xMuur0 + mp.mm * sc, laag = mp.soort === 'begin' || mp.soort === 'eind';
+        line(x, yT - 2.5, x, yT + (laag ? 10 : 2.5), 0.5, C.grey);
+        text(x, yT + (laag ? 11.5 : 4), 4.8, mTekst(mp.mm), {color:C.grey, align:'center'});
+      });
     });
     y += hoog + 6;
   }
@@ -1607,7 +1654,7 @@ async function buildPdf(){
         + (noodN ? '; bij elke module met nood een extra montageset vanwege het gewicht' : '')
         + (mo.ketting && lijn.verstelbaar ? '; per punt een verstelbare bevestigingsklembeugel' : '')
         + (mo.pendel && lijn.damwand ? '; per punt een damwandhaak' : '') + '.', 8.5, C.tekst);
-      para('Aansluiting: ' + aansluiting(lijn.aansluiting).naam.toLowerCase() + (lijn.doorlussen ? '. Doorgelust vanuit de vorige lijn (elektro feed-out)' : '') + '. Maten zijn gemeten vanaf het begin van de lijn (de invoer meegerekend); de profielen liggen in de getekende volgorde.', 8, C.grey);
+      para('Aansluiting: ' + aansluiting(lijn.aansluiting).naam.toLowerCase() + (lijn.doorlussen ? '. Doorgelust vanuit de vorige lijn (elektro feed-out)' : '') + '. De maten onder de tekening zijn gemeten vanaf de muur aan de kant van de invoer: het begin van de lijn, het begin van elke positie met een nummer, de tussenstukken en het einde; de profielen liggen in de getekende volgorde.', 8, C.grey);
 
       /* de legenda */
       const leg = [['module', 'Armatuur (LED-module)'], ['blind', 'Blindplaat'], ['nood', 'Nood: noodmodule of blindplaat + Maximus'], ['sensor', 'Blindplaat met sensor'], ['kop', 'Invoer / afdekking'], ['profiel', 'Draagprofiel, lengte in mm'], ['mount', 'Montagepunt']];
@@ -1634,8 +1681,8 @@ async function buildPdf(){
          wilde hem niet (1-12-2026): de tekening en de onderdelen per ruimte zeggen genoeg. */
       const naam = code => { const a = artikel(code); return a ? a.oms : ''; };
       h2('Draagprofielen in volgorde');
-      const TP = tableStart([{w:36, h:'Nr'}, {w:62, h:'Vanaf (m)'}, {w:62, h:'Lengte (mm)'}, {w:255, h:'Draagprofiel'}, {w:100, h:'Artikelnummer'}]);
-      ob.profielen.forEach((pr, j) => tableRow(TP, [String(j + 1), mTekst(pr.van), String(pr.mm), naam(pr.code), pr.code || '']));
+      const TP = tableStart([{w:36, h:'Nr'}, {w:80, h:'Vanaf de muur (m)'}, {w:62, h:'Lengte (mm)'}, {w:237, h:'Draagprofiel'}, {w:100, h:'Artikelnummer'}]);
+      ob.profielen.forEach((pr, j) => tableRow(TP, [String(j + 1), mTekst(ob.begin + pr.van), String(pr.mm), naam(pr.code), pr.code || '']));
     });
     flush();
   }

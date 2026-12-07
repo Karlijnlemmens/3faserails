@@ -3219,7 +3219,7 @@ function is(wat, gekregen, verwacht){
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'lijnTelt', 'mTekst', 'lijnRijen', 'unitsTekst'],
+     'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
@@ -3402,6 +3402,13 @@ function is(wat, gekregen, verwacht){
   krap.margeNegeren = true;
   is('het vinkje: geen fout meer, wel een let-op, en de lijn telt weer', [m.lijnMeldingen(krap).some(x => x.soort === 'fout'), m.lijnMeldingen(krap).some(x => /Bewust toegestaan/.test(x.tekst)), m.lijnTelt(krap)], [false, true, true]);
   is('te kort: de fout noemt de maat muur tot muur, met de marge', [m.lijnOpbouw(met({lengte:'3'})).fout, m.lijnOpbouw(met({lengte:'3', margeNegeren:true})).n], ['Te kort voor een armatuur: minstens 3,028 m muur tot muur (met 0,5 m vrij aan beide kanten).', 1]);
+  /* de maten vanaf de muur onder de tekening (de installateur, 7-12-2026) */
+  const mp = m.maatpunten(A2, 1);
+  is('maatpunten: begin op 0,5 m, positie 1 op 0,75 m (de invoer van 25 cm), positie 2 op 2,278 m, het einde op 39,2 m',
+    [mp[0], mp[1], mp[2], mp[mp.length - 1]], [{mm:500, soort:'begin'}, {mm:750, soort:'pos', i:0}, {mm:2278, soort:'pos', i:1}, {mm:39200, soort:'eind'}]);
+  is('bij een smalle BU elk vijfde nummer, plus het eerste en het laatste: 7 posities van de 25', m.maatpunten(A2, 5).filter(x => x.soort === 'pos').map(x => x.i + 1), [1, 5, 10, 15, 20, 25]);
+  const mvM = m.lijnOpbouw(met({lengte:'39,7', patroon:'half', tussen:{12:'midden'}}));
+  is('een tussenstuk krijgt zijn eigen maat, en alles erachter schuift 54 cm op', [m.maatpunten(mvM, 1).filter(x => x.soort === 'tussen').map(x => x.mm), m.maatpunten(mvM, 1).find(x => x.i === 13).mm - m.maatpunten(mvM, 1).find(x => x.i === 12).mm], [[mvM.begin + 250 + 13 * 1528], 1528 + 540]);
   is('het voorbeeld (?demo) op 39,7 en 25,95 m houdt dezelfde aantallen als het werkboek', [m.lijnOpbouw(met({lengte:'39,7', patroon:'half'})).n, m.lijnOpbouw(met({lengte:'25,95', patroon:'derde'})).n], [25, 16]);
 }
 
