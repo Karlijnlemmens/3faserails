@@ -165,6 +165,10 @@ const THEMAS = {
         logos      welke logo's ingesloten worden, bijv. ['dlLicht','dlDonker']
         beelden    welke merkbeelden ingesloten worden
         sectie     beginwaarde voor de kop op vervolgpagina's
+        liggend    true voor een dwars vel (A4 liggend, 842 x 595): de RFQ-tabel van de
+                   bandrastertool; alles rekent met W en H, dus kop, voet en tabellen
+                   volgen vanzelf
+        marge      de marge rondom in punten (standaard 40)
 
    Levert een object met alle tekengereedschappen; de tool haalt eruit wat hij
    nodig heeft. */
@@ -175,9 +179,11 @@ async function tekenaar(doc, opt){
     throw new Error('tekenaar(): haalY/zetY/haalPg/zetPg zijn verplicht.');
   const paginas = opt.paginas || [];
 
-  /* A4 staand, in punten. Mg is de marge rondom, MB de hoogte die onderaan vrij
-     blijft voor de voetvorm, BALK_H de hoogte van de blauwe kopbalk. */
-  const W=595, H=842, Mg=40, MB=64, BALK_H=70;
+  /* A4 staand, in punten - of liggend als de tool daarom vraagt. Mg is de marge
+     rondom, MB de hoogte die onderaan vrij blijft voor de voetvorm, BALK_H de hoogte
+     van de blauwe kopbalk. */
+  const liggend = !!opt.liggend;
+  const W = liggend ? 842 : 595, H = liggend ? 595 : 842, Mg = opt.marge || 40, MB=64, BALK_H=70;
 
   const merk = await merkData();
 
@@ -621,17 +627,39 @@ async function tekenaar(doc, opt){
   /* opt.kopVulling en opt.kopTekst maken een lichte tabelkop mogelijk in plaats van
      de dichte balk in de hoofdkleur - de Pragmalux-bladen doen het zo. Zonder opt
      blijft alles zoals het was. */
+  /* De kop: op de standaardmaat een regel van 15 pt, zoals altijd. Met een eigen
+     lettermaat (opt.pt) breekt een kop die niet in zijn kolom past af over meer regels,
+     en de hoogte groeit mee. Een kolom met kopVulling/kopTekst kleurt zijn eigen kopvak
+     anders - de prijskolom van de RFQ, die de fabrikant invult. */
   function tabelKop(T){
     let x=Mg; const y=haalY();
-    rect(Mg,y,T.totW,15,T.kopVulling);
-    T.cols.forEach(c=>{ text(x+5,y+2.6,8.5,c.h,{bold:true,color:T.kopTekst}); x+=c.w; });
-    zetY(y+15);
+    const s=T.pt/8.5, pad=T.pad;
+    const regels=T.cols.map(c=>T.eigenMaat ? wrapCell(c.h, c.w-2*pad, {pt:T.kopPt, bold:true}) : [String(c.h)]);
+    const n=Math.max.apply(null, regels.map(r=>r.length));
+    const kopH=15*s+(n-1)*T.lineH;
+    rect(Mg,y,T.totW,kopH,T.kopVulling);
+    T.cols.forEach((c,j)=>{
+      if(c.kopVulling) rect(x,y,c.w,kopH,c.kopVulling);
+      const kleur=c.kopTekst||T.kopTekst;
+      regels[j].forEach((ln,li)=>{
+        if(c.align==='right') text(x+c.w-pad,y+2.6*s+li*T.lineH,T.kopPt,ln,{bold:true,color:kleur,align:'right'});
+        else text(x+pad,y+2.6*s+li*T.lineH,T.kopPt,ln,{bold:true,color:kleur});
+      });
+      x+=c.w;
+    });
+    zetY(y+kopH);
     T.naKop=true;
   }
+  /* cols: [{h, w, align:'right', vulling, kopVulling, kopTekst}]. opt.pt is de
+     lettermaat van de hele tabel (standaard 8.5, met pad 5 en regelhoogte 11; een andere
+     maat schaalt die mee, of opt.pad/opt.lineH zetten ze zelf; opt.kopPt een eigen maat
+     voor de kop). */
   function tableStart(cols, opt){ opt=opt||{};
     const totW=cols.reduce((s,c)=>s+c.w,0);
     need(20);
-    const T={cols, totW, i:0, kopVulling:opt.kopVulling||C.hoofd, kopTekst:opt.kopTekst||C.wit};
+    const pt=opt.pt||8.5, s=pt/8.5;
+    const T={cols, totW, i:0, kopVulling:opt.kopVulling||C.hoofd, kopTekst:opt.kopTekst||C.wit,
+             pt, kopPt:opt.kopPt||pt, eigenMaat:!!opt.pt, pad:opt.pad!=null?opt.pad:5*s, lineH:opt.lineH||Math.round(11*s*10)/10};
     tabelKop(T);
     return T;
   }
@@ -654,8 +682,9 @@ async function tekenaar(doc, opt){
     stukken.push(wd);
     return stukken;
   }
-  function wrapCell(str,w){
-    const past=t=>FONT.reg.widthOfTextAtSize(t,8.5)<=w;
+  function wrapCell(str,w,opt){ opt=opt||{};
+    const pt=opt.pt||8.5, f=opt.bold?FONT.bold:FONT.reg;
+    const past=t=>f.widthOfTextAtSize(t,pt)<=w;
     const words=String(str==null?'':str).split(' ');
     const lines=[]; let cur='';
     words.forEach(wd=>{
@@ -679,10 +708,10 @@ async function tekenaar(doc, opt){
   function tableRow(T,vals,opt){
     const vervolg = !!(opt && opt.vervolg) && T.i > 0;
     const gekleurd = vervolg ? !!T.vorigeGekleurd : T.i%2===0;
-    const lineH=11;
-    const cellLines=T.cols.map((c,j)=>wrapCell(vals[j],c.w-10));
+    const pt=T.pt, lineH=T.lineH, pad=T.pad, s=pt/8.5;
+    const cellLines=T.cols.map((c,j)=>wrapCell(vals[j],c.w-2*pad,{pt}));
     const nLines=Math.max.apply(null,cellLines.map(l=>l.length));
-    const rowH=13.5+(nLines-1)*lineH;
+    const rowH=13.5*s+(nLines-1)*lineH;
     let y=haalY();
     if(y+rowH>H-MB){ flush(); beginPage(false); tabelKop(T); y=haalY(); }
     if(gekleurd){
@@ -692,7 +721,14 @@ async function tekenaar(doc, opt){
       if(!T.naKop) line(Mg,y,Mg+T.totW,y,0.5,C.line);
     }
     let x=Mg;
-    T.cols.forEach((c,j)=>{ cellLines[j].forEach((ln,li)=>text(x+5,y+2.4+li*lineH,8.5,ln,{color:C.tekst})); x+=c.w; });
+    T.cols.forEach((c,j)=>{
+      if(c.vulling) rect(x,y,c.w,rowH,c.vulling);
+      cellLines[j].forEach((ln,li)=>{
+        if(c.align==='right') text(x+c.w-pad,y+2.4*s+li*lineH,pt,ln,{color:C.tekst,align:'right'});
+        else text(x+pad,y+2.4*s+li*lineH,pt,ln,{color:C.tekst});
+      });
+      x+=c.w;
+    });
     line(Mg,y+rowH,Mg+T.totW,y+rowH,0.5,C.line);
     T.vorigeGekleurd = gekleurd;
     if(!vervolg) T.i++;

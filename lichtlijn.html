@@ -10,6 +10,7 @@
      van fonts/schermfonts.css. -->
 <link rel="stylesheet" href="fonts/schermfonts.css">
 <link rel="stylesheet" href="suite-stijl.css">
+<link rel="stylesheet" href="zijpaneel.css">
 <style>
   /* Palet, tabbladenrij en focusring staan in suite-stijl.css. */
   *{box-sizing:border-box;}
@@ -55,17 +56,50 @@
   .knop:disabled{opacity:.45; cursor:default;}
 
   /* --- kaarten --- */
-  .werkblad{display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,380px); gap:20px; align-items:start;}
-  @media (max-width:1180px){ .werkblad{grid-template-columns:minmax(0,1fr);} }
+  /* De twee kolommen en het donkerblauwe zijpaneel rechts: zijpaneel.css (.cfg-layout,
+     .cfg-panel, .cfg-summary), dezelfde als in de railconfigurator en het armaturenboek
+     (december 2026). De kaarten links zijn van deze tool. */
+  /* minmax(0,1fr) in plaats van 1fr: anders drukt de brede lijntekening het paneel van
+     het scherm. Alleen boven de 980 px, want daaronder zet zijpaneel.css één kolom. */
+  @media(min-width:981px){ .cfg-layout{grid-template-columns:minmax(0,1fr) 380px;} }
   .kaart{
     background:var(--white); border:1px solid var(--border); border-radius:var(--radius);
-    padding:18px 20px; margin-bottom:16px;
+    padding:18px 20px;
   }
   .kaart > h2{font-size:15px; margin:0 0 12px; color:var(--navy-900);}
   .eyebrow{font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em;
     text-transform:uppercase; color:var(--blue-dark); font-weight:600; display:block; margin-bottom:3px;}
-  .zijkolom{position:sticky; top:150px;}
   .uitleg{font-size:12.5px; color:var(--slate); line-height:1.5; margin:0 0 10px;}
+
+  /* --- stap 3, het projectboek: dezelfde blokken als de laatste stap van de
+         railconfigurator. Het briefingblok (.brief-vouw) en de lichtplanlijst krijgen hun
+         opmaak uit briefing.js en lichtplan.js; de armatuurregels zijn de velden van
+         het armaturenboek, de pijltjes, badge en knoppen komen uit armatuur-rij.js. --- */
+  .c2-check{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink); font-weight:600; margin-bottom:12px; cursor:pointer;}
+  .c2-check input{width:auto; margin:0;}
+  .ll-briefblok{border:1.5px solid var(--border); border-radius:8px; padding:10px 12px; margin:0 0 16px;}
+  .c2-select, .c2-textinp{
+    border:1.5px solid var(--border); border-radius:8px; padding:7px 10px;
+    font-family:'Nunito Sans',sans-serif; font-size:12.5px; color:var(--ink); background:#fff;
+  }
+  .c2-textinp{min-width:200px;}
+  .ll-keuze{display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 8px;}
+  .ll-keuze label{
+    display:flex; align-items:center; gap:7px; cursor:pointer;
+    border:1.5px solid var(--border); border-radius:8px; padding:7px 12px;
+    font-size:12.5px; font-weight:700; color:var(--ink); background:#fff; transition:.12s;
+  }
+  .ll-keuze label:hover{border-color:var(--blue);}
+  .ll-keuze input{accent-color:var(--blue); margin:0; width:auto;}
+  .ll-keuze label:has(input:checked){border-color:var(--blue); background:var(--blue-light);}
+  .c2-prodlist{display:flex; flex-direction:column; gap:5px; max-height:640px; overflow-y:auto; padding:6px; border:1.5px solid var(--border); border-radius:8px;}
+  .c2-armrow{display:flex; align-items:center; gap:8px; padding:6px 2px; flex-wrap:wrap;}
+  .c2-armrow input.c2-textinp{flex:1 1 130px; min-width:100px; padding:5px 8px; font-size:12px; width:auto;}
+  .c2-armrow input.c2-aanduiding{flex:0 0 96px; min-width:96px;}
+  .c2-armrow input.c2-armcode{flex:0 0 100px; min-width:90px;}
+  .c2-armrow input.c2-armnaam{flex:1 1 170px;}
+  .c2-armstaart{display:flex; align-items:center; gap:8px; margin-left:auto;}
+  .c2-qtyinp{width:48px; border:1.5px solid var(--border); border-radius:8px; padding:6px 4px; font-family:'JetBrains Mono',monospace; font-size:13px; text-align:center; color:var(--ink); background:#fff;}
 
   /* --- formulier --- */
   label.vl{display:block; font-size:11px; font-weight:700; color:var(--slate); margin-bottom:3px;}
@@ -118,18 +152,25 @@
   .chip.sensor.dali .bol{background:var(--blue-dark);}
   .chip.doorvoer .bol{background:var(--orange); border-radius:3px;}
   .chip.midden .bol{background:var(--green); border-radius:3px;}
-  .tekenvak{border:1px solid var(--border); border-radius:10px; background:#FBFCFE; padding:8px 10px; overflow-x:auto;}
+  /* Het tekenvlak in de stijl van de railconfigurator (december 2026, de gebruiker: "met
+     een blauw vlak erachter, en het wat simpel houden"): hetzelfde lichtblauwe vlak als
+     #c2Svg daar, de armaturen als witte blokken met een navy rand zoals de knooppunten
+     van de rail, de blindplaten lichtgrijs, en de naden (waar een tussenstuk kan vallen)
+     pas zichtbaar als de muis boven de tekening staat of er een chip gesleept wordt. */
+  .tekenvak{border:1px solid var(--border); border-radius:12px; background:#F6FAFE; padding:14px 16px; overflow-x:auto;}
   .tekenvak svg{display:block; width:100%; height:auto;}
-  svg .pos rect.vlak{stroke:var(--navy-900); stroke-width:1.2;}
-  svg .pos.module rect.vlak{fill:#FFF3C4;}
-  svg .pos.blind rect.vlak{fill:#E3E8EF;}
+  svg .pos rect.vlak{stroke:#1E2A4A; stroke-width:1.2;}
+  svg .pos.module rect.vlak{fill:#FFF3C4;}   /* geel: daar zit het armatuur, alsof hij aan staat */
+  svg .pos.blind rect.vlak{fill:#E3E8EF; stroke:#CBD4E1;}
   svg .pos.over rect.vlak{stroke:var(--orange); stroke-width:3;}
   svg .pos.weg{cursor:pointer;}
   svg .naad circle.hit{fill:transparent;}
-  svg .naad circle.stip{fill:#fff; stroke:var(--slate-light); stroke-width:1; stroke-dasharray:2 1.5;}
-  svg .naad.over circle.stip{stroke:var(--orange); stroke-width:2.5; stroke-dasharray:none;}
+  svg .naad circle.stip{fill:#fff; stroke:var(--slate-light); stroke-width:1; stroke-dasharray:2 1.5; opacity:0; transition:opacity .15s;}
+  .tekenvak:hover svg .naad circle.stip, body.sleept svg .naad circle.stip{opacity:1;}
+  svg .naad.over circle.stip{stroke:var(--orange); stroke-width:2.5; stroke-dasharray:none; opacity:1;}
   svg .tussen{cursor:pointer;}
-  svg .weghaal{cursor:pointer;}
+  svg .weghaal{cursor:pointer; opacity:0; transition:opacity .15s;}
+  .tekenvak:hover svg .weghaal{opacity:1;}
   svg .weghaal circle{fill:#fff; stroke:var(--slate-light); stroke-width:1;}
   svg .weghaal text{font-size:11px; font-weight:700; fill:var(--slate);}
   svg .weghaal:hover circle{stroke:var(--red); fill:var(--red-light);}
@@ -138,6 +179,7 @@
   svg text{font-family:'Nunito Sans',sans-serif;}
   svg .nr{font-size:10px; font-weight:700; fill:var(--slate);}
   svg .mm{font-size:9px; fill:#fff; font-weight:700;}
+  svg .mm.klein{font-size:6.5px;}
   svg .maat{font-size:9.5px; fill:var(--slate);}
   .legenda{display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--slate); margin-top:8px;}
   .legenda span{display:inline-flex; align-items:center; gap:5px;}
@@ -204,8 +246,8 @@
 </header>
 
 <main>
-  <div class="werkblad">
-    <div>
+  <div class="cfg-layout">
+    <div class="cfg-panel">
       <div class="kaart">
         <span class="eyebrow">Stap 1</span>
         <h2>Project</h2>
@@ -227,25 +269,60 @@
         </div>
         <div id="lijnvak"></div>
       </div>
-    </div>
 
-    <div class="zijkolom">
+      <!-- Stap 3: het projectboek - de laatste stap van de railconfigurator, dezelfde
+           blokken: briefingpagina met contactpersonen, lichtplan, armaturen. -->
       <div class="kaart">
         <span class="eyebrow">Stap 3</span>
-        <h2>Samenvatting</h2>
-        <div id="samenvatting"></div>
-        <ul class="meld" id="meldingen"></ul>
-        <div class="balk" style="margin-top:14px">
-          <button class="knop" id="llPreview">Voorbeeld PDF</button>
-          <button class="knop accent" id="llPdf">PDF downloaden</button>
+        <h2>Projectboek</h2>
+        <details class="brief-vouw ll-briefblok" id="llBriefBlok">
+          <summary>Soort opdracht &amp; briefingpagina<span class="stand" id="llBriefStand"></span></summary>
+          <label class="c2-check"><input type="checkbox" id="llToonBriefing" checked> Briefing in de PDF</label>
+          <div id="llBriefVelden"></div>
+          <div id="llContactVelden" style="margin-top:16px;"></div>
+        </details>
+        <p class="uitleg">Totaal projectboek — voeg het lichtplan toe als PDF, bijvoorbeeld de uitvoer uit DIALux of AutoCAD die je al hebt opgeslagen; meer PDF's mag ook. Ze komen in de PDF direct na de introductie, achter het hoofdstukblad "Lichtberekening", in de volgorde van de lijst. Zonder lichtplan verandert er niets.</p>
+        <input type="file" id="llLichtplanBestand" accept="application/pdf,.pdf" multiple style="display:none">
+        <div class="lichtplan-lijst" id="llLichtplanLijst"></div>
+        <div class="lichtplan-keuze"><button type="button" class="knop" id="llLichtplanKnop">Lichtplan (PDF) kiezen</button></div>
+        <p class="uitleg" style="margin-top:14px">Armaturen — de armaturen van het project naast de lichtlijn: vul de volledige naam en artikelcode in en typ het aantal per type. Er komt steeds een lege regel bij. De LED-modules van de lijn staan al in de materiaallijst en krijgen het familieblad van de PRX-Line.</p>
+        <input type="file" id="llExcelBestand" accept=".xlsx,.xls,.csv" style="display:none">
+        <div class="axl-keuze">
+          <button type="button" class="knop" id="llExcelKnop">Armaturen uit Excel inladen</button>
+          <span class="axl-uitleg">kolom A de code, F het aantal, I de artikelcode (accessoires erachter met een +), J de omschrijving, L de opmerking</span>
         </div>
-        <div class="balk" style="margin-top:8px">
-          <button class="knop" id="llOpslaan">Project opslaan</button>
-          <button class="knop" id="llWissen">Alles wissen</button>
-        </div>
-        <p class="kleinnoot" id="pdfHint">Het boek: voorblad, bestelgegevens, onderdelen per ruimte, installatieoverzicht per lijn, het familieblad van de PRX-Line. Ctrl+S slaat het project op.</p>
+        <div class="c2-prodlist" id="llArmList"></div>
+        <div class="ll-keuze"><label><input type="checkbox" id="llToonLijst" checked><span>Armaturenlijst in de PDF</span></label></div>
+        <div id="llKolomKeuze"></div>
       </div>
     </div>
+
+    <div class="cfg-summary">
+      <span class="eyebrow">Live overzicht</span>
+      <h4 id="llTitle">Nog geen lijn met een lengte</h4>
+      <div>
+        <div class="cfg-metric-row"><span class="k">Lijnen</span><span class="v" id="llTotLijnen">0</span></div>
+        <div class="cfg-metric-row"><span class="k">Ruimtes</span><span class="v" id="llTotRuimtes">0</span></div>
+        <div class="cfg-metric-row"><span class="k">Armaturen</span><span class="v" id="llTotArm">0</span></div>
+        <div class="cfg-metric-row"><span class="k">Lichtplan</span><span class="v" id="llTotLicht">—</span></div>
+      </div>
+      <div>
+        <span class="eyebrow">Materiaallijst</span>
+        <div class="cfg-art-list" id="llArtList"></div>
+      </div>
+      <div class="cfg-warns" id="llWarns"></div>
+      <div class="cfg-actions">
+        <button id="llPdf" class="hoofd">Download PDF</button>
+        <button id="llPreview">Preview PDF</button>
+        <button id="llOpslaan" title="Slaat een kopie van deze tool op met het huidige project erin - dubbelklikken op dat bestand opent de tool weer precies zo ingevuld">Project opslaan</button>
+        <button id="llWissen" class="knop-gevaar">Alles wissen</button>
+      </div>
+    </div>
+  </div>
+  <div class="cfg-balk">
+    <button type="button" class="hoofd" data-spiegel="llPdf">Download PDF</button>
+    <button type="button" data-spiegel="llPreview">Preview</button>
+    <button type="button" data-spiegel="llOpslaan">Opslaan</button>
   </div>
 </main>
 
@@ -266,6 +343,20 @@
 <script src="presenters-data.js"></script>
 <script src="pdf-verkleinen.js"></script>
 <script src="lichtlijn-data.js"></script>
+<!-- Het projectboek: dezelfde gedeelde scripts als de railconfigurator en het
+     armaturenboek (december 2026). Volgorde: contactpersonen.js na medewerkers.js en
+     medewerker-fotos.js, briefing.js na contactpersonen.js, armatuur-rij.js na
+     armatuur-groepen.js, zoeken.js en melding.js, lichtplan.js na pdf-verkleinen.js. -->
+<script src="medewerkers.js"></script>
+<script src="medewerker-fotos.js"></script>
+<script src="contactpersonen.js"></script>
+<script src="briefing.js"></script>
+<script src="armatuur-groepen.js"></script>
+<script src="zoeken.js"></script>
+<script src="armatuur-rij.js"></script>
+<script src="catalogus-data.js"></script>
+<script src="armaturen-excel.js"></script>
+<script src="lichtplan.js"></script>
 <script>
 'use strict';
 /* =================== PRODUCTREGELS ===================
@@ -698,11 +789,65 @@ function vandaag(){
 }
 let ruimteNummer = 1;
 function leegRuimte(naam){ return {id:'r' + (ruimteNummer++), naam:naam || ''}; }
+
+/* =================== HET PROJECTBOEK ===================
+   December 2026: de laatste stap van de railconfigurator, met dezelfde gedeelde
+   scripts. P.boek is wat die scripts "keuze" of "st" noemen: de projectgegevens (proj,
+   projNr, installateur, datum - gespiegeld uit P.project door boekBijwerken()), de
+   briefing (soort, bestek, tekeningen, armaturenboek, email, briefEigen, briefTekst,
+   toonBriefing), de contactpersonen, het lichtplan ({naam, paginas} per bestand; de
+   PDF's zelf houdt lichtplan.js bij) en de armaturen per slot (arm01, arm02, ...), net
+   als in het armaturenboek. toonLijst en lijstKolommen gaan over de armaturenlijst. */
+const ARMATUREN = [];
+function leegArmSlot(){ return {aanduiding:'', name:'', code:'', groep:'', qty:0}; }
+function leegBoek(){
+  ARMATUREN.length = 0;
+  for(let i = 1; i <= 12; i++) ARMATUREN.push({id:'arm' + String(i).padStart(2, '0')});
+  const armaturen = {};
+  ARMATUREN.forEach(a => { armaturen[a.id] = leegArmSlot(); });
+  return {proj:'', projNr:'', installateur:'', datum:'', soort:'lichtberekening',
+          bestek:'', tekeningen:'', armaturenboek:'', email:'', briefEigen:false, briefTekst:'', toonBriefing:true,
+          projectuitwerker:'', accountmanager:'', binnendienst:'',
+          lichtplan:null, toonLijst:true, lijstKolommen:{}, armaturen};
+}
+/* De projectgegevens staan in P.project (stap 1); de gedeelde scripts lezen ze uit het
+   boek. Een keer per verversing overgeschreven, zodat er geen twee waarheden ontstaan. */
+function boekBijwerken(){
+  const b = P.boek, pr = P.project;
+  b.proj = pr.naam || ''; b.projNr = pr.nr || ''; b.installateur = pr.inst || ''; b.datum = pr.datum || '';
+  return b;
+}
 function leegProject(){
   const r = leegRuimte(), l = leegLijn();
   l.ruimte = r.id;
-  return {project:{nr:'', naam:'', inst:'', datum:vandaag()}, ruimtes:[r], lijnen:[l], actief:l.id};
+  return {project:{nr:'', naam:'', inst:'', datum:vandaag()}, ruimtes:[r], lijnen:[l], actief:l.id, boek:leegBoek()};
 }
+/* --- de armaturen van het project, dezelfde regels als in het armaturenboek --- */
+function armLabel(a){ return 'Armatuur ' + a.id.replace('arm', ''); }
+/* Een rij is 'Special': een eenmalig armatuur waarvoor de gebruiker zelf een
+   presenter-PDF aanlevert, herkend aan 'special' in het artikelcodeveld. */
+function isSpecial(s){ return !!s && String(s.code || '').trim().toLowerCase() === 'special'; }
+function armGroepVan(s, armId){ return armGroepVanRij(s, armId, isSpecial(s)); }
+function armaturenboek(){
+  const boek = [], perGroep = {};
+  ARMATUREN.forEach(a => {
+    const s = P.boek.armaturen[a.id];
+    if(!s || armSlotLeeg(s)) return;
+    const g = armGroepVan(s, a.id);
+    if(!g) return;
+    let b = perGroep[g.id];
+    if(!b){ b = perGroep[g.id] = {g, rijen:[], totaal:0}; boek.push(b); }
+    b.rijen.push({a, s}); b.totaal += (s.qty || 0);
+  });
+  return boek;
+}
+function armaturenZonderGroep(){
+  return ARMATUREN.filter(a => { const s = P.boek.armaturen[a.id]; return !armSlotLeeg(s) && s.groep !== '-' && !isSpecial(s) && !armGroepVan(s, a.id); });
+}
+function armaturenSpecialZonderPdf(){
+  return ARMATUREN.filter(a => { const s = P.boek.armaturen[a.id]; return !armSlotLeeg(s) && isSpecial(s) && !armGroepVan(s, a.id); });
+}
+function totaalArmaturen(){ return ARMATUREN.reduce((t, a) => t + ((P.boek.armaturen[a.id] || {}).qty || 0), 0); }
 /* Wordt bij "Project opslaan" (zie slaProjectOp()) volgeschreven met het huidige
    project - blijft null in de originele tool. */
 const OPGESLAGEN_PROJECT = /*__PROJECT_DATA_START__*/null/*__PROJECT_DATA_END__*/;
@@ -711,7 +856,21 @@ let startKlaar = false;
 
 function herstelProject(bron){
   const leeg = leegProject();
-  P = {project:Object.assign(leeg.project, (bron && bron.project) || {}), ruimtes:[], lijnen:[], actief:null};
+  P = {project:Object.assign(leeg.project, (bron && bron.project) || {}), ruimtes:[], lijnen:[], actief:null, boek:leeg.boek};
+  /* het projectboek: het lichtplan zelf (uit een opgeslagen bestand altijd, uit het hoekje
+     van de browser alleen als het daar in paste), de geüploade presenter-PDF's, en de
+     boekvelden over de lege heen - de armaturen per slot gemergd, en sloten voorbij de
+     twaalf standaard ook in ARMATUREN, anders tekent buildArmList() ze nooit */
+  Lichtplan.zetPdf(bron && bron.lichtplan);
+  if(bron && bron.presenters){ window.PRESENTER_DATA = window.PRESENTER_DATA || {}; Object.assign(window.PRESENTER_DATA, bron.presenters); }
+  const bb = (bron && bron.boek) || {};
+  Object.keys(P.boek).forEach(k => {
+    if(!Object.prototype.hasOwnProperty.call(bb, k)) return;
+    if(k === 'armaturen') Object.assign(P.boek.armaturen, bb.armaturen || {});
+    else P.boek[k] = bb[k];
+  });
+  Object.keys(P.boek.armaturen).forEach(id => { if(!ARMATUREN.some(a => a.id === id)) ARMATUREN.push({id}); });
+  ARMATUREN.sort((a, b) => parseInt(a.id.slice(3), 10) - parseInt(b.id.slice(3), 10));
   ((bron && bron.ruimtes) || []).forEach(r => {
     if(!r || !r.id) return;
     P.ruimtes.push({id:String(r.id), naam:String(r.naam || '')});
@@ -745,11 +904,22 @@ function herstelProject(bron){
   if(!P.lijnen.length){ const l = leegLijn(); l.ruimte = P.ruimtes[0].id; P.lijnen.push(l); }
   P.actief = P.lijnen.some(l => l.id === (bron && bron.actief)) ? bron.actief : P.lijnen[0].id;
 }
-function projectPayload(){ return {versie:PROJECT_VERSIE, project:P.project, ruimtes:P.ruimtes, lijnen:P.lijnen, actief:P.actief}; }
+/* Eén beschrijving van wat een project is: het bestand dat "Project opslaan" bakt en
+   het hoekje van project-opslag.js schrijven allebei dit weg. De geüploade
+   presenter-PDF's (sp<armId>, armEigenPresenters() in armatuur-rij.js) en het lichtplan
+   gaan mee in het bestand; het hoekje laat ze weg (zie ProjectOpslag.koppel). */
+function projectPayload(){
+  const payload = {versie:PROJECT_VERSIE, project:P.project, ruimtes:P.ruimtes, lijnen:P.lijnen, actief:P.actief,
+                   boek:boekBijwerken(), presenters:armEigenPresenters(Object.keys(P.boek.armaturen))};
+  if(Lichtplan.pdf) payload.lichtplan = Lichtplan.pdf;
+  return payload;
+}
 function projectLeeg(){
   const pr = P.project;
   if((pr.nr || '').trim() || (pr.naam || '').trim() || (pr.inst || '').trim()) return false;
   if(P.ruimtes.some(r => (r.naam || '').trim())) return false;
+  if(BRIEF_VELDEN.some(v => (P.boek[v.id] || '').trim()) || P.boek.lichtplan) return false;
+  if(ARMATUREN.some(a => !armSlotLeeg(P.boek.armaturen[a.id]))) return false;
   return P.lijnen.every(l => !lengteMm(l) && !(l.naam || '').trim());
 }
 if(OPGESLAGEN_PROJECT){
@@ -816,6 +986,7 @@ function el(tag, attrs, kinderen){
   return n;
 }
 function ververs(){
+  boekBijwerken();
   tekenLijnlijst();
   tekenSamenvatting();
   if(startKlaar) ProjectOpslag.gewijzigd();
@@ -995,7 +1166,7 @@ function tekenSectie(lijn){
     tk.appendChild(el('div', {class:'legenda', html:
       '<span><i class="module"></i> armatuur</span><span><i class="blind"></i> blindplaat</span>'
       + '<span><i class="rond"></i> nood (noodmodule, of blindplaat + Maximus)</span><span><i class="sensor"></i> sensor</span>'
-      + '<span><i class="kop"></i> invoer / afdekking</span><span><i class="profiel"></i> draagprofiel (mm)</span>'
+      + '<span><i class="kop"></i> invoer / afdekking</span><span><i class="profiel"></i> draagprofiel (units)</span>'
       + '<span><i class="stip"></i> montagepunt</span>'}));
 
     /* --- de uitkomst van deze lijn --- */
@@ -1025,6 +1196,8 @@ function tekenSectie(lijn){
    groter dan een BU van 92 eenheden). Wordt een BU smaller dan 24, dan staat niet meer
    elk nummer erboven maar elk vijfde (en het eerste en het laatste). */
 const SVG_B = 1000, SVG_RIJ_H = 124, SVG_BU_MAX = 92;
+/* de lengte van een draagprofiel in bouweenheden: 4584 mm = 3 units, 3056 = 2, 1528 = 1 */
+function unitsTekst(mm){ const n = Math.round(mm / UNIT); return n + (n === 1 ? ' unit' : ' units'); }
 function nummerStap(buBreedte, grens){ return buBreedte < grens ? 5 : 1; }
 function toonNummer(i, n, stap){ return stap === 1 || i === 0 || i === n - 1 || (i + 1) % stap === 0; }
 function lijnSvg(ob, vrij){
@@ -1033,6 +1206,7 @@ function lijnSvg(ob, vrij){
   const stap = nummerStap(UNIT * sc, 24);
   const X = (rij, mm) => 10 + (mm - rij.van) * sc;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const klein = ob.profielen.some(pr => pr.mm * sc < 44);
   let s = '';
   rijen.forEach((rij, ri) => {
     const y0 = ri * SVG_RIJ_H;
@@ -1052,7 +1226,7 @@ function lijnSvg(ob, vrij){
            + '<rect class="vlak" x="' + x + '" y="' + yBar + '" width="' + w + '" height="' + hBar + '" rx="3"/>'
            + (toonNummer(p.i, ob.n, stap) ? '<text class="nr" x="' + (x + w / 2) + '" y="' + (yBar - 6) + '" text-anchor="middle">' + (p.i + 1) + '</text>' : '');
         if(p.soort === 'module'){
-          s += '<rect x="' + (x + 6) + '" y="' + (yBar + 13) + '" width="' + (w - 12) + '" height="8" rx="2" fill="#F2C94C" opacity=".9"/>';
+          s += '<rect x="' + (x + 6) + '" y="' + (yBar + 14) + '" width="' + (w - 12) + '" height="6" rx="2" fill="#F2C94C"/>';
           if(p.nood) s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
         } else if(p.nood){
           s += '<circle cx="' + (x + w / 2) + '" cy="' + (yBar + hBar / 2) + '" r="9" fill="#22935F"/><text x="' + (x + w / 2) + '" y="' + (yBar + hBar / 2 + 3.5) + '" text-anchor="middle" class="mm">N</text>';
@@ -1080,13 +1254,17 @@ function lijnSvg(ob, vrij){
       }
     });
     s += naden;
-    /* profielen */
+    /* De draagprofielen, in één blauw, met hun lengte in units in plaats van millimeters
+       (de gebruiker, 2 december 2026: "ipv 4584 noem het 3 units, bij 3056 2 units en bij
+       1528 1 unit"); de millimeters staan in de bestellijst en in de PDF. */
     const yP = yBar + hBar + 16;
-    rij.profielen.forEach((pf, i) => {
+    rij.profielen.forEach(pf => {
       const x = X(rij, pf.van), w = (pf.tot - pf.van) * sc;
-      const kleur = (ob.profielen.indexOf(pf.pr) % 2) ? '#2C72BA' : '#3E8EDE';
-      s += '<rect x="' + (x + 1) + '" y="' + yP + '" width="' + Math.max(w - 2, 1) + '" height="12" rx="2" fill="' + kleur + '"/>';
-      if(w > 40) s += '<text class="mm" x="' + (x + w / 2) + '" y="' + (yP + 9.5) + '" text-anchor="middle">' + pf.pr.mm + '</text>';
+      s += '<rect x="' + (x + 1) + '" y="' + yP + '" width="' + Math.max(w - 2, 1) + '" height="12" rx="2" fill="#3E8EDE"/>';
+      /* altijd een opschrift, ook op het korte laatste profiel van een lange lijn (daar
+         is 1 unit nog geen 40 px): dan alle opschriften van de lijn in een kleinere letter,
+         even groot (de gebruiker: "als 1 unit kleiner gemaakt wordt moeten 2 en 3 dat ook") */
+      s += '<text class="mm' + (klein ? ' klein' : '') + '" x="' + (x + w / 2) + '" y="' + (yP + 9.5) + '" text-anchor="middle">' + unitsTekst(pf.pr.mm) + '</text>';
     });
     /* montagepunten */
     const yM = yP + 24;
@@ -1097,6 +1275,9 @@ function lijnSvg(ob, vrij){
   const breed = Math.max(Math.ceil(ob.lengteMm * sc) + 20, 300);
   return '<svg viewBox="0 0 ' + breed + ' ' + h + '" xmlns="http://www.w3.org/2000/svg" style="max-height:' + (h * 0.9) + 'px; max-width:' + Math.round(breed * 1.4) + 'px">' + s + '</svg>';
 }
+/* Zolang er een chip gesleept wordt staat body.sleept: dan laat de tekening de naden zien. */
+document.addEventListener('dragstart', () => document.body.classList.add('sleept'));
+document.addEventListener('dragend', () => document.body.classList.remove('sleept'));
 function koppelSlepen(vak, lijn, ob){
   const herteken = () => { ververs(); tekenLijn(); };
   const mag = (doel, data) => {
@@ -1168,27 +1349,90 @@ function koppelSlepen(vak, lijn, ob){
   }));
 }
 
+/* Het zijpaneel (zijpaneel.css): de aantallen, de materiaallijst van de lijnen en de
+   waarschuwingen - van de lijnen, van de armaturen van het projectboek, van het
+   lichtplan en van de briefing, zoals de railconfigurator ze toont. */
 function tekenSamenvatting(){
-  const vak = $('samenvatting'); vak.innerHTML = '';
-  const meld = $('meldingen'); meld.innerHTML = '';
+  zorgVoorLegeSlot();
   const pa = projectArtikelen(P.lijnen, P.ruimtes);
-  if(!pa.totaal.length){
-    vak.appendChild(el('p', {class:'leegmelding', text:'Nog geen lijn met een lengte.'}));
-  } else {
-    const nLijnen = P.lijnen.reduce((s, l) => s + (lijnOpbouw(l).n ? Math.max(1, Math.round(Number(l.aantal) || 1)) : 0), 0);
-    vak.appendChild(el('p', {class:'uitleg', text:nLijnen + ' lijn' + (nLijnen === 1 ? '' : 'en') + ' in ' + pa.ruimtes.length + ' ruimte' + (pa.ruimtes.length === 1 ? '' : 's') + ' — alle onderdelen samen:'}));
-    const t = el('table', {class:'totaal'}, [el('thead', {}, [el('tr', {}, [el('th', {text:'Artikel'}), el('th', {text:'Omschrijving'}), el('th', {text:'Aantal', style:'text-align:right'})])])]);
-    const tb = el('tbody');
-    let groep = null;
-    pa.totaal.forEach(a => {
-      if(a.groep !== groep){ groep = a.groep; const g = GROEPEN.find(x => x[0] === groep); tb.appendChild(el('tr', {class:'groep'}, [el('td', {colspan:'3', text:g ? g[1] : groep})])); }
-      tb.appendChild(el('tr', {}, [el('td', {class:'code', text:a.code}), el('td', {text:a.naam}), el('td', {class:'n', text:String(a.aantal)})]));
-    });
-    t.appendChild(tb); vak.appendChild(t);
-  }
-  P.lijnen.forEach((l, i) => {
-    lijnMeldingen(l).filter(m => m.soort !== 'info').forEach(m => meld.appendChild(el('li', {class:m.soort, text:lijnNaam(l) + ': ' + m.tekst})));
+  const nLijnen = P.lijnen.reduce((s, l) => s + (lijnOpbouw(l).n ? Math.max(1, Math.round(Number(l.aantal) || 1)) : 0), 0);
+  $('llTotLijnen').textContent = String(nLijnen);
+  $('llTotRuimtes').textContent = String(pa.ruimtes.length);
+  $('llTotArm').textContent = String(totaalArmaturen());
+  $('llTitle').textContent = pa.totaal.length ? ((P.project.naam || '').trim() || 'Lichtlijn') : 'Nog geen lijn met een lengte';
+  const lijst = $('llArtList'); lijst.innerHTML = '';
+  pa.totaal.forEach(a => {
+    lijst.appendChild(el('div', {class:'cfg-art-row'}, [
+      el('span', {class:'name', text:a.naam}),
+      el('span', {}, [el('span', {class:'code', text:a.code}), el('span', {class:'qty', text:' ×' + a.aantal})]),
+    ]));
   });
+  const warns = $('llWarns'); warns.innerHTML = '';
+  const waarschuw = (tekst, soort) => warns.appendChild(el('div', {class:soort === 'letop' ? 'cfg-tip' : 'cfg-warn', text:tekst}));
+  P.lijnen.forEach(l => {
+    lijnMeldingen(l).filter(m => m.soort !== 'info').forEach(m => waarschuw(lijnNaam(l) + ': ' + m.tekst, m.soort));
+  });
+  const boek = armaturenboek();
+  const zonderGroep = armaturenZonderGroep();
+  if(zonderGroep.length) waarschuw(zonderGroep.length + ' armatuur(en) hebben nog geen herkend type — vul de naam duidelijker in.');
+  const zonderPresenter = boek.filter(b => !PdfHuisstijl.presenterAanwezig(b.g.id));
+  if(zonderPresenter.length) waarschuw('Presenter ontbreekt nog voor: ' + zonderPresenter.map(b => b.g.naam).join(', ') + '.');
+  const specialZonderPdf = armaturenSpecialZonderPdf();
+  if(specialZonderPdf.length) waarschuw(specialZonderPdf.length + ' special-armatu(u)r(en) missen nog een geüploade PDF.');
+  if(Lichtplan.ontbreekt()) waarschuw(Lichtplan.waarschuwing());
+  if(briefingWaarschuwing(P.boek)) waarschuw(briefingWaarschuwing(P.boek));
+}
+
+/* --- de armatuurregels van stap 3: dezelfde velden als in het armaturenboek, de
+       pijltjes, badge, upload- en stempelknop en accessoires uit armatuur-rij.js --- */
+function maakArmRij(a){
+  const s = P.boek.armaturen[a.id];
+  const row = el('div', {class:'c2-armrow'});
+  const codeNaamInp = el('input', {type:'text', class:'c2-textinp c2-aanduiding', placeholder:'CODE'}); codeNaamInp.value = s.aanduiding || '';
+  const nameInp = el('input', {type:'text', class:'c2-textinp c2-armnaam', placeholder:'Volledige naam (bijv. Punto 15W wit)'}); nameInp.value = s.name || '';
+  const delen = armRijDelen({a, s, naamInp:nameInp, codeNaamInp, isSpecial:() => isSpecial(s), opWijziging:ververs,
+    verplaats:(richting) => { const i = ARMATUREN.indexOf(a); wisselArmRijen(i, i + richting); }});
+  codeNaamInp.addEventListener('change', () => { s.aanduiding = codeNaamInp.value; delen.verf(); ververs(); });
+  const codeInp = el('input', {type:'text', class:'c2-textinp c2-armcode', placeholder:'Artikelcode — of "special"'}); codeInp.value = s.code || '';
+  /* een artikelcode uit de catalogus vult de volledige naam in (armNaamVeldUitCode() in armatuur-rij.js) */
+  codeInp.addEventListener('change', () => { s.code = codeInp.value; armNaamVeldUitCode(s, s.code, nameInp); delen.verf(); ververs(); });
+  [codeNaamInp, nameInp, codeInp].forEach(inp => inp.addEventListener('keydown', e => { if(e.key === 'Enter') inp.blur(); }));
+  const qty = el('input', {type:'text', class:'c2-qtyinp'}); qty.inputMode = 'numeric'; qty.value = String(s.qty);
+  qty.addEventListener('change', () => { const v = Math.max(0, parseInt(qty.value) || 0); s.qty = v; qty.value = String(v); ververs(); });
+  qty.addEventListener('keydown', e => { if(e.key === 'Enter') qty.blur(); });
+  const acc = armAccessoireDelen({s, opWijziging:ververs});
+  row.appendChild(delen.volg);
+  row.appendChild(codeNaamInp); row.appendChild(delen.opmKnop);
+  row.appendChild(codeInp); row.appendChild(nameInp); row.appendChild(delen.badge);
+  row.appendChild(delen.upload); row.appendChild(delen.stempel);
+  row.appendChild(el('span', {class:'c2-armstaart'}, [qty, acc.knop]));
+  return el('div', {class:'c2-armblok'}, [row, delen.opmerking, acc.lijst]);
+}
+function wisselArmRijen(i, j){
+  const a = ARMATUREN[i], b = ARMATUREN[j];
+  if(!a || !b) return;
+  armWisselRijen(P.boek.armaturen, a.id, b.id);
+  buildArmList(); ververs();
+}
+function buildArmList(){
+  const vak = $('llArmList'); vak.innerHTML = '';
+  ARMATUREN.forEach(a => vak.appendChild(maakArmRij(a)));
+  armVolgBijwerken(vak);
+}
+function voegArmatuurSlotToe(){
+  const nieuw = {id:'arm' + String(ARMATUREN.length + 1).padStart(2, '0')};
+  ARMATUREN.push(nieuw);
+  P.boek.armaturen[nieuw.id] = P.boek.armaturen[nieuw.id] || leegArmSlot();
+  return nieuw;
+}
+/* zodra de laatste rij niet meer leeg is komt er een lege bij, nooit meer dan één per keer */
+function zorgVoorLegeSlot(){
+  const laatste = ARMATUREN[ARMATUREN.length - 1];
+  if(laatste && !armSlotLeeg(P.boek.armaturen[laatste.id])){
+    const nieuw = voegArmatuurSlotToe();
+    $('llArmList').appendChild(maakArmRij(nieuw));
+    armVolgBijwerken($('llArmList'));
+  }
 }
 
 /* =================== PDF =================== */
@@ -1202,9 +1446,9 @@ async function buildPdf(){
   const HS = await PdfHuisstijl.tekenaar(doc, {
     haalY:() => y, zetY:v => { y = v; }, haalPg:() => pg, zetPg:p => { pg = p; },
     paginas:pages, fonts:'distrilight', logos:['dlLicht', 'dlDonker'],
-    beelden:['omslagVolledig', 'omslagBoven', 'ruitpatroon'], sectie:'Bestelgegevens',
+    beelden:['omslagVolledig', 'omslagBoven', 'ruitpatroon', 'armaturenFoto'], sectie:'Bestelgegevens',
   });
-  const {W, H, Mg, MB, C, text, meet, line, rect, circle, poly, flush, beginPage, need, para, paginaKop, omslag, zetSectie, tableStart, tableRow, datumNL} = HS;
+  const {W, H, Mg, MB, C, BEELD, text, meet, line, rect, circle, poly, metUitsnede, beeldVullend, flush, beginPage, need, para, paginaKop, omslag, zetSectie, tableStart, tableRow, datumNL} = HS;
   const datum = datumNL(P.project.datum);
   const projectTxt = (P.project.naam || '').trim() + ((P.project.naam || '').trim() ? '  —  ' : '') + datum;
   function h2(t){ need(30); y += 8; text(Mg, y, 12.5, String(t).toUpperCase(), {bold:true, cond:true, color:C.hoofd}); y += 17; }
@@ -1220,6 +1464,20 @@ async function buildPdf(){
 
   /* --- voorblad --- */
   omslag({naam:P.project.naam, nr:P.project.nr, inst:P.project.inst, datum});
+
+  /* --- introductiepagina, dezelfde als in de railconfigurator en het armaturenboek: de
+         briefing en de contactpersonen, tekenIntroductie() in briefing.js. Zonder
+         briefing (het vinkje uit) alleen de contactpersonen, en zonder die ook geen
+         pagina. Daarna de sectienaam terug, want een vervolgpagina neemt de laatst
+         gezette naam over. Tot hier voorblad en introductie; het totale projectboek zet
+         hierna het lichtplan (lichtlijnBoekDelen()). --- */
+  const boek = boekBijwerken();
+  const metBriefing = boek.toonBriefing !== false;
+  if(metBriefing || contactPersonen(boek).length){
+    await tekenIntroductie(HS, boek, {haal:() => y, zet:v => { y = v; }}, metBriefing);
+    zetSectie('Bestelgegevens');
+  }
+  const naIntroductie = pages.length;
 
   /* --- Bestelgegevens: alles van het project bij elkaar --- */
   beginPage(true);
@@ -1351,37 +1609,102 @@ async function buildPdf(){
     });
     flush();
   }
+  /* --- hoofdstukblad Armaturen en de armaturenlijst: de armaturen van het project
+         naast de lichtlijn, zoals het armaturenboek en de railconfigurator ze zetten.
+         De presenters komen erachter in assembleFinalPdf(), in de volgorde van bookGroups
+         (armBoekGroepen() in armatuur-rij.js). Een regel zonder herkend type staat wel
+         in de lijst, maar krijgt geen presenter. --- */
+  const armBoek = armaturenboek();
+  const onbekend = ARMATUREN.filter(a => { const s = boek.armaturen[a.id]; return s && !armSlotLeeg(s) && !armGroepVan(s, a.id); });
+  const bookGroups = [];
+  if(armBoek.length || onbekend.length){
+    zetSectie('Armaturen');
+    beginPage(true);
+    if(BEELD.ruitpatroon) beeldVullend(BEELD.ruitpatroon, 0, 0, W, H); else rect(0, 0, W, H, C.hoofd);
+    poly([[0, 85], [379, 85], [337, 200], [0, 200]], C.hoofd);
+    text(27, 148 - 36 * 0.78, 36, 'Armaturen', {cond:true, color:C.wit});
+    if(BEELD.armaturenFoto) metUitsnede([[190, 534], [W, 534], [W, 769], [190, 769]], () => beeldVullend(BEELD.armaturenFoto, 190, 534, W - 190, 235));
+    poly([[0, 534], [308, 534], [220, 769], [0, 769]], C.wit);
+    ['Precisie in licht begint', 'bij de juiste armaturen,', 'geselecteerd met zorg', 'en aandacht.']
+      .forEach((r, i) => text(27, 605 + i * 29.5 - 19.6 * 0.78, 19.6, r, {cond:true, bold:false, color:C.hoofd}));
+    flush(true);
+    if(boek.toonLijst !== false){
+      zetSectie('Armaturenlijst');
+      beginPage(true);
+      paginaKop('Armaturenlijst', projectTxt);
+      const rijen = ARMATUREN.map(a => ({a, s:boek.armaturen[a.id]})).filter(r => r.s && !armSlotLeeg(r.s));
+      const {cols, regels} = armLijstKolommen(rijen, r => (r.s.code || '').trim(), r => (r.s.name && r.s.name.trim()) ? r.s.name.trim() : armLabel(r.a), boek.lijstKolommen);
+      const TB = tableStart(cols);
+      regels.forEach(g => tableRow(TB, g.waarden, {vervolg:g.vervolg}));
+      y += 10;
+      const ontbreekt = armBoek.filter(b => !PdfHuisstijl.presenterAanwezig(b.g.id));
+      if(ontbreekt.length) para('Let op: van ' + ontbreekt.map(b => b.g.naam).join(', ') + ' is de presenter nog niet in de tool geladen; die productpagina’s ontbreken.', 8, C.red);
+      flush();
+    }
+    bookGroups.push(...armBoekGroepen(armBoek));
+  }
+
   const bytes = await doc.save();
-  return {bytes, ownPageCount:pages.length};
+  return {bytes, bookGroups, ownPageCount:pages.length, naIntroductie};
 }
 
-/* Het boek: de eigen pagina's, dan het familieblad van de PRX-Line en de vaste
-   achterpagina's uit presenters/. */
+/* De delen van het boek, in hun volgorde: de eigen pagina's tot en met de introductie,
+   dan (met een lichtplan) het hoofdstukblad Lichtberekening en het lichtplan, de rest
+   van de eigen pagina's (lichtplanDelen() in lichtplan.js, dezelfde regel als in de
+   railconfigurator), het familieblad van de PRX-Line, de presenters van de armaturen
+   en als laatste de achterpagina's. Een losse functie, zodat de volgorde getest kan
+   worden (tools/controleer-logica.mjs). */
+function lichtlijnBoekDelen(naIntroductie, eigenTotaal, metLichtplan){
+  return lichtplanDelen(naIntroductie, eigenTotaal, metLichtplan)
+    .concat([{bron:'lichtlijn'}, {bron:'presenters'}, {bron:'achterpaginas'}]);
+}
 async function assembleFinalPdf(){
-  const {bytes, ownPageCount} = await buildPdf();
+  const {bytes, bookGroups, ownPageCount, naIntroductie} = await buildPdf();
   const ownDoc = await PDFLib.PDFDocument.load(bytes);
   const finalDoc = await PDFLib.PDFDocument.create();
-  const pgs = await finalDoc.copyPages(ownDoc, ownDoc.getPageIndices());
-  pgs.forEach(p => finalDoc.addPage(p));
-  let extra = 0;
-  for(const id of ['lichtlijn-prxline', 'achterpaginas']){
+  const copyRange = async(from, to) => {
+    const idx = ownDoc.getPageIndices().slice(from, to);
+    if(!idx.length) return;
+    const pgs = await finalDoc.copyPages(ownDoc, idx);
+    pgs.forEach(p => finalDoc.addPage(p));
+  };
+  /* de codestempel op de eerste pagina van elke presenter: stempelPresenter() in
+     armatuur-rij.js, met het kop-lettertype van de huisstijl */
+  const merk = await PdfHuisstijl.merkData();
+  let stempelFont;
+  try{
+    if(!(merk.fontkit && merk.fonts.dlKopVet)) throw new Error('huisstijllettertype niet beschikbaar');
+    finalDoc.registerFontkit(merk.fontkit);
+    stempelFont = await finalDoc.embedFont(PdfHuisstijl.b64Bytes(merk.fonts.dlKopVet), {subset:true});
+  }catch(err){ stempelFont = await finalDoc.embedFont(PDFLib.StandardFonts.HelveticaBold); }
+  const appendPresenter = async(id, codes, kleur, zwart, special, opmerkingen, breedte) => {
     const b64 = await PdfHuisstijl.presenterData(id);
-    if(!b64){ console.warn('Presenter "' + id + '" ontbreekt - overgeslagen.'); continue; }
+    if(!b64){ console.warn('Presenter "' + id + '" ontbreekt - overgeslagen.'); return 0; }
     try{
       const d = await PDFLib.PDFDocument.load(PdfHuisstijl.b64Bytes(b64), {ignoreEncryption:true});
       const ps = await finalDoc.copyPages(d, d.getPageIndices());
-      ps.forEach(p => finalDoc.addPage(p)); extra += ps.length;
-    }catch(err){ console.warn('Presenter "' + id + '" kon niet worden geladen:', err); }
+      ps.forEach(p => finalDoc.addPage(p));
+      if(codes) stempelPresenter(ps[0], codes, kleur || '#FFFFFF', zwart, stempelFont, special, opmerkingen, breedte);
+      return ps.length;
+    }catch(err){ console.warn('Presenter "' + id + '" kon niet worden geladen:', err); return 0; }
+  };
+  let extra = 0;
+  for(const deel of lichtlijnBoekDelen(naIntroductie, ownDoc.getPageCount(), Lichtplan.ingeladen())){
+    if(deel.bron === 'eigen') await copyRange(deel.van, deel.tot);
+    else if(deel.bron === 'lichtberekening') extra += await appendPresenter('lichtberekening');
+    else if(deel.bron === 'lichtplan') extra += await Lichtplan.voegToe(finalDoc);
+    else if(deel.bron === 'lichtlijn') extra += await appendPresenter('lichtlijn-prxline');
+    else if(deel.bron === 'presenters'){ for(const g of bookGroups) extra += await appendPresenter(g.id, g.code, g.kleur, g.zwart, g.special, g.opmerking, g.breedte); }
+    else if(deel.bron === 'achterpaginas') extra += await appendPresenter('achterpaginas');
   }
   const eind = await finalDoc.save();
   if(finalDoc.getPageCount() !== ownPageCount + extra) console.warn('Paginatelling klopt niet: verwacht ' + (ownPageCount + extra) + ', werkelijk ' + finalDoc.getPageCount() + '.');
   return eind;
 }
 function veiligeNaam(s){ return String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); }
-function pdfBestandsnaam(){
-  const delen = [P.project.nr, P.project.inst, P.project.naam].map(veiligeNaam).filter(Boolean);
-  return (delen.length ? delen.join(' - ') : 'Lichtlijn') + ' - Lichtlijn.pdf';
-}
+/* PB<nr> - installateur - naam.pdf: dezelfde naam als het projectenboek van de
+   railconfigurator (boekBestandsnaam() in armatuur-rij.js) */
+function pdfBestandsnaam(){ return boekBestandsnaam(boekBijwerken(), true); }
 function meldPdfGrootte(r, vak){
   const mbTekst = n => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
   const t = mbTekst(r.bytes.length);
@@ -1397,6 +1720,16 @@ async function maakPdfBytes(){
   const meldingen = [];
   if(fouten.length) meldingen.push('Deze lijnen komen niet in het boek:\n' + fouten.join('\n'));
   if(letop.length) meldingen.push('Let op:\n' + letop.join('\n'));
+  /* de armaturen van het projectboek, het lichtplan en de briefing: dezelfde meldingen als in het armaturenboek */
+  const kopVan = a => { const sa = P.boek.armaturen[a.id]; return '  • ' + ((sa.aanduiding || '').trim() || armLabel(a)) + (sa.name ? ' — ' + sa.name : ' (nog geen naam ingevuld)'); };
+  const zonderGroep = armaturenZonderGroep();
+  if(zonderGroep.length) meldingen.push('Van deze armaturen is het type niet herkend, dus komt er geen presenter in het boek:\n' + zonderGroep.map(kopVan).join('\n') + '\nPas de omschrijving aan zodat het type duidelijk wordt, of upload zelf een presenter-PDF met de knop naast de armatuurregel.');
+  const specialZonderPdf = armaturenSpecialZonderPdf();
+  if(specialZonderPdf.length) meldingen.push('Voor deze Special-armaturen is nog geen presenter-PDF geüpload, dus komt er geen presenter in het boek:\n' + specialZonderPdf.map(kopVan).join('\n'));
+  const zonderPresenter = armaturenboek().filter(b => !PdfHuisstijl.presenterAanwezig(b.g.id));
+  if(zonderPresenter.length) meldingen.push('Van deze armatuurtypen staat de presenter-PDF nog niet in de tool:\n' + zonderPresenter.map(b => '  • ' + b.g.naam + '  (presenters/' + b.g.id + '.js)').join('\n') + '\nHet tabblad komt wel in het boek, de productpagina’s ontbreken.');
+  if(Lichtplan.ontbreekt()) meldingen.push(Lichtplan.exportMelding());
+  if(briefingExportMelding(P.boek)) meldingen.push(briefingExportMelding(P.boek));
   if(meldingen.length) alert(meldingen.join('\n\n') + '\n\nDe PDF wordt verder gewoon gegenereerd.');
   try{
     const r = await PdfVerkleinen.tot(await assembleFinalPdf(), PDF_MAILGRENS_MB);
@@ -1464,9 +1797,35 @@ function slaProjectOp(){
 }
 
 /* =================== KOPPELEN =================== */
+/* stap 3: de soort opdracht en de bronnen (briefingKeuze() in briefing.js), de drie
+   contactpersonen (contactKeuze() in contactpersonen.js) en de kolommen van de
+   armaturenlijst (armKolomKeuze() in armatuur-rij.js) - dezelfde als in de railconfigurator */
+let kolomKeuze = null;
+function toonBriefingStand(){
+  const aan = P.boek.toonBriefing !== false;
+  $('llBriefVelden').style.display = aan ? '' : 'none';
+  $('llBriefStand').textContent = aan ? briefingStand(P.boek) : '— briefing niet in de PDF';
+}
+function briefingGewijzigd(){ toonBriefingStand(); ververs(); }
 function zetProjectInScherm(){
   [['pNr', 'nr'], ['pNaam', 'naam'], ['pInst', 'inst'], ['pDatum', 'datum']].forEach(([id, k]) => { $(id).value = P.project[k] == null ? '' : P.project[k]; });
+  boekBijwerken();
+  briefingKeuze($('llBriefVelden'), P.boek, briefingGewijzigd, 'llBrief_');
+  contactKeuze($('llContactVelden'), P.boek, briefingGewijzigd, 'llContact_');
+  $('llToonBriefing').checked = P.boek.toonBriefing !== false;
+  $('llToonLijst').checked = P.boek.toonLijst !== false;
+  toonBriefingStand();
+  if(kolomKeuze) kolomKeuze.verf();
+  Lichtplan.verf();
+  buildArmList();
   tekenAlles();
+}
+function wisAlles(){
+  if(!projectLeeg() && !confirm('Alles wissen? Het project op het scherm gaat verloren (een opgeslagen bestand blijft staan).')) return;
+  /* de geüploade presenter-PDF's van de armatuurregels gaan mee weg (specialPresenterId() in armatuur-rij.js) */
+  if(window.PRESENTER_DATA) ARMATUREN.forEach(a => { delete window.PRESENTER_DATA[specialPresenterId(a.id)]; });
+  Lichtplan.wis();
+  P = leegProject(); zetProjectInScherm(); ververs();
 }
 function bindProject(){
   [['pNr', 'nr'], ['pNaam', 'naam'], ['pInst', 'inst'], ['pDatum', 'datum']].forEach(([id, k]) => {
@@ -1477,9 +1836,27 @@ function bindProject(){
   $('llPdf').addEventListener('click', exportPdf);
   $('llOpslaan').addEventListener('click', slaProjectOp);
   $('pdfSluit').addEventListener('click', sluitVoorbeeld);
-  $('llWissen').addEventListener('click', () => {
-    if(!projectLeeg() && !confirm('Alles wissen? Het project op het scherm gaat verloren (een opgeslagen bestand blijft staan).')) return;
-    P = leegProject(); zetProjectInScherm(); ververs();
+  $('llWissen').addEventListener('click', wisAlles);
+  $('llToonBriefing').addEventListener('change', e => { P.boek.toonBriefing = e.target.checked; briefingGewijzigd(); });
+  kolomKeuze = armKolomKeuze({keuze:() => P.boek.lijstKolommen || (P.boek.lijstKolommen = {}), lijstAan:() => P.boek.toonLijst !== false, opWijziging:ververs});
+  $('llKolomKeuze').replaceChildren(kolomKeuze.el);   /* een opgeslagen projectbestand heeft de vorige nog in zijn HTML */
+  $('llToonLijst').addEventListener('change', e => { P.boek.toonLijst = e.target.checked; kolomKeuze.verf(); ververs(); });
+  /* het lichtplan (lichtplan.js) en de armaturen uit een Excel-lijst (armaturen-excel.js) */
+  Lichtplan.koppel({st:() => P.boek, knop:$('llLichtplanKnop'), bestand:$('llLichtplanBestand'), lijst:$('llLichtplanLijst'),
+    overzicht:$('llTotLicht'), opWijziging:ververs});
+  ArmaturenExcel.koppel({knop:$('llExcelKnop'), bestand:$('llExcelBestand'), regelIds:() => ARMATUREN.map(a => a.id),
+    regel:id => P.boek.armaturen[id], nieuweRegel:() => voegArmatuurSlotToe().id, artikelVeld:() => 'code',
+    herbouw:buildArmList, opWijziging:ververs});
+  /* De knoppen in de vaste balk onderaan (zijpaneel.css, onder 980 px) klikken de echte
+     knop in het paneel aan en nemen zijn tekst en disabled over. */
+  document.querySelectorAll('[data-spiegel]').forEach(knop => {
+    const bron = document.getElementById(knop.dataset.spiegel);
+    if(!bron){ knop.remove(); return; }
+    const eigenTekst = knop.textContent;
+    knop.addEventListener('click', () => bron.click());
+    const volg = () => { knop.disabled = bron.disabled; knop.textContent = bron.disabled ? bron.textContent : eigenTekst; };
+    new MutationObserver(volg).observe(bron, {attributes:true, childList:true, characterData:true, subtree:true});
+    volg();
   });
 }
 
@@ -1502,6 +1879,11 @@ function vulDemo(){
   b.nood = [1, 7, 13];
   P.lijnen.push(b);
   P.actief = a.id;
+  /* het projectboek: twee armaturen naast de lijn en de bronnen van de briefing */
+  Object.assign(P.boek.armaturen.arm01, {aanduiding:'CODE A', name:'Punto 15W 3000K wit', code:'2001111', qty:8});
+  Object.assign(P.boek.armaturen.arm02, {aanduiding:'CODE B', name:'Dio 12W wit', code:'2002222', qty:6});
+  P.boek.bestek = 'Bestek E-installaties 2026-01';
+  P.boek.tekeningen = 'Tekening E-01 t/m E-04';
 }
 (function start(){
   const q = new URLSearchParams(location.search);
@@ -1517,6 +1899,9 @@ function vulDemo(){
     isLeeg:projectLeeg,
     omschrijf:() => ((P.project && P.project.naam) || '').trim(),
     bewaar:slaProjectOp,
+    /* zonder de geüploade presenter-PDF's en het lichtplan: die zijn zo een paar MB en
+       dan past het niet meer in de opslag van de browser; in het opgeslagen bestand gaan ze wel mee */
+    licht:(payload) => ({versie:payload.versie, project:payload.project, ruimtes:payload.ruimtes, lijnen:payload.lijnen, actief:payload.actief, boek:payload.boek}),
   });
   startKlaar = true;
   if(q.get('demo') === 'pdf') setTimeout(previewPdf, 60);
