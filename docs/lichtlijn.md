@@ -89,7 +89,10 @@ article per position, and the mounting: the set of the chosen montage × montage
 of a nood module; a Maximus on a blind plate gets none), the verstelbare beugel per point with ketting, the damwandhaak per
 point with a pendant. `projectArtikelen(lijnen, ruimtes)` multiplies by `aantal` and gives
 `totaal` and `ruimtes` (name, lines with their numbers, the room's number range,
-articles), in room order, sorted by `GROEPEN` and the data order (`groepVolgorde()`). `lijnMeldingen(lijn, ob)` gives `fout` (the line does not count),
+articles), in room order, sorted by `GROEPEN` and the data order (`groepVolgorde()`). `lijnTelt(lijn, ob)` says whether a line counts at all: a length that fits at least one
+BU and no `fout` from `lijnMeldingen()`; `projectArtikelen()`, the installation overview,
+the side panel's line count and the export check all go through it, so a line that is
+drawn is always also counted, and the other way round. `lijnMeldingen(lijn, ob)` gives `fout` (the line does not count),
 `letop` and `info`: no module in the list, nood asked but no nood variant, longer than
 50 m without middenvoeding, more than 10 modules per sensor, a slave without master,
 a DALI sensor on a non-DALI line, the kortsluitvast note above 45 m, a BU left over.
@@ -279,6 +282,21 @@ table with one row per position (Nr, Vanaf, Lengte, Onderdeel, Artikelnummer) un
 drawing; for a line of 25 BU that was a page and a half. It is gone; the drawing, the
 montage line and the short profile table stay. The example book goes from 17 to 16
 pages.
+
+**The installer's feedback** (7-12-2026, melding 1 in `docs/MELDINGEN.md`: on a
+project done by hand the material list differed from the drawing, 32 modules against
+31, a short line too many, the client's dimensions were off, and the installer asked
+for a plan with the dimensions from the wall). Checked against the tool with four
+independent readers of the code. The list and the drawing come from one
+`lijnOpbouw()`, so they cannot differ — with one exception the readers found: a module
+combination that is not in the article list (reachable from the selects) was drawn
+as armatures but left out of the list, and the export alert said the line "komt niet in
+het boek" while it did. `lijnTelt()` closes that: a line with a `fout` is out of the
+list, the room pages and the installation overview alike, the alert text is true
+again, and the export refuses when no line counts. Three proofs, one made red on
+purpose. The other findings (no wall margin, no per-line parts, no dimensions from the
+wall, a new line copying the length, no version on the book) follow in the next
+entries.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the UO modules, the new system

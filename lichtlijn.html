@@ -712,7 +712,7 @@ function projectArtikelen(lijnen, ruimtes){
     const vak = {naam:r.naam, lijnen:[], artikelen:{}};
     r.lijnen.forEach(lijn => {
       const ob = lijnOpbouw(lijn);
-      if(!ob.n) return;
+      if(!lijnTelt(lijn, ob)) return;
       const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
       vak.lijnen.push({lijn, ob, keer, nr:nummers[lijn.id]});
       lijnArtikelen(lijn, ob).forEach(a => { telOp(totaal, a, keer); telOp(vak.artikelen, a, keer); });
@@ -732,7 +732,7 @@ function lijnMeldingen(lijn, ob){
   if(!ob.module) uit.push({soort:'fout', tekst:'Deze modulecombinatie staat niet in de artikellijst; kies een andere of typ een code uit de lijst.'});
   if(!ob.posities.some(p => p.soort === 'module')) uit.push({soort:'letop', tekst:'Geen armatuur in de lijn: klik in de tekening de posities aan die een armatuur moeten worden.'});
   const noodGevraagd = ob.posities.filter(p => p.noodGevraagd && p.soort === 'module').length;
-  if(noodGevraagd && !ob.noodModule) uit.push({soort:'letop', tekst:'Van ' + ob.module + ' staat geen noodvariant in de artikellijst; de noodmodules tellen als gewone modules.'});
+  if(noodGevraagd && ob.module && !ob.noodModule) uit.push({soort:'letop', tekst:'Van ' + ob.module + ' staat geen noodvariant in de artikellijst; de noodmodules tellen als gewone modules.'});
   const lengteM = ob.lengteMm / 1000;
   if(lengteM > MIDDENVOEDING_VANAF_M && !ob.tussen.some(t => t.soort === 'midden'))
     uit.push({soort:'letop', tekst:'Lijn langer dan ' + MIDDENVOEDING_VANAF_M + ' m: sleep een middenvoeding in de lijn (1/2 groepen, v.a. 50 m).'});
@@ -751,6 +751,14 @@ function lijnMeldingen(lijn, ob){
   if(lengteM > 45) uit.push({soort:'info', tekst:'Kortsluitvast (kennisblad): 16AB tot 94,7 m, 16AC tot 68,8 m, 25AB tot 90 m, 25AC tot 45 m per lijn — kies de automaat erbij.'});
   if(ob.rest >= UNIT) uit.push({soort:'info', tekst:'Er blijft ' + mTekst(ob.rest) + ' m over: een BU past er alleen bij als het patroon dat toelaat (de uiteinden zijn altijd een armatuur).'});
   return uit;
+}
+/* Of een lijn meetelt: in de bestellijst, het zijpaneel en het installatieoverzicht.
+   Niet zonder lengte, en niet met een fout (een modulecombinatie die niet in de
+   artikellijst staat): die lijn werd wel getekend maar niet geteld, en dan klopt de
+   lijst niet met de tekening - precies wat de installateur op de hoogwerker overkwam. */
+function lijnTelt(lijn, ob){
+  ob = ob || lijnOpbouw(lijn);
+  return ob.n > 0 && !lijnMeldingen(lijn, ob).some(m => m.soort === 'fout');
 }
 function mTekst(mm){ return (mm / 1000).toFixed(3).replace(/\.?0+$/, '').replace('.', ','); }
 
@@ -1013,7 +1021,7 @@ function tekenLijnlijst(){
     r.lijnen.forEach(l => {
       const ob = lijnOpbouw(l);
       const txt = lijnNaam(l) + (ob.n ? ' · ' + mTekst(ob.lengteMm) + ' m' : '') + ((Number(l.aantal) || 1) > 1 ? ' · ×' + l.aantal : '');
-      lijst.appendChild(el('button', {class:'lijntab' + (l.id === P.actief ? ' actief' : '') + (ob.fout ? ' fout' : ''), text:txt, type:'button',
+      lijst.appendChild(el('button', {class:'lijntab' + (l.id === P.actief ? ' actief' : '') + (lijnTelt(l, ob) ? '' : ' fout'), text:txt, type:'button',
         onclick:() => { P.actief = l.id; tekenAlles(); }}));
     });
     if(!r.lijnen.length) lijst.appendChild(el('span', {class:'veldnoot', text:'Nog geen lijn in deze ruimte.'}));
@@ -1355,7 +1363,7 @@ function koppelSlepen(vak, lijn, ob){
 function tekenSamenvatting(){
   zorgVoorLegeSlot();
   const pa = projectArtikelen(P.lijnen, P.ruimtes);
-  const nLijnen = P.lijnen.reduce((s, l) => s + (lijnOpbouw(l).n ? Math.max(1, Math.round(Number(l.aantal) || 1)) : 0), 0);
+  const nLijnen = P.lijnen.reduce((s, l) => s + (lijnTelt(l) ? Math.max(1, Math.round(Number(l.aantal) || 1)) : 0), 0);
   $('llTotLijnen').textContent = String(nLijnen);
   $('llTotRuimtes').textContent = String(pa.ruimtes.length);
   $('llTotArm').textContent = String(totaalArmaturen());
@@ -1552,7 +1560,7 @@ async function buildPdf(){
     y += hoog + 6;
   }
   const nummers = lijnNummers(P.lijnen, P.ruimtes);
-  const lijnenMetOpbouw = [].concat.apply([], lijnenPerRuimte(P.lijnen, P.ruimtes).map(r => r.lijnen)).map(lijn => ({lijn, ob:lijnOpbouw(lijn)})).filter(x => x.ob.n);
+  const lijnenMetOpbouw = [].concat.apply([], lijnenPerRuimte(P.lijnen, P.ruimtes).map(r => r.lijnen)).map(lijn => ({lijn, ob:lijnOpbouw(lijn)})).filter(x => lijnTelt(x.lijn, x.ob));
   if(lijnenMetOpbouw.length){
     zetSectie('Installatieoverzicht');
     beginPage(true);
@@ -1714,7 +1722,7 @@ function meldPdfGrootte(r, vak){
 async function maakPdfBytes(){
   const fouten = [];
   P.lijnen.forEach(l => lijnMeldingen(l).filter(m => m.soort === 'fout').forEach(m => fouten.push('  • ' + lijnNaam(l) + ': ' + m.tekst)));
-  if(!P.lijnen.some(l => lijnOpbouw(l).n)){ Melding.letop('Vul eerst bij een lijn de beschikbare lengte in.'); return null; }
+  if(!P.lijnen.some(l => lijnTelt(l))){ Melding.letop(fouten.length ? 'Geen lijn die meetelt: los eerst de fouten op (rood in het zijpaneel).' : 'Vul eerst bij een lijn de beschikbare lengte in.'); return null; }
   const letop = [];
   P.lijnen.forEach(l => lijnMeldingen(l).filter(m => m.soort === 'letop').forEach(m => letop.push('  • ' + lijnNaam(l) + ': ' + m.tekst)));
   const meldingen = [];

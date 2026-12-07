@@ -3219,7 +3219,7 @@ function is(wat, gekregen, verwacht){
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'mTekst', 'lijnRijen', 'unitsTekst'],
+     'lijnMeldingen', 'lijnTelt', 'mTekst', 'lijnRijen', 'unitsTekst'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
@@ -3339,6 +3339,13 @@ function is(wat, gekregen, verwacht){
     [['1005065-BM', true], ['1005065-BD', true], ['1005065-BS', true]]);
   is('BEG Slave met BEG Master: geen melding; BEG Master DALI-2 zonder DALI: wel', [meld({lengte:'10', sensoren:{1:'BS', 3:'BM'}}).some(x => /slave zonder/.test(x)), meld({lengte:'10', sensoren:{1:'BD'}}).some(x => /DALI-sensor/.test(x))], [false, true]);
   is('een combinatie die niet bestaat is een fout', meld({lengte:'10', module:{kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false, code:''}}).some(x => /^fout:/.test(x)), true);
+  /* Een lijn met zo'n fout telt nergens mee (7-12-2026, na de terugkoppeling van een
+     installateur: de lijst mag nooit anders zijn dan de tekening). Eerst werd hij wel
+     getekend (16 armaturen) maar stonden zijn modules niet in de lijst. */
+  const onbekend = Object.assign(m.leegLijn(), {ruimte:'ra', lengte:'38,7', module:{kelvin:'30', bundel:'D25', opaal:true, dali:false, ho:false, code:''}});
+  is('onbekende module: de lijn tekent wel 13 armaturen, maar telt niet', [m.lijnOpbouw(onbekend).posities.filter(p => p.soort === 'module').length, m.lijnTelt(onbekend)], [13, false]);
+  is('en komt dan ook niet in de bestellijst of per ruimte', [m.projectArtikelen([onbekend], ruimtes).totaal.length, m.projectArtikelen([onbekend], ruimtes).ruimtes.length], [0, 0]);
+  is('een lijn zonder lengte telt niet, een gewone wel', [m.lijnTelt(m.leegLijn()), m.lijnTelt(lijnA)], [false, true]);
 
   /* de tekening: rijen van hoogstens maxMm, de montagepunten en profielen per rij */
   const rijen = m.lijnRijen(A, 16600);
