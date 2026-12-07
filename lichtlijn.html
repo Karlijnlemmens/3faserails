@@ -708,15 +708,19 @@ function lijnenPerRuimte(lijnen, ruimtes){
 }
 /* De nummering loopt door over het project: Bedrijfshal 1 lijn 1 t/m 4, Bedrijfshal 2
    lijn 5 t/m 11. Een lijn met aantal 7 neemt zeven nummers in. */
+/* Alleen een lijn die meetelt (lijnTelt: een lengte, geen fout) krijgt nummers; een
+   lege of foute lijn had anders wel een nummer maar geen tekening, en de ruimtekop zei
+   "lijn 5 t/m 11" bij zes tekeningen (7-12-2026). */
 function lijnNummers(lijnen, ruimtes){
   const uit = {}; let n = 1;
   lijnenPerRuimte(lijnen, ruimtes).forEach(r => r.lijnen.forEach(l => {
+    if(!lijnTelt(l)) return;
     const k = Math.max(1, Math.round(Number(l.aantal) || 1));
     uit[l.id] = {van:n, tot:n + k - 1}; n += k;
   }));
   return uit;
 }
-function nummerTekst(nr){ return !nr ? 'Lijn' : nr.van === nr.tot ? 'Lijn ' + nr.van : 'Lijn ' + nr.van + ' t/m ' + nr.tot; }
+function nummerTekst(nr){ return !nr ? 'Nieuwe lijn' : nr.van === nr.tot ? 'Lijn ' + nr.van : 'Lijn ' + nr.van + ' t/m ' + nr.tot; }
 
 /* Alle artikelen van het project: het totaal en per ruimte, elke lijn maal zijn aantal. */
 function projectArtikelen(lijnen, ruimtes){
@@ -981,7 +985,10 @@ function ruimteVan(lijn){ const i = P.ruimtes.findIndex(r => r.id === lijn.ruimt
 function nieuweLijn(ruimteId, naar){
   const l = leegLijn();
   const vorige = naar || P.lijnen.filter(x => x.ruimte === ruimteId).slice(-1)[0] || actieveLijn();
-  if(vorige){ l.module = Object.assign({}, vorige.module); l.montage = vorige.montage; l.aansluiting = vorige.aansluiting; l.blindplaat = vorige.blindplaat; l.verstelbaar = vorige.verstelbaar; l.damwand = vorige.damwand; l.patroon = vorige.patroon; l.lengte = vorige.lengte; }
+  /* de instellingen van de vorige lijn gaan mee, de lengte niet: een lijn die per
+     ongeluk is aangemaakt telde anders meteen volwaardig mee in de bestellijst (de
+     installateur, 7-12-2026: "korte lijn 1 teveel") */
+  if(vorige){ l.module = Object.assign({}, vorige.module); l.montage = vorige.montage; l.aansluiting = vorige.aansluiting; l.blindplaat = vorige.blindplaat; l.verstelbaar = vorige.verstelbaar; l.damwand = vorige.damwand; l.patroon = vorige.patroon; }
   l.ruimte = ruimteId;
   /* achter de laatste lijn van die ruimte, zodat de nummering klopt */
   const laatste = P.lijnen.map((x, i) => x.ruimte === ruimteId ? i : -1).filter(i => i >= 0).pop();
@@ -1041,7 +1048,8 @@ function tekenLijnlijst(){
   const nummers = lijnNummers(P.lijnen, P.ruimtes);
   lijnenPerRuimte(P.lijnen, P.ruimtes).forEach((r, ri) => {
     const ruimte = P.ruimtes.find(x => x.id === r.id);
-    const van = r.lijnen.length ? nummers[r.lijnen[0].id].van : null, tot = r.lijnen.length ? nummers[r.lijnen[r.lijnen.length - 1].id].tot : null;
+    const genummerd = r.lijnen.map(l => nummers[l.id]).filter(Boolean);
+    const van = genummerd.length ? genummerd[0].van : null, tot = genummerd.length ? genummerd[genummerd.length - 1].tot : null;
     const kop = el('div', {class:'ruimtekop'});
     if(ruimte){
       const inp = el('input', {type:'text', value:ruimte.naam, placeholder:'Ruimte ' + (ri + 1) + ' — bijv. Bedrijfshal 1'});
@@ -1055,7 +1063,7 @@ function tekenLijnlijst(){
     const lijst = el('div', {class:'lijnlijst'});
     r.lijnen.forEach(l => {
       const ob = lijnOpbouw(l);
-      const txt = lijnNaam(l) + (ob.n ? ' · ' + mTekst(ob.lengteMm) + ' m' : '') + ((Number(l.aantal) || 1) > 1 ? ' · ×' + l.aantal : '');
+      const txt = lijnNaam(l) + (ob.n ? ' · ' + mTekst(ob.lengteMm) + ' m' : ' · nog geen lengte') + ((Number(l.aantal) || 1) > 1 ? ' · ×' + l.aantal : '');
       lijst.appendChild(el('button', {class:'lijntab' + (l.id === P.actief ? ' actief' : '') + (lijnTelt(l, ob) ? '' : ' fout'), text:txt, type:'button',
         onclick:() => { P.actief = l.id; tekenAlles(); }}));
     });

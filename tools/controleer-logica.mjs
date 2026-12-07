@@ -3272,6 +3272,10 @@ function is(wat, gekregen, verwacht){
     ['a', 'c', 'd', 'b', 'e'].map(id => m.nummerTekst(nrs[id])), ['Lijn 1', 'Lijn 2', 'Lijn 3 t/m 4', 'Lijn 5 t/m 11', 'Lijn 12']);
   is('een ruimte zonder naam heet naar zijn plek; een lijn zonder ruimte staat achteraan onder "Zonder ruimte"',
     m.lijnenPerRuimte(halLijnen, hal).map(r => [r.naam, r.lijnen.map(x => x.id).join('')]), [['Bedrijfshal 1', 'acd'], ['Ruimte 2', 'b'], ['Zonder ruimte', 'e']]);
+  /* een lijn zonder lengte (of met een fout) krijgt geen nummer en laat geen gat (7-12-2026) */
+  const metLeeg = [l('a', 'h1', 1), Object.assign(m.leegLijn(), {id:'leeg', ruimte:'h1'}), l('c', 'h1', 2)];
+  const nrsLeeg = m.lijnNummers(metLeeg, hal);
+  is('een lege lijn telt niet mee in de nummering: a = 1, c = 2 t/m 3, de lege heet "Nieuwe lijn"', [m.nummerTekst(nrsLeeg.a), nrsLeeg.leeg, m.nummerTekst(nrsLeeg.c), m.nummerTekst(undefined)], ['Lijn 1', undefined, 'Lijn 2 t/m 3', 'Nieuwe lijn']);
   is('de bestellijst per ruimte volgt die volgorde', m.projectArtikelen(halLijnen, hal).ruimtes.map(r => r.naam + ' ' + m.nummerTekst(r.nummers)),
     ['Bedrijfshal 1 Lijn 1 t/m 4', 'Ruimte 2 Lijn 5 t/m 11', 'Zonder ruimte Lijn 12']);
   is('de volgorde van de bestellijst volgt de groepen van het werkboek', pa.totaal.map(a => a.groep).filter((g, i, l) => l.indexOf(g) === i),

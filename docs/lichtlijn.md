@@ -33,13 +33,14 @@ melders for 16 m: Master / Master DALI-2 / Slave; `dali` and `slave` drive the w
 **Rooms.** `P.ruimtes` is the list of rooms (`{id, naam}`, `leegRuimte()`); a line
 carries the `id` of its room in `ruimte`. `lijnenPerRuimte(lijnen, ruimtes)` gives the
 rooms in their order with their lines in project order (a line whose room is gone lands
-under "Zonder ruimte"), `lijnNummers()` numbers the lines **continuously over the
+under "Zonder ruimte"), `lijnNummers()` numbers the lines that count (`lijnTelt()`) **continuously over the
 project** — Bedrijfshal 1 lijn 1 t/m 4, Bedrijfshal 2 lijn 5 t/m 11 — where a line with
-`aantal` 7 takes seven numbers; `nummerTekst()` prints "Lijn 5 t/m 11", `ruimteNaam(r, i)`
+`aantal` 7 takes seven numbers and a line without length or with a fout takes none
+(it shows as "Nieuwe lijn · nog geen lengte"); `nummerTekst()` prints "Lijn 5 t/m 11", `ruimteNaam(r, i)`
 falls back to "Ruimte 2" for a nameless room. `lijnNaam(lijn)` is the typed name or that
 number text. On screen every room is a block with its name, its number range, its line
 tabs and "+ Lijn" (`nieuweLijn(ruimteId)`: after the last line of that room, copying the
-settings of that line); "+ Nieuwe ruimte" (`nieuweRuimte()`), "Ruimte verwijderen"
+settings of that line but not its length, so it counts nowhere until a length is typed); "+ Nieuwe ruimte" (`nieuweRuimte()`), "Ruimte verwijderen"
 (`verwijderRuimte()`, asks when it still has lines), and in the line editor a Ruimte
 select that moves the line (`dupliceerLijn()` / `verwijderLijn()` sit there too).
 
@@ -337,7 +338,14 @@ proofs, one made red on purpose; the demo book keeps its page count.
 hoogwerker). Under each line's drawing the PDF now lists that line's own parts, article
 number, description and quantity for one line, with the number of identical lines in the
 heading; the project list at the front is unchanged. One proof: the per-line lists
-times their aantal add up exactly to the project's Bestelgegevens. The other findings (no wall margin, no per-line parts, no dimensions from the
+times their aantal add up exactly to the project's Bestelgegevens.
+
+**A new line starts empty** (7-12-2026, the installer's "korte lijn 1 teveel"). "+ Lijn",
+"+ Nieuwe ruimte" and a line moved into a room copied the previous line's length, so a
+line clicked by accident was a full line in the bill of materials at once. A new line
+now takes the settings but no length, counts nowhere and shows as "Nieuwe lijn · nog
+geen lengte"; and only lines that count get a number, so a forgotten line no longer
+leaves a gap in "lijn 5 t/m 11". One proof, made red once. The other findings (no wall margin, no per-line parts, no dimensions from the
 wall, a new line copying the length, no version on the book) follow in the next
 entries.
 
