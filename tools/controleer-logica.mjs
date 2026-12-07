@@ -3409,6 +3409,12 @@ function is(wat, gekregen, verwacht){
   is('bij een smalle BU elk vijfde nummer, plus het eerste en het laatste: 7 posities van de 25', m.maatpunten(A2, 5).filter(x => x.soort === 'pos').map(x => x.i + 1), [1, 5, 10, 15, 20, 25]);
   const mvM = m.lijnOpbouw(met({lengte:'39,7', patroon:'half', tussen:{12:'midden'}}));
   is('een tussenstuk krijgt zijn eigen maat, en alles erachter schuift 54 cm op', [m.maatpunten(mvM, 1).filter(x => x.soort === 'tussen').map(x => x.mm), m.maatpunten(mvM, 1).find(x => x.i === 13).mm - m.maatpunten(mvM, 1).find(x => x.i === 12).mm], [[mvM.begin + 250 + 13 * 1528], 1528 + 540]);
+  /* de onderdelen per lijn in de PDF (7-12-2026): de lijsten per lijn, maal het aantal,
+     tellen op tot de bestellijst van het project - anders staat er weer iets anders op
+     de hoogwerker dan in de bestelling */
+  const perLijn = {};
+  [lijnA, lijnB].forEach(l => m.lijnArtikelen(l).forEach(a => { perLijn[a.code] = (perLijn[a.code] || 0) + a.aantal * l.aantal; }));
+  is('onderdelen per lijn x aantal = de bestellijst van het project', Object.entries(perLijn).sort(), pa.totaal.map(a => [a.code, a.aantal]).sort());
   is('het voorbeeld (?demo) op 39,7 en 25,95 m houdt dezelfde aantallen als het werkboek', [m.lijnOpbouw(met({lengte:'39,7', patroon:'half'})).n, m.lijnOpbouw(met({lengte:'25,95', patroon:'derde'})).n], [25, 16]);
 }
 

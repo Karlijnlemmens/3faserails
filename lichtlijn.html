@@ -1680,6 +1680,11 @@ async function buildPdf(){
       /* De tabel "Opbouw van de lijn" (een regel per positie) stond hier; de gebruiker
          wilde hem niet (1-12-2026): de tekening en de onderdelen per ruimte zeggen genoeg. */
       const naam = code => { const a = artikel(code); return a ? a.oms : ''; };
+      /* de onderdelen van deze ene lijn, zodat de installateur per lijn kan uitleggen wat
+         er de hoogwerker op gaat (7-12-2026); de bestellijst voorin is het project */
+      h2('Onderdelen van deze lijn' + (keer > 1 ? ' (per lijn; ' + keer + ' identieke lijnen)' : ''));
+      artikelTabel(lijnArtikelen(lijn, ob), true);
+      y += 6;
       h2('Draagprofielen in volgorde');
       const TP = tableStart([{w:36, h:'Nr'}, {w:80, h:'Vanaf de muur (m)'}, {w:62, h:'Lengte (mm)'}, {w:237, h:'Draagprofiel'}, {w:100, h:'Artikelnummer'}]);
       ob.profielen.forEach((pr, j) => tableRow(TP, [String(j + 1), mTekst(ob.begin + pr.van), String(pr.mm), naam(pr.code), pr.code || '']));

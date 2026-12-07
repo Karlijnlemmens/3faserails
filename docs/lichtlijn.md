@@ -140,8 +140,10 @@ buttons set a start (alles blindplaat, alleen de uiteinden, om en om, alles arma
 **PDF — the projectenboek.** `buildPdf()` with `pdf-huisstijl.js` (`fonts:'distrilight'`): voorblad
 (`omslag`) → Introductie (`tekenIntroductie()` from `briefing.js`: the briefing and the contact persons; without briefing only the contacts, without those no page) → Bestelgegevens (one table, group rows in between) → Onderdelen per ruimte
 → Installatieoverzicht per line (one line per page: the drawing from `tekenLijnPdf()`,
-the montage and aansluiting lines, a legend, and the table "Draagprofielen in volgorde"
-with Nr, Vanaf (m), Lengte (mm), Draagprofiel, Artikelnummer) → the chapter page Armaturen and the Armaturenlijst (`armLijstKolommen()`), when there are fixtures. It returns `{bytes, bookGroups, ownPageCount, naIntroductie}`.
+the montage and aansluiting lines, a legend, the table "Onderdelen van deze lijn" (the
+line's own `lijnArtikelen()`, ×1, with the number of identical lines in the heading) and
+the table "Draagprofielen in volgorde" with Nr, Vanaf de muur (m), Lengte (mm),
+Draagprofiel, Artikelnummer) → the chapter page Armaturen and the Armaturenlijst (`armLijstKolommen()`), when there are fixtures. It returns `{bytes, bookGroups, ownPageCount, naIntroductie}`.
 `lichtlijnBoekDelen()` gives the order: `lichtplanDelen()` (with a lichtplan the Lichtberekening sheet and the lichtplan PDFs right after the introduction), then `lichtlijn` (the `lichtlijn-prxline` family sheet), `presenters` (one per fixture type from `armBoekGroepen()`, stamped with `stempelPresenter()`) and `achterpaginas`; `assembleFinalPdf()` walks it.
 `maakPdfBytes()` warns (alert) about lines that do not count, the let-op list, fixtures without a recognised type or presenter, a special without PDF, a missing lichtplan and the briefing, then
 `PdfVerkleinen.tot()` keeps it under 10 MB. `previewPdf()` / `exportPdf()` as in the
@@ -329,7 +331,13 @@ distance from the wall on the invoer side to the start of the line, of every num
 position (every fifth when a BU is narrow), of every tussenstuk and to the end — the
 same `maatpunten()` on screen and in the PDF, so the installer checks the PDF against
 the wall with a tape measure. The profile table measures from the wall too. Three
-proofs, one made red on purpose; the demo book keeps its page count. The other findings (no wall margin, no per-line parts, no dimensions from the
+proofs, one made red on purpose; the demo book keeps its page count.
+
+**Parts per line** (7-12-2026, the installer lays the material out per line on the
+hoogwerker). Under each line's drawing the PDF now lists that line's own parts, article
+number, description and quantity for one line, with the number of identical lines in the
+heading; the project list at the front is unchanged. One proof: the per-line lists
+times their aantal add up exactly to the project's Bestelgegevens. The other findings (no wall margin, no per-line parts, no dimensions from the
 wall, a new line copying the length, no version on the book) follow in the next
 entries.
 
