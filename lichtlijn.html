@@ -126,6 +126,10 @@
   .ruimtekop input{max-width:280px;}
   .ruimtekop .rek{flex:1;}
   .lijnlijst{display:flex; gap:6px; flex-wrap:wrap; align-items:center;}
+  .verslag{border:1px solid var(--border); border-left:4px solid var(--blue); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:12.5px; line-height:1.5; background:var(--blue-light);}
+  .verslag h4{margin:0 0 6px; font-size:13px; color:var(--navy-900);}
+  .verslag ul{margin:4px 0 0; padding-left:18px;}
+  .verslag .sluit{float:right; border:0; background:none; cursor:pointer; color:var(--slate); font-size:15px;}
   .lijntab{
     border:1px solid var(--border); background:var(--white); border-radius:999px; padding:5px 12px;
     font-size:12px; font-weight:700; color:var(--navy-900); cursor:pointer; font-family:inherit;
@@ -269,7 +273,11 @@
         <div id="ruimtevak"></div>
         <div class="balk" style="margin-bottom:14px">
           <button class="knop klein" id="knopRuimte">+ Nieuwe ruimte</button>
+          <span class="rek"></span>
+          <button class="knop klein" id="knopExcel" title="De lijst 'Materialen per lijn' waarmee de binnendienst rekende: ruimtes, lijnen, modules, sensoren en montage komen eruit">Materialen per lijn uit Excel inladen</button>
+          <input type="file" id="excelBestand" accept=".xlsx,.csv" style="display:none">
         </div>
+        <div id="excelVerslag" class="verslag" style="display:none"></div>
         <div id="lijnvak"></div>
       </div>
 
@@ -837,6 +845,176 @@ function maatpunten(ob, stap){
   ob.tussen.forEach(t => uit.push({mm:ob.begin + t.van, soort:'tussen'}));
   uit.push({mm:ob.begin + ob.lengteMm, soort:'eind'});
   return uit.sort((a, b) => a.mm - b.mm);
+}
+
+/* =================== MATERIALEN PER LIJN UIT EXCEL ===================
+   De lijst waarmee de binnendienst tot nu toe rekende (docs/bronnen/lichtlijn/
+   voorbeeld-materialen-per-lijn.xlsx, 7-12-2026): bovenaan de projectgegevens, een
+   kopregel met Artikelcode, Omschrijving, Totaal en de lijnen L1 ... Ln, daaronder de
+   ruimtenamen boven hun lijnen (samengevoegde cellen: de naam staat in de eerste kolom
+   van de ruimte), dan per artikelregel het aantal per lijn. De tool maakt daar de
+   ruimtes en lijnen van: uit de draagprofielen het aantal BU, uit de modules het type en
+   het patroon, uit de sensorplaten de sensoren (gelijk verdeeld; waar ze precies zitten
+   zegt de lijst niet), uit de montage de montagewijze. Daarna rekent hij elke lijn na
+   en meldt wat afwijkt van de lijst. Identieke kolommen in dezelfde ruimte worden een
+   lijn met een aantal. rijen: arrays van tekst per rij (excelRijen() uit
+   armaturen-excel.js, of bladRijen() in de controles); lege rijen mogen ontbreken. */
+const KOLOM_LIJN = /^L\s?(\d+)$/i;
+function excelDatum(w){
+  const n = Number(String(w == null ? '' : w).replace(',', '.'));
+  if(!isFinite(n) || n < 20000) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(w || '')); return m ? m[0] : ''; }
+  const d = new Date(Math.round((n - 25569) * 86400000));
+  return d.toISOString().slice(0, 10);
+}
+/* k dingen gelijk verdeeld over n plekken: de indexen (bij k >= n alle plekken) */
+function verdeel(n, k){
+  if(k <= 0 || n <= 0) return [];
+  if(k >= n) return Array.from({length:n}, (_, i) => i);
+  const uit = [];
+  for(let j = 0; j < k; j++){ const i = Math.min(n - 1, Math.floor((j + 0.5) * n / k)); if(!uit.includes(i)) uit.push(i); }
+  return uit;
+}
+function materialenKolommen(rijen){
+  const cel = (r, j) => String((rijen[r] || [])[j] == null ? '' : rijen[r][j]).trim();
+  const kop = rijen.findIndex(r => (r || []).filter(c => KOLOM_LIJN.test(String(c || '').trim())).length >= 1
+    && (r || []).some(c => /^artikel ?(code|nummer)/i.test(String(c || '').trim())));
+  if(kop < 0) return null;
+  const kolommen = [];
+  rijen[kop].forEach((c, j) => { const m = KOLOM_LIJN.exec(String(c || '').trim()); if(m) kolommen.push({j, label:'L' + m[1], ruimte:'', tel:{}}); });
+  /* de ruimtenamen: de regel onder de kop (of erboven); een lege cel hoort bij de
+     ruimte links ervan (een samengevoegde cel) */
+  const naamRij = [kop + 1, kop - 1].find(r => r >= 0 && kolommen.some(k => cel(r, k.j)));
+  if(naamRij != null){ let laatste = ''; kolommen.forEach(k => { const v = cel(naamRij, k.j); if(v) laatste = v; k.ruimte = laatste; }); }
+  /* de projectgegevens boven de kop: label in een cel, de waarde in de eerste gevulde cel rechts ervan */
+  const project = {nr:'', naam:'', inst:'', datum:'', opmerkingen:''};
+  for(let r = 0; r < kop; r++){
+    const rij = rijen[r] || [];
+    rij.forEach((c, j) => {
+      const label = String(c || '').trim().toLowerCase();
+      const waarde = () => { for(let q = j + 1; q < rij.length; q++){ const v = String(rij[q] == null ? '' : rij[q]).trim(); if(v) return v; } return ''; };
+      if(/^projectnummer/.test(label)) project.nr = waarde();
+      else if(/^project ?naam/.test(label)) project.naam = waarde();
+      else if(/^installateur/.test(label)) project.inst = waarde();
+      else if(/^datum/.test(label)) project.datum = excelDatum(waarde());
+      else if(/^opmerking/.test(label)) project.opmerkingen = waarde();
+    });
+  }
+  /* de artikelregels: een code in de kolom voor de omschrijving, aantallen per lijn */
+  const codeKolom = rijen[kop].findIndex(c => /^artikel ?(code|nummer)/i.test(String(c || '').trim()));
+  const codes = [];
+  for(let r = kop + 1; r < rijen.length; r++){
+    const code = cel(r, codeKolom).toUpperCase();
+    if(!code || /^(selecteer|special)/i.test(code)) continue;
+    codes.push(code);
+    kolommen.forEach(k => { const n = Number(cel(r, k.j).replace(',', '.')); if(n > 0) k.tel[code] = (k.tel[code] || 0) + n; });
+  }
+  return {project, kolommen, codes};
+}
+/* Van een kolom met aantallen een lijn zoals de tool hem kent, plus wat er opviel. */
+function lijnUitKolom(k){
+  const tel = k.tel, n = c => tel[c] || 0, meld = [];
+  const lijn = leegLijn();
+  lijn.naam = ''; lijn.lengte = '';
+  const bu = n('1027685') + 2 * n('1027692') + 3 * n('1027708');
+  if(!bu){ meld.push('geen draagprofielen, dus geen lengte'); return {lijn, meld, bu:0}; }
+  /* aansluiting */
+  if(n('1006376') || n('1006406')) lijn.aansluiting = 'zelfbouw';
+  lijn.doorlussen = n(DOORLUS) > 0;
+  /* de module: de code met het grootste aantal; de noodvarianten tellen bij hun basis */
+  const modules = (DATA.modules || []).filter(a => n(a.code)).map(a => ({code:a.code, velden:moduleVelden(a.code), aantal:n(a.code)}));
+  let basis = null, noodN = 0;
+  const perBasis = {};
+  modules.forEach(m => {
+    const b = m.velden ? m.code.replace(/-(N|NA|TN|PN)$/, '') : m.code;
+    perBasis[b] = (perBasis[b] || 0) + m.aantal;
+    if(m.velden && m.velden.nood) noodN += m.aantal;
+  });
+  const bases = Object.keys(perBasis).sort((a, b) => perBasis[b] - perBasis[a]);
+  if(bases.length){ basis = bases[0]; if(bases.length > 1) meld.push('meer dan een moduletype in de kolom (' + bases.join(', ') + '); de tool neemt ' + basis); }
+  const velden = basis ? moduleVelden(basis) : null;
+  if(basis && !velden) meld.push('modulecode ' + basis + ' is niet te ontleden');
+  if(velden) Object.assign(lijn.module, {kelvin:velden.kelvin, bundel:velden.bundel, opaal:velden.opaal, uo:velden.uo, dali:velden.dali, ho:velden.ho, code:''});
+  else if(basis) lijn.module.code = basis;
+  const m = basis ? perBasis[basis] : 0;
+  const modBU = velden && velden.uo ? 2 : 1;
+  /* blindplaten */
+  if(n('1005065') > n('1006314')) lijn.blindplaat = 'aluminium';
+  if(n('1036342')) meld.push(n('1036342') + ' x blindplaat 505 mm (1036342): kent de tool niet, blijft buiten de lijn');
+  if(velden && velden.uo && n(HALVE_BLINDPLAAT) !== m) meld.push(n(HALVE_BLINDPLAAT) + ' halve blindplaten bij ' + m + ' UO-modules; de tool rekent er een per module');
+  if(!(velden && velden.uo) && n(HALVE_BLINDPLAAT)) meld.push(n(HALVE_BLINDPLAAT) + ' x blindplaat 1015 mm zonder UO-modules: blijft buiten de lijn');
+  /* het patroon: (bu - m*modBU) blindplaten verdeeld over (m - 1) tussenruimtes */
+  const platen = bu - m * modBU;
+  let p = null;
+  if(m > 1 && platen >= 0 && platen % (m - 1) === 0) p = platen / (m - 1) + 1;
+  const ids = {1:'vol', 2:'half', 3:'derde', 4:'kwart'};
+  let posities;
+  if(p && ids[p]){ lijn.patroon = ids[p]; posities = Array.from({length:(m - 1) * p + 1}, (_, i) => i % p === 0 ? 'm' : 'b'); }
+  else {
+    /* geen vast patroon: vrij, met de armaturen gelijk verdeeld over de posities */
+    lijn.patroon = 'vrij';
+    const nPos = m + Math.max(0, platen);
+    const arm = verdeel(nPos, m);
+    if(m >= 1){ arm[0] = 0; if(m >= 2) arm[arm.length - 1] = nPos - 1; }
+    lijn.armaturen = arm; lijn.aantalBU = bu;
+    posities = Array.from({length:nPos}, (_, i) => arm.includes(i) ? 'm' : 'b');
+    if(m > 1) meld.push('geen vast patroon (' + m + ' armaturen op ' + bu + ' BU): de armaturen zijn gelijk verdeeld, de tekening zegt waar ze echt zitten');
+  }
+  /* sensoren en nood op de blindplaten, gelijk verdeeld (de masters in het midden); nood op de armaturen */
+  const blind = posities.map((s, i) => s === 'b' ? i : -1).filter(i => i >= 0);
+  const modIdx = posities.map((s, i) => s === 'm' ? i : -1).filter(i => i >= 0);
+  const sens = [];
+  SENSOREN.forEach(s => { for(let q = 0; q < n(s.code); q++) sens.push(s.id); });
+  const slaves = sens.filter(id => sensor(id).slave), masters = sens.filter(id => !sensor(id).slave);
+  const volgorde = slaves.slice(0, Math.ceil(slaves.length / 2)).concat(masters, slaves.slice(Math.ceil(slaves.length / 2)));
+  const noodPlaten = n(NOOD_BLINDPLAAT);
+  const bezet = verdeel(blind.length, volgorde.length + noodPlaten);
+  volgorde.forEach((id, q) => { if(bezet[q] != null) lijn.sensoren[blind[bezet[q]]] = id; });
+  for(let q = volgorde.length; q < volgorde.length + noodPlaten; q++) if(bezet[q] != null) lijn.nood.push(blind[bezet[q]]);
+  verdeel(modIdx.length, noodN).forEach(i => lijn.nood.push(modIdx[i]));
+  const sensorPlaten = sens.length + noodPlaten;
+  const volle = n('1006314') + n('1005065') + sensorPlaten;
+  if(volle !== blind.length) meld.push(volle + ' volle blindplaten in de lijst, ' + blind.length + ' in het patroon');
+  /* tussenstukken op de naden, gelijk verdeeld */
+  const naden = posities.length - 1;
+  const tussen = [].concat(Array(n('1007472-M2')).fill('midden'), Array(n('1007458-M1')).fill('doorvoer'));
+  verdeel(naden, tussen.length).forEach((s, q) => { lijn.tussen[s] = tussen[q]; });
+  /* montage */
+  const mo = MONTAGES.find(x => n(x.set)); if(mo) lijn.montage = mo.id;
+  lijn.verstelbaar = n(VERSTELBAAR) > 0;
+  const dw = DAMWANDHAKEN.find(d => n(d.code)); lijn.damwand = !!dw; if(dw) lijn.damwandType = dw.id;
+  /* de lengte muur tot muur: wat de lijn nodig heeft plus 0,5 m aan beide kanten */
+  const koppen = lijn.aansluiting === 'plug' ? 2 * KOP : 0;
+  lijn.lengte = mTekst(bu * UNIT + koppen + tussen.length * DOORVOER + 2 * MARGE_WAND);
+  return {lijn, meld, bu};
+}
+/* Het hele blad: ruimtes, lijnen (identieke kolommen in een ruimte als een lijn met een
+   aantal), en per lijn de vergelijking van de lijst met wat de tool ervan rekent. */
+function materialenUitRijen(rijen){
+  const mk = materialenKolommen(rijen);
+  if(!mk) return null;
+  const ruimtes = [], lijnen = [], meldingen = [];
+  const sleutel = k => k.ruimte + '|' + JSON.stringify(Object.keys(k.tel).sort().map(c => [c, k.tel[c]]));
+  let vorige = null, rNr = 0;
+  mk.kolommen.forEach(k => {
+    if(vorige && sleutel(k) === vorige.sleutel){ vorige.lijn.aantal++; vorige.labels.push(k.label); return; }
+    let r = ruimtes.find(x => x.naam === k.ruimte);
+    if(!r){ r = {id:'r' + (++rNr) + 'x', naam:k.ruimte}; ruimtes.push(r); }
+    const uit = lijnUitKolom(k);
+    uit.lijn.ruimte = r.id;
+    const regel = {lijn:uit.lijn, labels:[k.label], sleutel:sleutel(k), tel:k.tel, bu:uit.bu, meld:uit.meld, verschillen:[]};
+    lijnen.push(regel); vorige = regel;
+  });
+  /* narekenen: wat de tool van elke lijn maakt tegen de lijst */
+  lijnen.forEach(regel => {
+    const ob = lijnOpbouw(regel.lijn);
+    if(!ob.n){ regel.verschillen.push('de lijn komt niet uit de lengte (' + ob.fout + ')'); return; }
+    const art = {}; lijnArtikelen(regel.lijn, ob).forEach(a => { art[a.code] = a.aantal; });
+    const alle = new Set(Object.keys(art).concat(Object.keys(regel.tel)));
+    alle.forEach(c => { const a = art[c] || 0, b = regel.tel[c] || 0; if(a !== b) regel.verschillen.push(c + ': lijst ' + b + ', tool ' + a); });
+  });
+  /* codes die de tool niet kent */
+  mk.codes.filter(c => !artikel(c)).forEach(c => meldingen.push('onbekende artikelcode in de lijst: ' + c));
+  return {project:mk.project, ruimtes, lijnen, meldingen};
 }
 
 /* De tekening in rijen: de lijn van links naar rechts, afgebroken waar een rij vol is.
@@ -1970,6 +2148,32 @@ function zetProjectInScherm(){
   buildArmList();
   tekenAlles();
 }
+/* De uitkomst van materialenUitRijen() in het project zetten, met het verslag erboven. */
+function neemMaterialenOver(uit){
+  ['nr', 'naam', 'inst'].forEach(k => { if(uit.project[k]) P.project[k] = uit.project[k]; });
+  if(uit.project.datum) P.project.datum = uit.project.datum;
+  P.ruimtes = uit.ruimtes.map(r => leegRuimte(r.naam));
+  const idVan = {}; uit.ruimtes.forEach((r, i) => { idVan[r.id] = P.ruimtes[i].id; });
+  P.lijnen = uit.lijnen.map(regel => { regel.lijn.ruimte = idVan[regel.lijn.ruimte]; return regel.lijn; });
+  P.actief = P.lijnen[0].id;
+  const vak = $('excelVerslag'); vak.innerHTML = ''; vak.style.display = '';
+  vak.appendChild(el('button', {class:'sluit', type:'button', text:'\u00d7', title:'Verslag sluiten', onclick:() => { vak.style.display = 'none'; }}));
+  vak.appendChild(el('h4', {text:'Ingeladen: ' + uit.lijnen.length + ' lijn' + (uit.lijnen.length === 1 ? '' : 'en') + ' in ' + uit.ruimtes.length + ' ruimte' + (uit.ruimtes.length === 1 ? '' : 's') + (uit.project.nr ? ' — ' + uit.project.nr : '') + (uit.project.naam ? ' ' + uit.project.naam : '')}));
+  const lijst = el('ul');
+  const nummers = lijnNummers(P.lijnen, P.ruimtes);
+  uit.lijnen.forEach(regel => {
+    const l = regel.lijn, ob = lijnOpbouw(l);
+    const kop = nummerTekst(nummers[l.id]) + ' (' + regel.labels[0] + (regel.labels.length > 1 ? ' t/m ' + regel.labels[regel.labels.length - 1] : '') + ', ' + ruimteVan(l) + '): '
+      + regel.bu + ' BU, ' + patroon(l.patroon).naam.toLowerCase() + ', ' + (lijnModule(l) || 'module onbekend') + (l.aantal > 1 ? ', ' + l.aantal + ' identieke lijnen' : '');
+    const punten = regel.meld.concat(regel.verschillen.length ? ['wijkt af van de lijst: ' + regel.verschillen.join('; ')] : []);
+    lijst.appendChild(el('li', {}, [kop + (punten.length ? '' : ' — klopt met de lijst'), punten.length ? el('ul', {}, punten.map(x => el('li', {text:x}))) : null]));
+  });
+  vak.appendChild(lijst);
+  if(uit.meldingen.length) vak.appendChild(el('ul', {}, uit.meldingen.map(x => el('li', {text:x}))));
+  vak.appendChild(el('p', {class:'veldnoot', text:'De lengtes zijn afgeleid uit de materialen (de lijn plus 0,5 m aan beide kanten); vul de echte maat muur tot muur in. Waar sensoren, nood en tussenstukken precies zitten zegt de lijst niet: ze staan gelijk verdeeld, verschuif ze naar de tekening.'}));
+  zetProjectInScherm(); ververs();
+  Melding.goed(uit.lijnen.length + ' lijnen ingeladen; het verslag staat boven de ruimtes.');
+}
 function wisAlles(){
   if(!projectLeeg() && !confirm('Alles wissen? Het project op het scherm gaat verloren (een opgeslagen bestand blijft staan).')) return;
   /* de geüploade presenter-PDF's van de armatuurregels gaan mee weg (specialPresenterId() in armatuur-rij.js) */
@@ -1982,6 +2186,19 @@ function bindProject(){
     $(id).addEventListener('input', () => { P.project[k] = $(id).value; ververs(); });
   });
   $('knopRuimte').addEventListener('click', nieuweRuimte);
+  $('knopExcel').addEventListener('click', () => { $('excelBestand').value = ''; $('excelBestand').click(); });
+  $('excelBestand').addEventListener('change', async () => {
+    const f = $('excelBestand').files[0]; if(!f) return;
+    try{
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const rijen = (bytes[0] === 0x50 && bytes[1] === 0x4B) ? await excelRijen(bytes) : csvRijen(new TextDecoder('utf-8').decode(bytes));
+      const uit = materialenUitRijen(rijen);
+      if(!uit){ Melding.fout('Geen kopregel met Artikelcode en L1, L2, ... gevonden in dit bestand.'); return; }
+      if(!uit.lijnen.length){ Melding.fout('Geen lijnen gevonden onder de kopregel.'); return; }
+      if(!projectLeeg() && !confirm('De ruimtes en lijnen op het scherm worden vervangen door die uit het bestand. Doorgaan?')) return;
+      neemMaterialenOver(uit);
+    }catch(err){ console.error(err); Melding.fout('Het bestand kon niet worden gelezen: ' + (err && err.message ? err.message : err)); }
+  });
   $('llPreview').addEventListener('click', previewPdf);
   $('llPdf').addEventListener('click', exportPdf);
   $('llOpslaan').addEventListener('click', slaProjectOp);

@@ -3220,7 +3220,8 @@ function is(wat, gekregen, verwacht){
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
      'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'metVersie',
-     'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities'],
+     'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities',
+     'KOLOM_LIJN', 'excelDatum', 'verdeel', 'materialenKolommen', 'lijnUitKolom', 'materialenUitRijen'],
     'const DATA = globalThis.__lichtlijnData;');
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
@@ -3447,6 +3448,31 @@ function is(wat, gekregen, verwacht){
   is('nood op een UO-module: de -N-variant bestaat', m.noodCode('4060-UO-L-DA'), '4060-UO-L-DA-N');
   is('vrij patroon met UO: het budget telt een armatuur voor 2', [m.telPosities(10, 2, null), m.telPosities(10, 1, null), m.telPosities(10, 2, [0, 2]), m.telPosities(3, 2, null)], [8, 10, 8, 1]);
   is('damwandhaak naar keuze: 4,0 mm standaard, 3,0 mm uit de lijst', [m.damwandhaak('4.0').code, m.damwandhaak('3.0').code, m.damwandhaak('onzin').code, !!m.artikel('1024783')], ['1088204', '1024783', '1088204', true]);
+  /* ---- de materialenlijst per lijn inladen (7-12-2026): het echte project 10160 ---- */
+  const rijenM = bladRijen(join(root, 'docs/bronnen/lichtlijn/voorbeeld-materialen-per-lijn.xlsx'), 1);
+  const M = m.materialenUitRijen(rijenM);
+  is('projectgegevens uit de kop van de lijst', [M.project.nr, M.project.naam, M.project.inst, M.project.datum], ['10160IB', 'Zwedenlaan', 'Hoogendoorn', '2026-03-26']);
+  is('zes ruimtes in de volgorde van de lijst', M.ruimtes.map(r => r.naam), ['Hal 3 Stellingen', 'Hal 3 Open', 'Hal 3 Mezz', 'Hal 3 Laden', 'Hal 4 Stellingen', 'Hal 4 Open']);
+  is('zeventien kolommen worden zes lijnen: identieke kolommen in een ruimte tellen als een lijn met een aantal',
+    M.lijnen.map(r => r.labels[0] + (r.labels.length > 1 ? '-' + r.labels[r.labels.length - 1] : '') + ' x' + r.lijn.aantal), ['L1-L6 x6', 'L7 x1', 'L8 x1', 'L9 x1', 'L10-L15 x6', 'L16-L17 x2']);
+  const l1 = M.lijnen[0].lijn, l7 = M.lijnen[1].lijn, l9 = M.lijnen[3].lijn;
+  is('L1: 32 BU, 1 op 3, UO 4060-UO-L-DA, 50,396 m, ketting met damwandhaak 3,0 mm, ED en 2 x ES',
+    [M.lijnen[0].bu, l1.patroon, m.lijnModule(l1), l1.lengte, l1.montage, l1.damwand, l1.damwandType, l1.verstelbaar, Object.values(l1.sensoren).sort()],
+    [32, 'kwart', '4060-UO-L-DA', '50,396', 'ketting2', true, '3.0', false, ['ED', 'ES', 'ES']]);
+  is('L1: de sensoren gelijk verdeeld over de blindplaten, de master in het midden', Object.entries(l1.sensoren).map(([i, id]) => i + ':' + id), ['5:ES', '13:ED', '21:ES']);
+  is('L7: 22 BU, 1 op 2; L9 (Hal 3 Laden) zonder damwandhaak en met 40120-UO-L-DA', [M.lijnen[1].bu, l7.patroon, l9.damwand, m.lijnModule(l9)], [22, 'derde', false, '40120-UO-L-DA']);
+  is('nagerekend: de 32 BU-lijnen kloppen met de lijst, de 22 BU-lijnen alleen in de montagepunten (19 tegen 18)',
+    M.lijnen.map(r => r.verschillen.join('; ')), ['', '1006444: lijst 18, tool 19; 1024783: lijst 18, tool 19', '1006444: lijst 18, tool 19; 1024783: lijst 18, tool 19', '1006444: lijst 18, tool 19', '', '1006444: lijst 18, tool 19; 1024783: lijst 18, tool 19']);
+  is('geen onbekende codes en geen opmerkingen per lijn', [M.meldingen, M.lijnen.map(r => r.meld.length)], [[], [0, 0, 0, 0, 0, 0]]);
+  is('het werkboekvoorbeeld (1528-modules) als lijst: om en om en 1 op 2', (() => {
+    const rijen = [['', 'Projectnummer:', '', 'P.1'], ['', 'Artikelcode', 'Omschrijving', 'Totaal', 'L1', 'L2'], ['', '', 'Draagprofielen', '', 'A', 'B'],
+      ['', '1027685', '', '', '1', '1'], ['', '1027708', '', '', '8', '5'], ['', '1027715', '', '', '1', '1'], ['', '1027722', '', '', '1', '1'],
+      ['', '40120-L-HO', '', '', '13', ''], ['', '40120-O-L', '', '', '', '6'], ['', '1006314', '', '', '9', '7'], ['', '1005065-M', '', '', '3', '3'], ['', '1006444', '', '', '21', '14']];
+    const u = m.materialenUitRijen(rijen);
+    return [u.project.nr, u.lijnen.map(r => [r.bu, r.lijn.patroon, m.lijnModule(r.lijn), r.lijn.nood.length, r.verschillen.join(';')])];
+  })(), ['P.1', [[25, 'half', '40120-L-HO', 3, ''], [16, 'derde', '40120-O-L', 3, '']]]);
+  is('datum uit Excel: een serieel getal, of een datumtekst', [m.excelDatum('46107'), m.excelDatum('2026-03-26'), m.excelDatum('')], ['2026-03-26', '2026-03-26', '']);
+  is('verdelen: 3 over 12 plekken, 1 over 5, meer dan er plekken zijn', [m.verdeel(12, 3), m.verdeel(5, 1), m.verdeel(2, 3)], [[2, 6, 10], [2], [0, 1]]);
   is('het voorbeeld (?demo) op 39,7 en 25,95 m houdt dezelfde aantallen als het werkboek', [m.lijnOpbouw(met({lengte:'39,7', patroon:'half'})).n, m.lijnOpbouw(met({lengte:'25,95', patroon:'derde'})).n], [25, 16]);
 }
 

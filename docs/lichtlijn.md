@@ -46,6 +46,26 @@ settings of that line but not its length, so it counts nowhere until a length is
 (`verwijderRuimte()`, asks when it still has lines), and in the line editor a Ruimte
 select that moves the line (`dupliceerLijn()` / `verwijderLijn()` sit there too).
 
+**The materials list from Excel.** The button "Materialen per lijn uit Excel inladen"
+in the card Ruimtes en lijnen reads the list inside sales calculated with until now
+(`excelRijen()` from `armaturen-excel.js`, or a csv) and builds the project from it:
+`materialenKolommen(rijen)` finds the header row (Artikelcode and L1, L2, …), the project
+fields above it, the room names in the row under it (an empty cell belongs to the room
+on its left, as a merged cell does) and the counts per article per line column;
+`lijnUitKolom(kolom)` turns one column into a line: BU from the profiles, plug & play or
+zelfbouw, doorlussen, the module with the largest count (nood variants count with their
+base), UO from the code, the blind plate type, the pattern from the number of plates
+between modules ((BU − m·modBU)/(m−1): 1 vol, 2 om en om, 3, 4; anything else is the
+free pattern with the armatures spread evenly), the sensors and nood spread evenly over
+the blind plates with the masters in the middle (`verdeel()`), tussenstukken evenly over
+the seams, the montage set, verstelbaar and the damwandhaak type, and a wall-to-wall
+length that fits the line with 0,5 m per side. `materialenUitRijen(rijen)` does the
+whole sheet: identical consecutive columns in one room become one line with an
+`aantal`, every line is recalculated with `lijnArtikelen()` and compared with its
+column, and the result carries `meldingen` (unknown codes), per line `meld` (what the
+list had that the tool cannot place) and `verschillen` (list against tool).
+`neemMaterialenOver()` puts it in the project and shows the report above the rooms.
+
 **Doorlussen.** `doorlussen` is a choice on every line ("doorgelust vanuit de vorige
 lijn"): the line hangs behind the previous one. Inside sales' rule (1-12-2026): chain
 lines 1, 2 and 3 and only 2 and 3 need the elektro feed-out (`DOORLUS`, 1006390), nothing
@@ -379,7 +399,18 @@ module, and the bill adds one 1006321 per UO module. Proofs on L1 (32 BU: 7 modu
 7 half and 18 full plates, 10 × 4584 + 1 × 3056, 26 mounting sets — all as the list) and
 L7 (22 BU: 6, 6, 10, 7 × 4584 + 1 × 1528); the only difference with the list is L7's
 mounting points, 19 against 18, the list rounds 18,05 down. Open point 26 (the UO
-combinations) is answered by this project and removed. The other findings (no wall margin, no per-line parts, no dimensions from the
+combinations) is answered by this project and removed.
+
+**Loading the materials list** (7-12-2026, the user: "bij een nieuw project waar de
+Excel al is gemaakt wil ik dat je deze kunt inladen en dat hij precies herkent hoe of
+wat en invult en de figuren maakt"). The list of project 10160 loads as six rooms and
+six lines (17 columns: L1 t/m L6 become one line ×6), with the project fields, the UO
+module, 1 op 3 and 1 op 2, the DUO and Slave plates, ketting with the 3,0 mm hook, and
+a wall-to-wall length that leaves 0,5 m per side; the recalculation matches every
+column except the mounting points of the 22 BU lines (19 against 18: the list rounds
+18,05 down). What the list does not say — where exactly a sensor, a nood or a
+middenvoeding sits, and the real room length — the report says so, and the user moves
+them in the drawing. Ten proofs, one made red on purpose. The other findings (no wall margin, no per-line parts, no dimensions from the
 wall, a new line copying the length, no version on the book) follow in the next
 entries.
 

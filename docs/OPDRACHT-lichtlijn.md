@@ -47,7 +47,9 @@ het projectenboek van de railconfigurator:
 5. het familieblad van de PRX-Line (`presenters/lichtlijn-prxline.js`) en de vaste
    achterpagina's.
 
-De gebruiker vult in: de projectgegevens; de ruimtes, met per ruimte de lijnen
+De gebruiker vult in (of laadt de lijst "Materialen per lijn" in, waaruit de tool
+ruimtes, lijnen, modules, sensoren en montage haalt en elke lijn narekent): de
+projectgegevens; de ruimtes, met per ruimte de lijnen
 (de nummering loopt door: bedrijfshal 1 lijn 1 t/m 4, bedrijfshal 2 lijn 5 t/m 11);
 per lijn hoeveel identieke lijnen er zijn, de beschikbare lengte, het patroon (vol, om en om, 1 armatuur op
 2 blindplaten, 1 op 3), de module (kelvin, bundel, opaal, HO, DALI), de aansluiting
