@@ -86,6 +86,11 @@ prijzen.
   sensor 60 W: 10 stuks / 115 W: 5 stuks, max. 600 W per sensor", "bij modules met
   noodverlichting een extra montagekit vanwege het gewicht" (familieblad).
 - Het familieblad `presenters/lichtlijn-prxline.js` (al in de repo).
+- Project 10160 (december 2026): de materialenlijst van de binnendienst
+  (`voorbeeld-materialen-per-lijn.xlsx`, de bron van de Excel-import) en de
+  werktekening van de installateur (`voorbeeld-werktekening.pdf`, de bron van het
+  inlezen van de tekening: rode lijnen, gele armatuursymbolen, labels L1 t/m L17,
+  geen maten).
 
 ## Wat met de andere tools gedeeld wordt
 

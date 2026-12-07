@@ -130,6 +130,11 @@
   .verslag h4{margin:0 0 6px; font-size:13px; color:var(--navy-900);}
   .verslag ul{margin:4px 0 0; padding-left:18px;}
   .verslag .sluit{float:right; border:0; background:none; cursor:pointer; color:var(--slate); font-size:15px;}
+  .verslag li.letop{padding:3px 8px; border-radius:6px; margin:3px 0;}
+  /* het overzicht van de werktekening: de tekening zoals de tool hem las, met de nummers van de tool */
+  .overzichtvak{margin-bottom:14px;}
+  .overzichtvak .balk{margin-bottom:8px; align-items:baseline;}
+  .overzichtvak .tekenvak.overzicht svg{width:auto; max-width:100%; max-height:560px; margin:0 auto;}
   .lijntab{
     border:1px solid var(--border); background:var(--white); border-radius:999px; padding:5px 12px;
     font-size:12px; font-weight:700; color:var(--navy-900); cursor:pointer; font-family:inherit;
@@ -212,7 +217,7 @@
   .totaal tr.groep td{font-size:10.5px; color:var(--blue-dark); font-weight:700; text-transform:uppercase; letter-spacing:.06em; padding-top:8px; border-bottom:0;}
   .meld{list-style:none; margin:8px 0 0; padding:0; font-size:12px;}
   .meld li{padding:6px 9px; border-radius:8px; margin-bottom:5px; line-height:1.4;}
-  .meld li.letop{background:var(--amber-light); color:var(--amber);}
+  .meld li.letop, .verslag li.letop{background:var(--amber-light); color:var(--amber);}
   .meld li.fout{background:var(--red-light); color:var(--red);}
   .meld li.info{background:var(--blue-light); color:var(--blue-dark);}
   .leegmelding{color:var(--slate); font-size:13px; margin:6px 0 0;}
@@ -276,8 +281,12 @@
           <span class="rek"></span>
           <button class="knop klein" id="knopExcel" title="De lijst 'Materialen per lijn' waarmee de binnendienst rekende: ruimtes, lijnen, modules, sensoren en montage komen eruit">Materialen per lijn uit Excel inladen</button>
           <input type="file" id="excelBestand" accept=".xlsx,.csv" style="display:none">
+          <button class="knop klein" id="knopTekening" title="De werktekening waarmee de lijnen gedeeld worden: de tool leest de lijnen, de armaturen, de sensoren en de nummers L1, L2, … en zet de sensoren waar ze getekend zijn">Werktekening (PDF) inlezen</button>
+          <input type="file" id="tekeningBestand" accept="application/pdf,.pdf" style="display:none">
         </div>
         <div id="excelVerslag" class="verslag" style="display:none"></div>
+        <div id="tekeningVerslag" class="verslag" style="display:none"></div>
+        <div id="tekeningOverzicht" class="overzichtvak" style="display:none"></div>
         <div id="lijnvak"></div>
       </div>
 
@@ -524,6 +533,8 @@ function leegLijn(){
     armaturen:null,   /* alleen bij patroon 'vrij': de posities die een armatuur zijn */
     aantalBU:null,    /* alleen bij patroon 'vrij': minder (of meer) BU dan er past, na het
                          weghalen of toevoegen van een blindplaat; null = alles wat past */
+    werktekening:null, /* wat de werktekening van deze lijn zei: labels, getekende lengte,
+                          aantallen, of de sensoren verplaatst zijn, gespiegeld */
   };
 }
 function lengteMm(lijn){
@@ -805,6 +816,14 @@ function lijnMeldingen(lijn, ob){
   if(!ob.posities.some(p => p.soort === 'module')) uit.push({soort:'letop', tekst:'Geen armatuur in de lijn: klik in de tekening de posities aan die een armatuur moeten worden.'});
   const noodGevraagd = ob.posities.filter(p => p.noodGevraagd && p.soort === 'module').length;
   if(noodGevraagd && ob.module && !ob.noodModule) uit.push({soort:'letop', tekst:'Van ' + ob.module + ' staat geen noodvariant in de artikellijst; de noodmodules tellen als gewone modules.'});
+  /* de werktekening (7-12-2026): een lijn die korter getekend is dan de lijst nodig
+     heeft, of met een ander aantal armaturen, is precies wat de installateur op de
+     hoogwerker overkwam; dat hoort hier te staan, niet pas op de bouw */
+  const wt = lijn.werktekening;
+  if(wt && wt.lengteMm && ob.lengteMm > wt.lengteMm + 250)
+    uit.push({soort:'letop', tekst:'Op de werktekening is deze lijn ' + mTekst(wt.lengteMm) + ' m getekend (gemeten op de steek van de armaturen); de lijn is ' + mTekst(ob.lengteMm) + ' m, ' + mTekst(ob.lengteMm - wt.lengteMm) + ' m langer. Controleer de maat muur tot muur voor er besteld wordt.'});
+  if(wt && wt.modules != null && wt.modules !== ob.posities.filter(p => p.soort === 'module').length)
+    uit.push({soort:'letop', tekst:'Op de werktekening staan ' + wt.modules + ' armaturen op deze lijn, de lijn heeft er ' + ob.posities.filter(p => p.soort === 'module').length + '.'});
   const lengteM = ob.lengteMm / 1000;
   if(lengteM > MIDDENVOEDING_VANAF_M && !ob.tussen.some(t => t.soort === 'midden'))
     uit.push({soort:'letop', tekst:'Lijn langer dan ' + MIDDENVOEDING_VANAF_M + ' m: sleep een middenvoeding in de lijn (1/2 groepen, v.a. 50 m).'});
@@ -1043,6 +1062,594 @@ function lijnRijen(ob, maxMm){
   return rijen;
 }
 
+/* =================== DE WERKTEKENING (PDF) ===================
+   De binnendienst deelt de lichtlijnen als werktekening: een PDF uit het tekenprogramma
+   met de lijnen in rood, de armaturen als gele symbolen, een stip per sensor en een
+   label "L1", "L2", … bij elke lijn (project 10160, december 2026). De tool leest die
+   PDF als vectoren: de opdrachten van de pagina (pdfOpdrachten), getekend met hun
+   kleur en plaats (tekeningUitOpdrachten), en daaruit de lijnen, de symbolen op elke
+   lijn en de labels (werktekeningOntleden). Dan koppelt hij elke getekende lijn op haar
+   nummer aan de lijn in het project (werktekeningKoppelen): de sensoren gaan naar de
+   positie waar ze getekend zijn, de getekende lengte en het aantal armaturen worden
+   tegen de lijn gehouden, en het overzicht van de tekening komt op het scherm en in het
+   boek met de nummers van de tool erbij. De tekening zelf is zonder schaal en zonder
+   maten: wat de tool erin meet, meet hij op de steek van de armaturen. */
+const WT_MIN_LIJN = 25;        /* pt: korter is geen lichtlijn maar een streepje */
+const WT_LIJN_AFSTAND = 3;     /* pt: twee rode strepen zo dicht bij elkaar zijn een lijn (dubbel getekend) */
+const WT_SYMBOOL_GAT = 3;      /* pt: gele vormen zo dicht bij elkaar vormen een symbool */
+const WT_SYMBOOL_LANG = 8;     /* pt: een vorm zo lang in het symbool maakt het een armatuur, anders een sensor */
+const WT_OP_LIJN = 8;          /* pt: een symbool zo ver van een lijn hoort erbij */
+const WT_LABEL_AFSTAND = 60;   /* pt: een label zo ver van een lijn hoort erbij (of 4 x de letter) */
+const WT_OVERIG_MAX = 8000;    /* punten van de overige lijntjes die het overzicht bewaart (teksten, muren) */
+const WT_LABEL = /^(?:L|LIJN)\s?0*(\d+)$/i;
+
+/* De opdrachten van een content stream: operanden (getallen, /namen, (teksten) en <hex>
+   als {bytes}, [arrays]) tot de operator erachter. Een inline image (BI … ID … EI)
+   wordt overgeslagen, een commentaar ook. */
+function pdfOpdrachten(tekst){
+  const uit = [], st = [], stapel = [];
+  const n = tekst.length;
+  let i = 0;
+  const wit = c => c === ' ' || c === '\n' || c === '\r' || c === '\t' || c === '\f' || c === '\0';
+  const delim = c => c === '(' || c === ')' || c === '<' || c === '>' || c === '[' || c === ']' || c === '{' || c === '}' || c === '/' || c === '%';
+  const duw = v => { (stapel.length ? stapel[stapel.length - 1] : st).push(v); };
+  while(i < n){
+    const c = tekst[i];
+    if(wit(c)){ i++; continue; }
+    if(c === '%'){ while(i < n && tekst[i] !== '\n' && tekst[i] !== '\r') i++; continue; }
+    if(c === '('){
+      let diep = 1, j = i + 1; const b = [];
+      while(j < n){
+        let ch = tekst[j];
+        if(ch === '\\'){
+          ch = tekst[++j];
+          if(ch === 'n') b.push(10); else if(ch === 'r') b.push(13); else if(ch === 't') b.push(9); else if(ch === 'b') b.push(8); else if(ch === 'f') b.push(12);
+          else if(ch >= '0' && ch <= '7'){ let o = ch; while(o.length < 3 && tekst[j + 1] >= '0' && tekst[j + 1] <= '7') o += tekst[++j]; b.push(parseInt(o, 8) & 255); }
+          else if(ch === '\r'){ if(tekst[j + 1] === '\n') j++; }
+          else if(ch !== '\n' && ch != null) b.push(ch.charCodeAt(0) & 255);
+          j++; continue;
+        }
+        if(ch === '(') diep++;
+        else if(ch === ')'){ diep--; if(!diep){ j++; break; } }
+        b.push(ch.charCodeAt(0) & 255); j++;
+      }
+      duw({bytes:b}); i = j; continue;
+    }
+    if(c === '<'){
+      if(tekst[i + 1] === '<'){ const d = []; d.dict = true; stapel.push(d); i += 2; continue; }
+      let j = i + 1, hex = '';
+      while(j < n && tekst[j] !== '>'){ if(!wit(tekst[j])) hex += tekst[j]; j++; }
+      if(hex.length % 2) hex += '0';
+      const b = []; for(let k = 0; k < hex.length; k += 2) b.push(parseInt(hex.slice(k, k + 2), 16) || 0);
+      duw({bytes:b}); i = j + 1; continue;
+    }
+    if(c === '>'){ if(tekst[i + 1] === '>'){ const d = stapel.pop(); if(d) duw(d); i += 2; } else i++; continue; }
+    if(c === '['){ stapel.push([]); i++; continue; }
+    if(c === ']'){ const a = stapel.pop(); if(a) duw(a); i++; continue; }
+    if(c === '{' || c === '}'){ i++; continue; }
+    if(c === '/'){ let j = i + 1; while(j < n && !wit(tekst[j]) && !delim(tekst[j])) j++; duw(tekst.slice(i, j)); i = j; continue; }
+    let j = i; while(j < n && !wit(tekst[j]) && !delim(tekst[j])) j++;
+    if(j === i){ i++; continue; }   /* een los leesteken dat nergens bij hoort */
+    const w = tekst.slice(i, j); i = j;
+    if(/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)){ duw(Number(w)); continue; }
+    if(stapel.length){ duw(w); continue; }   /* true, false, null in een array of dict */
+    if(w === 'BI'){ const m = /\sEI(?=\s|$)/.exec(tekst.slice(i)); i = m ? i + m.index + m[0].length : n; st.length = 0; continue; }
+    uit.push({op:w, a:st.splice(0)});
+  }
+  return uit;
+}
+
+/* De ToUnicode-tabel van een font: code -> tekst (bfchar en bfrange). */
+function cmapTabel(tekst){
+  const tabel = {};
+  const hexNaar = h => { let s = ''; for(let k = 0; k + 4 <= h.length; k += 4) s += String.fromCharCode(parseInt(h.slice(k, k + 4), 16)); if(h.length === 2) s = String.fromCharCode(parseInt(h, 16)); return s; };
+  const re = /begin(bfchar|bfrange)([\s\S]*?)end\1/g;
+  let m;
+  while((m = re.exec(tekst))){
+    const toks = m[2].match(/<[0-9A-Fa-f]*>|\[[^\]]*\]/g) || [];
+    if(m[1] === 'bfchar'){
+      for(let k = 0; k + 1 < toks.length; k += 2) tabel[parseInt(toks[k].slice(1, -1), 16)] = hexNaar(toks[k + 1].slice(1, -1));
+    } else {
+      for(let k = 0; k + 2 < toks.length; k += 3){
+        const lo = parseInt(toks[k].slice(1, -1), 16), hi = parseInt(toks[k + 1].slice(1, -1), 16);
+        if(!(hi >= lo) || hi - lo > 65535) continue;
+        if(toks[k + 2][0] === '['){
+          const lijst = toks[k + 2].match(/<[0-9A-Fa-f]*>/g) || [];
+          lijst.forEach((h, q) => { tabel[lo + q] = hexNaar(h.slice(1, -1)); });
+        } else {
+          const basis = toks[k + 2].slice(1, -1);
+          const eerste = parseInt(basis, 16);
+          for(let code = lo; code <= hi; code++) tabel[code] = String.fromCharCode(eerste + (code - lo));
+        }
+      }
+    }
+  }
+  return tabel;
+}
+
+/* Alle getekende vormen en teksten van een pagina, in de coördinaten van de pagina.
+   bronnen: {fonts:{'/F1':{tabel, bytes}}, xobjecten:{'/X1':{ops, matrix, bronnen}}}.
+   Een vorm is {soort:'lijn'|'vul', kleur:[r,g,b], sub:[[[x,y],…],…]}; een bocht telt
+   als zijn eindpunt (voor lijnen en symbolen is dat genoeg). */
+function tekeningUitOpdrachten(ops, bronnen, ctm0){
+  const vormen = [], teksten = [];
+  const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+  const pas = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const grijs = v => [v, v, v];
+  const cmyk = (c, m, y, k) => [(1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k)];
+  const kleurUit = a => { const g = a.filter(v => typeof v === 'number'); return g.length >= 4 ? cmyk(g[0], g[1], g[2], g[3]) : g.length >= 3 ? g.slice(0, 3) : g.length === 1 ? grijs(g[0]) : null; };
+  const getal = (a, k) => typeof a[k] === 'number' ? a[k] : 0;
+  let diepte = 0;
+  function loop(ops, bron, ctmStart){
+    let ctm = ctmStart, lijnK = [0, 0, 0], vulK = [0, 0, 0];
+    const stapel = [];
+    let pad = [], sub = null, start = null;
+    let tm = null, tlm = null, font = null, tfs = 0, tl = 0;
+    const vorm = soort => { const vol = pad.filter(s => s.length > 1); if(vol.length) vormen.push({soort, kleur:soort === 'vul' ? vulK : lijnK, sub:vol}); pad = []; sub = null; };
+    const nieuwSub = p => { sub = [p]; pad.push(sub); start = p; };
+    const punt = (a, k) => pas(ctm, getal(a, k), getal(a, k + 1));
+    const tekstUit = delen => {
+      if(!tm) return;
+      const m = mul(tm, ctm);
+      const grootte = tfs * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+      let tx = 0, run = null;
+      const sluit = () => { if(run && run.tekst.trim()) teksten.push({tekst:run.tekst.trim(), x:run.x, y:run.y, grootte}); run = null; };
+      delen.forEach(d => {
+        if(typeof d === 'number'){ const schuif = -d / 1000 * tfs; if(Math.abs(d) > 1000) sluit(); tx += schuif; return; }
+        if(!d || !d.bytes) return;
+        const per = font && font.bytes === 2 ? 2 : 1;
+        for(let k = 0; k + per <= d.bytes.length; k += per){
+          const code = per === 2 ? d.bytes[k] * 256 + d.bytes[k + 1] : d.bytes[k];
+          const ch = font && font.tabel && font.tabel[code] != null ? font.tabel[code] : (per === 1 ? String.fromCharCode(code) : '');
+          if(!run){ const p = pas(m, tx, 0); run = {tekst:'', x:p[0], y:p[1]}; }
+          run.tekst += ch;
+          tx += 0.55 * tfs;
+        }
+      });
+      sluit();
+      tm = mul([1, 0, 0, 1, tx, 0], tm);
+    };
+    for(const {op, a} of ops){
+      switch(op){
+        case 'q': stapel.push({ctm, lijnK, vulK}); break;
+        case 'Q': { const s = stapel.pop(); if(s){ ctm = s.ctm; lijnK = s.lijnK; vulK = s.vulK; } break; }
+        case 'cm': if(a.length >= 6 && a.slice(0, 6).every(v => typeof v === 'number')) ctm = mul(a.slice(0, 6), ctm); break;
+        case 'RG': { const k = kleurUit(a); if(k) lijnK = k; break; }
+        case 'rg': { const k = kleurUit(a); if(k) vulK = k; break; }
+        case 'G': lijnK = grijs(getal(a, 0)); break;
+        case 'g': vulK = grijs(getal(a, 0)); break;
+        case 'K': { const k = kleurUit(a); if(k) lijnK = k; break; }
+        case 'k': { const k = kleurUit(a); if(k) vulK = k; break; }
+        case 'SC': case 'SCN': { const k = kleurUit(a); if(k) lijnK = k; break; }
+        case 'sc': case 'scn': { const k = kleurUit(a); if(k) vulK = k; break; }
+        case 'm': nieuwSub(punt(a, 0)); break;
+        case 'l': if(sub) sub.push(punt(a, 0)); else nieuwSub(punt(a, 0)); break;
+        case 'c': if(sub) sub.push(punt(a, 2), punt(a, 4)); break;
+        case 'v': case 'y': if(sub) sub.push(punt(a, 0), punt(a, 2)); break;
+        case 'h': if(sub && start) sub.push(start); break;
+        case 're': { const x = getal(a, 0), y = getal(a, 1), w = getal(a, 2), h = getal(a, 3); nieuwSub(pas(ctm, x, y)); sub.push(pas(ctm, x + w, y), pas(ctm, x + w, y + h), pas(ctm, x, y + h), pas(ctm, x, y)); break; }
+        case 'S': case 's': vorm('lijn'); break;
+        case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': vorm('vul'); break;
+        case 'n': pad = []; sub = null; break;
+        case 'BT': tm = [1, 0, 0, 1, 0, 0]; tlm = tm; break;
+        case 'ET': tm = null; break;
+        case 'Tf': font = (bron.fonts && bron.fonts[a[0]]) || null; tfs = getal(a, 1); break;
+        case 'TL': tl = getal(a, 0); break;
+        case 'Td': if(tlm){ tlm = mul([1, 0, 0, 1, getal(a, 0), getal(a, 1)], tlm); tm = tlm; } break;
+        case 'TD': if(tlm){ tl = -getal(a, 1); tlm = mul([1, 0, 0, 1, getal(a, 0), getal(a, 1)], tlm); tm = tlm; } break;
+        case 'Tm': if(a.length >= 6){ tlm = a.slice(0, 6).map(v => typeof v === 'number' ? v : 0); tm = tlm; } break;
+        case 'T*': if(tlm){ tlm = mul([1, 0, 0, 1, 0, -tl], tlm); tm = tlm; } break;
+        case 'Tj': tekstUit([a[0]]); break;
+        case '\'': if(tlm){ tlm = mul([1, 0, 0, 1, 0, -tl], tlm); tm = tlm; } tekstUit([a[0]]); break;
+        case '"': if(tlm){ tlm = mul([1, 0, 0, 1, 0, -tl], tlm); tm = tlm; } tekstUit([a[2]]); break;
+        case 'TJ': tekstUit(Array.isArray(a[0]) ? a[0] : []); break;
+        case 'Do': { const x = bron.xobjecten && bron.xobjecten[a[0]]; if(x && x.ops && diepte < 8){ diepte++; loop(x.ops, x.bronnen || {}, mul(x.matrix || [1, 0, 0, 1, 0, 0], ctm)); diepte--; } break; }
+        default: break;
+      }
+    }
+  }
+  loop(ops, bronnen || {}, ctm0 || [1, 0, 0, 1, 0, 0]);
+  return {vormen, teksten};
+}
+
+/* De kleur van een vorm: rood is een lichtlijn, geel een armatuur of sensor, blauw een
+   vlak (stellingen, mezzanine), de rest tekent mee als grijs lijntje. */
+function kleurKlasse(k){
+  if(!k || k.length < 3) return 'overig';
+  const [r, g, b] = k;
+  if(r >= 0.75 && g <= 0.35 && b <= 0.35) return 'rood';
+  if(r >= 0.75 && g >= 0.6 && b <= 0.4) return 'geel';
+  if(b >= 0.75 && r <= 0.4) return 'blauw';
+  return 'overig';
+}
+/* Rode stukken worden lijnen: evenwijdig, binnen 3 pt van elkaar en overlappend of
+   aansluitend is dezelfde lijn (de tekening zet elke lijn dubbel, en een lijn kan uit
+   stukken bestaan). De langste bepaalt de richting. */
+function lijnenUitStukken(stukken){
+  const lijnen = [];
+  stukken.slice().sort((a, b) => b.len - a.len).forEach(s => {
+    const ux = (s.x2 - s.x1) / s.len, uy = (s.y2 - s.y1) / s.len;
+    for(const l of lijnen){
+      if(Math.abs(ux * l.ux + uy * l.uy) < 0.9994) continue;
+      const d1 = Math.abs((s.x1 - l.x1) * l.uy - (s.y1 - l.y1) * l.ux), d2 = Math.abs((s.x2 - l.x1) * l.uy - (s.y2 - l.y1) * l.ux);
+      if(d1 > WT_LIJN_AFSTAND || d2 > WT_LIJN_AFSTAND) continue;
+      const t1 = (s.x1 - l.x1) * l.ux + (s.y1 - l.y1) * l.uy, t2 = (s.x2 - l.x1) * l.ux + (s.y2 - l.y1) * l.uy;
+      const lo = Math.min(t1, t2), hi = Math.max(t1, t2);
+      if(hi < -WT_LIJN_AFSTAND || lo > l.len + WT_LIJN_AFSTAND) continue;
+      const nlo = Math.min(0, lo), nhi = Math.max(l.len, hi);
+      l.x1 += l.ux * nlo; l.y1 += l.uy * nlo; l.len = nhi - nlo; l.x2 = l.x1 + l.ux * l.len; l.y2 = l.y1 + l.uy * l.len; l.n++;
+      return;
+    }
+    lijnen.push({x1:s.x1, y1:s.y1, x2:s.x2, y2:s.y2, len:s.len, ux, uy, n:1});
+  });
+  return lijnen;
+}
+/* Gele vormen die elkaar (bijna) raken vormen een symbool: met een lange streep erin
+   is het een armatuur, anders een sensor. */
+function symbolenUitVormen(vormen){
+  const b = vormen.map(v => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    v.sub.forEach(s => s.forEach(p => { if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; }));
+    return {x0, y0, x1, y1, lang:Math.max(x1 - x0, y1 - y0)};
+  });
+  const volg = b.map((_, i) => i).sort((i, j) => b[i].x0 - b[j].x0);
+  const ouder = b.map((_, i) => i);
+  const vind = i => { while(ouder[i] !== i){ ouder[i] = ouder[ouder[i]]; i = ouder[i]; } return i; };
+  for(let q = 0; q < volg.length; q++){
+    const i = volg[q], bi = b[i];
+    for(let r = q + 1; r < volg.length; r++){
+      const j = volg[r], bj = b[j];
+      if(bj.x0 > bi.x1 + WT_SYMBOOL_GAT) break;
+      if(bj.y0 > bi.y1 + WT_SYMBOOL_GAT || bi.y0 > bj.y1 + WT_SYMBOOL_GAT) continue;
+      ouder[vind(i)] = vind(j);
+    }
+  }
+  const groepen = {};
+  b.forEach((bb, i) => { const w = vind(i); (groepen[w] = groepen[w] || []).push(bb); });
+  return Object.values(groepen).map(g => {
+    const x0 = Math.min(...g.map(s => s.x0)), x1 = Math.max(...g.map(s => s.x1)), y0 = Math.min(...g.map(s => s.y0)), y1 = Math.max(...g.map(s => s.y1));
+    const lang = Math.max(...g.map(s => s.lang));
+    return {cx:(x0 + x1) / 2, cy:(y0 + y1) / 2, w:x1 - x0, h:y1 - y0, n:g.length, lang, soort:lang >= WT_SYMBOOL_LANG ? 'module' : 'sensor'};
+  });
+}
+/* De afstand van een punt tot een lijnstuk, en waar op de lijn (t vanaf x1,y1). */
+function afstandTotLijn(l, x, y){
+  const t = (x - l.x1) * l.ux + (y - l.y1) * l.uy;
+  const tk = Math.max(0, Math.min(l.len, t));
+  const px = l.x1 + l.ux * tk, py = l.y1 + l.uy * tk;
+  return {d:Math.hypot(x - px, y - py), t, loodrecht:Math.abs((x - l.x1) * l.uy - (y - l.y1) * l.ux)};
+}
+/* Uit de vormen en teksten van de pagina: de lichtlijnen met hun symbolen en labels,
+   de vlakken, de overige lijntjes (begrensd) en wat er los bleef. */
+function werktekeningOntleden(tek){
+  const stukken = [], geel = [], vlakken = [], overig = [];
+  let overigPunten = 0, overigWeg = 0;
+  const rond = p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
+  const naarOverig = sub => { sub.forEach(s => { if(overigPunten + s.length > WT_OVERIG_MAX){ overigWeg++; return; } overig.push(s.map(rond)); overigPunten += s.length; }); };
+  tek.vormen.forEach(v => {
+    const kl = kleurKlasse(v.kleur);
+    if(kl === 'rood'){
+      const rest = [];
+      v.sub.forEach(s => {
+        for(let i = 0; i + 1 < s.length; i++){
+          const len = Math.hypot(s[i + 1][0] - s[i][0], s[i + 1][1] - s[i][1]);
+          if(len >= WT_MIN_LIJN) stukken.push({x1:s[i][0], y1:s[i][1], x2:s[i + 1][0], y2:s[i + 1][1], len});
+          else rest.push([s[i], s[i + 1]]);
+        }
+      });
+      naarOverig(rest);
+    } else if(kl === 'geel') geel.push(v);
+    else if(kl === 'blauw'){
+      v.sub.forEach(s => {
+        const dicht = s.length >= 4 && Math.hypot(s[0][0] - s[s.length - 1][0], s[0][1] - s[s.length - 1][1]) < 1;
+        if(dicht) vlakken.push(s.map(rond)); else naarOverig([s]);
+      });
+    } else naarOverig(v.sub);
+  });
+  const lijnen = lijnenUitStukken(stukken).map(l => Object.assign(l, {symbolen:[], labels:[]}));
+  const los = {symbolen:0, labels:[]};
+  symbolenUitVormen(geel).forEach(s => {
+    let beste = null;
+    lijnen.forEach(l => { const a = afstandTotLijn(l, s.cx, s.cy); if(a.loodrecht <= WT_OP_LIJN && a.t >= -WT_OP_LIJN && a.t <= l.len + WT_OP_LIJN && (!beste || a.loodrecht < beste.a.loodrecht)) beste = {l, a}; });
+    if(beste) beste.l.symbolen.push({t:beste.a.t, soort:s.soort, lang:s.lang, x:s.cx, y:s.cy});
+    else los.symbolen++;
+  });
+  const labels = [];
+  tek.teksten.forEach(t => {
+    const m = WT_LABEL.exec(t.tekst); if(!m) return;
+    const lb = {tekst:'L' + Number(m[1]), nummer:Number(m[1]), x:Math.round(t.x * 10) / 10, y:Math.round(t.y * 10) / 10};
+    labels.push(lb);
+    let beste = null;
+    lijnen.forEach(l => { const a = afstandTotLijn(l, t.x, t.y); if(a.d <= Math.max(WT_LABEL_AFSTAND, 4 * (t.grootte || 0)) && (!beste || a.d < beste.a.d)) beste = {l, a}; });
+    if(beste) beste.l.labels.push(Object.assign(lb, {eind:beste.a.t > beste.l.len / 2 ? 1 : 0}));
+    else los.labels.push(lb.tekst);
+  });
+  /* het begin van elke lijn: bij het label (het laagste nummer), anders links of boven */
+  lijnen.forEach(l => {
+    l.labels.sort((a, b) => a.nummer - b.nummer);
+    let draai = false;
+    if(l.labels.length) draai = l.labels[0].eind === 1;
+    else draai = Math.abs(l.ux) >= Math.abs(l.uy) ? l.x2 < l.x1 : l.y2 > l.y1;
+    if(draai){
+      [l.x1, l.y1, l.x2, l.y2] = [l.x2, l.y2, l.x1, l.y1]; l.ux = -l.ux; l.uy = -l.uy;
+      l.symbolen.forEach(s => { s.t = l.len - s.t; });
+      l.labels.forEach(lb => { lb.eind = 1 - lb.eind; });
+    }
+    l.symbolen.sort((a, b) => a.t - b.t);
+    l.symbolen.forEach(s => { s.t = Math.round(s.t * 10) / 10; s.lang = Math.round(s.lang * 10) / 10; s.x = Math.round(s.x * 10) / 10; s.y = Math.round(s.y * 10) / 10; });
+    ['x1', 'y1', 'x2', 'y2', 'len'].forEach(k => { l[k] = Math.round(l[k] * 10) / 10; });
+  });
+  lijnen.sort((a, b) => (a.labels[0] ? a.labels[0].nummer : 1e9) - (b.labels[0] ? b.labels[0].nummer : 1e9));
+  const alles = [];
+  lijnen.forEach(l => alles.push([l.x1, l.y1], [l.x2, l.y2]));
+  vlakken.forEach(v => v.forEach(p => alles.push(p)));
+  overig.forEach(s => s.forEach(p => alles.push(p)));
+  labels.forEach(lb => alles.push([lb.x, lb.y]));
+  const vak = alles.length ? {x0:Math.min(...alles.map(p => p[0])), y0:Math.min(...alles.map(p => p[1])), x1:Math.max(...alles.map(p => p[0])), y1:Math.max(...alles.map(p => p[1]))} : {x0:0, y0:0, x1:100, y1:100};
+  /* per nummer geteld: twee labels op een lijn (boven elkaar getekend) tellen elk hun symbolen */
+  const keer = l => Math.max(1, l.labels.length);
+  const aantallen = {lijnen:lijnen.length, labels:labels.length, modules:lijnen.reduce((s, l) => s + keer(l) * l.symbolen.filter(x => x.soort === 'module').length, 0), sensoren:lijnen.reduce((s, l) => s + keer(l) * l.symbolen.filter(x => x.soort === 'sensor').length, 0)};
+  return {lijnen, vlakken, overig, overigWeg, labels, los, vak, aantallen};
+}
+
+/* De PDF zelf lezen (pdf-lib, dat de tool al laadt voor het boek): de eerste pagina,
+   haar content streams, de fonts met hun ToUnicode-tabel en de form-XObjects. De
+   bibliotheek gaat mee als argument, zodat de proef in Node dezelfde code draait. */
+async function werktekeningLezen(bytes, L){
+  L = L || window.PDFLib;
+  const doc = await L.PDFDocument.load(bytes, {ignoreEncryption:true, updateMetadata:false});
+  const paginas = doc.getPages();
+  if(!paginas.length) throw new Error('de PDF heeft geen pagina');
+  const page = paginas[0];
+  const ctx = doc.context;
+  const lees = obj => { const o = obj instanceof L.PDFRef ? ctx.lookup(obj) : obj; return o; };
+  const streamTekst = s => {
+    const st = lees(s); if(!st) return '';
+    const raw = st instanceof L.PDFRawStream ? L.decodePDFRawStream(st).decode() : (st.getContents ? st.getContents() : null);
+    if(!raw) return '';
+    let t = ''; for(let i = 0; i < raw.length; i += 8192) t += String.fromCharCode.apply(null, raw.subarray(i, i + 8192));
+    return t;
+  };
+  const naam = n => L.PDFName.of(n);
+  let diep = 0;
+  function bronnenUit(res){
+    const uit = {fonts:{}, xobjecten:{}};
+    const r = lees(res); if(!r || !r.lookup) return uit;
+    const fonts = lees(r.get(naam('Font')));
+    if(fonts && fonts.entries) fonts.entries().forEach(([k, v]) => {
+      const f = lees(v); if(!f || !f.get) return;
+      const sub = String(f.get(naam('Subtype')) || '');
+      const tu = lees(f.get(naam('ToUnicode')));
+      uit.fonts[String(k)] = {bytes:sub === '/Type0' ? 2 : 1, tabel:tu ? cmapTabel(streamTekst(tu)) : null};
+    });
+    const xo = lees(r.get(naam('XObject')));
+    if(xo && xo.entries && diep < 8) xo.entries().forEach(([k, v]) => {
+      const x = lees(v); if(!x || !x.dict) return;
+      if(String(x.dict.get(naam('Subtype')) || '') !== '/Form') return;
+      const mat = lees(x.dict.get(naam('Matrix')));
+      const matrix = mat && mat.asArray ? mat.asArray().map(e => { const n = lees(e); return n && typeof n.asNumber === 'function' ? n.asNumber() : 0; }) : null;
+      diep++;
+      uit.xobjecten[String(k)] = {ops:pdfOpdrachten(streamTekst(x)), matrix:matrix && matrix.length === 6 ? matrix : null, bronnen:bronnenUit(x.dict.get(naam('Resources')))};
+      diep--;
+    });
+    return uit;
+  }
+  const inhoud = page.node.Contents();
+  const stromen = inhoud instanceof L.PDFArray ? inhoud.asArray() : (inhoud ? [inhoud] : []);
+  const tekst = stromen.map(streamTekst).join('\n');
+  const bronnen = bronnenUit(page.node.Resources());
+  const tek = tekeningUitOpdrachten(pdfOpdrachten(tekst), bronnen);
+  return Object.assign(tek, {breedte:page.getWidth(), hoogte:page.getHeight(), paginas:paginas.length});
+}
+
+/* Eén getekende lijn tegen een lijn van het project: de schaal op de steek van de
+   armaturen (de tool weet waar de modules liggen, de tekening waar ze getekend zijn),
+   daarmee de getekende lengte in mm, en elke getekende sensor naar de blindplaat waar
+   hij tussen zijn twee buren ligt. Klopt het aantal armaturen niet, dan is er geen
+   steek: de lengte komt dan van de lengte van het armatuursymbool, de sensoren blijven
+   waar ze stonden. */
+function plaatsingUitLijn(lijn, ob, dl){
+  const modules = ob.posities.filter(p => p.soort === 'module');
+  const cMod = modules.map(p => p.van + (p.uo ? UO_MM / 2 : p.mm / 2));
+  const tMod = dl.symbolen.filter(s => s.soort === 'module').map(s => s.t);
+  const tSens = dl.symbolen.filter(s => s.soort === 'sensor').map(s => s.t);
+  const uit = {label:dl.labels.map(l => l.tekst).join('/'), modules:tMod.length, sensoren:tSens.length, lengteMm:null, schaal:null, sensorIdx:null, verschillen:[]};
+  const mediaan = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+  let mmVan = null;
+  if(tMod.length === cMod.length && cMod.length >= 2){
+    const steek = [];
+    for(let k = 0; k + 1 < tMod.length; k++) if(tMod[k + 1] - tMod[k] > 0.5) steek.push((cMod[k + 1] - cMod[k]) / (tMod[k + 1] - tMod[k]));
+    uit.schaal = mediaan(steek);
+    mmVan = t => {
+      if(t <= tMod[0]) return cMod[0] - (tMod[0] - t) * uit.schaal;
+      if(t >= tMod[tMod.length - 1]) return cMod[cMod.length - 1] + (t - tMod[tMod.length - 1]) * uit.schaal;
+      let k = 0; while(k + 1 < tMod.length && tMod[k + 1] < t) k++;
+      return cMod[k] + (t - tMod[k]) / (tMod[k + 1] - tMod[k]) * (cMod[k + 1] - cMod[k]);
+    };
+  } else {
+    if(tMod.length !== cMod.length) uit.verschillen.push('tekening ' + tMod.length + ' armatu' + (tMod.length === 1 ? 'ur' : 'ren') + ', lijn ' + cMod.length);
+    const lang = mediaan(dl.symbolen.filter(s => s.soort === 'module').map(s => s.lang));
+    if(lang > 0) uit.schaal = (ob.uo ? UO_MM : UNIT) / lang;
+  }
+  if(uit.schaal) uit.lengteMm = Math.round(dl.len * uit.schaal);
+  const huidige = Object.keys(lijn.sensoren || {}).length;
+  if(tSens.length !== huidige) uit.verschillen.push('tekening ' + tSens.length + ' sensor' + (tSens.length === 1 ? '' : 'en') + ', lijn ' + huidige);
+  else if(mmVan && tSens.length){
+    const blind = ob.posities.filter(p => p.soort === 'blind');
+    if(blind.length){
+      const idx = [];
+      tSens.forEach(t => {
+        const mm = mmVan(t);
+        let p = blind.find(b => mm >= b.van && mm < b.van + b.mm);
+        if(!p) p = blind.slice().sort((a, b) => Math.abs(a.van + a.mm / 2 - mm) - Math.abs(b.van + b.mm / 2 - mm))[0];
+        if(!idx.includes(p.i)) idx.push(p.i);
+      });
+      if(idx.length === tSens.length) uit.sensorIdx = idx.sort((a, b) => a - b);
+      else uit.verschillen.push('twee sensoren op dezelfde blindplaat');
+    }
+  }
+  return uit;
+}
+/* De sensoren van een lijn op nieuwe blindplaten, in dezelfde volgorde als bij het
+   inladen van de lijst: de slaves om de masters heen. */
+function sensorenOpPlekken(lijn, idx){
+  const ids = Object.values(lijn.sensoren || {});
+  const slaves = ids.filter(id => (sensor(id) || {}).slave), masters = ids.filter(id => !(sensor(id) || {}).slave);
+  const volgorde = slaves.slice(0, Math.ceil(slaves.length / 2)).concat(masters, slaves.slice(Math.ceil(slaves.length / 2)));
+  const uit = {};
+  idx.forEach((i, q) => { if(volgorde[q]) uit[i] = volgorde[q]; });
+  return uit;
+}
+/* De hele tekening tegen het project: per lijn van het project de getekende lijnen met
+   haar nummers (een lijn x6 heeft er zes), de plaatsing per getekende lijn, en of die
+   plaatsingen gelijk zijn (anders wordt de lijn gesplitst). Verandert niets. */
+function werktekeningKoppelen(tek, lijnen, ruimtes){
+  const nummers = lijnNummers(lijnen, ruimtes);
+  const perNummer = {};
+  tek.lijnen.forEach((dl, di) => dl.labels.forEach(lb => { (perNummer[lb.nummer] = perNummer[lb.nummer] || []).push({dl, di}); }));
+  const gebruikt = new Set();
+  const uit = {lijnen:[], zonderLijn:[], meldingen:[]};
+  lijnen.forEach(lijn => {
+    const nr = nummers[lijn.id]; if(!nr) return;
+    const ob = lijnOpbouw(lijn);
+    const gevonden = [], ontbreekt = [];
+    for(let k = nr.van; k <= nr.tot; k++){
+      const g = perNummer[k];
+      if(g && g.length){ gebruikt.add(k); gevonden.push({nummer:k, k:k - nr.van, di:g[0].di, plaatsing:plaatsingUitLijn(lijn, ob, g[0].dl), samen:g[0].dl.labels.filter(l => l.nummer !== k).map(l => l.tekst)}); }
+      else ontbreekt.push('L' + k);
+    }
+    const sleutel = g => JSON.stringify([g.plaatsing.sensorIdx, g.plaatsing.modules, g.plaatsing.sensoren, g.plaatsing.lengteMm == null ? null : Math.round(g.plaatsing.lengteMm / 250)]);
+    const gelijk = gevonden.every(g => sleutel(g) === sleutel(gevonden[0]));
+    uit.lijnen.push({lijn, nr, gevonden, ontbreekt, splitsen:gevonden.length > 1 && !gelijk});
+  });
+  Object.keys(perNummer).map(Number).filter(n => !gebruikt.has(n)).sort((a, b) => a - b).forEach(n => uit.zonderLijn.push('L' + n));
+  return uit;
+}
+/* De koppeling toepassen op het project: de lijnen splitsen waar de tekening dat
+   vraagt, de sensoren verplaatsen, per lijn vastleggen wat de tekening zei
+   (lijn.werktekening) en de tekening zelf bewaren met per label de lijn waar hij bij
+   hoort (P.werktekening). Geeft het verslag terug. */
+function werktekeningToepassen(P, tek, naam){
+  const kop = werktekeningKoppelen(tek, P.lijnen, P.ruimtes);
+  const verslag = [], labelLijn = {};
+  const toepassen = (lijn, g, labels) => {
+    const pl = g.plaatsing;
+    if(pl.sensorIdx) lijn.sensoren = sensorenOpPlekken(lijn, pl.sensorIdx);
+    lijn.werktekening = {labels, lengteMm:pl.lengteMm, modules:pl.modules, sensoren:pl.sensoren, schaal:pl.schaal, verplaatst:!!pl.sensorIdx, verschillen:pl.verschillen, gespiegeld:false};
+  };
+  kop.lijnen.forEach(k => {
+    const {lijn, gevonden, ontbreekt} = k;
+    const ri = P.ruimtes.findIndex(r => r.id === lijn.ruimte);
+    const naamTxt = nummerTekst(k.nr) + (ri >= 0 ? ' (' + ruimteNaam(P.ruimtes[ri], ri) + ')' : '');
+    if(!gevonden.length){ verslag.push({soort:'letop', tekst:naamTxt + ': niet op de tekening (' + ontbreekt.join(', ') + ').'}); lijn.werktekening = null; return; }
+    let doelen;
+    if(k.splitsen){
+      /* een lijn met een aantal wordt losse lijnen, elk met haar eigen plaatsing */
+      const i0 = P.lijnen.indexOf(lijn);
+      const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
+      lijn.aantal = 1;
+      doelen = [lijn];
+      for(let q = 1; q < keer; q++){
+        const c = Object.assign(leegLijn(), JSON.parse(JSON.stringify(lijn)), {id:leegLijn().id});
+        c.aantal = 1; P.lijnen.splice(i0 + q, 0, c); doelen.push(c);
+      }
+      verslag.push({soort:'letop', tekst:naamTxt + ': op de tekening verschillen ' + gevonden.map(g => 'L' + g.nummer).join(', ') + ' van elkaar; de lijn is gesplitst in ' + keer + ' lijnen.'});
+      doelen.forEach((d, q) => { const g = gevonden.find(x => x.k === q); if(g){ toepassen(d, g, ['L' + g.nummer]); labelLijn[g.nummer] = {lijnId:d.id, k:0}; } else d.werktekening = null; });
+    } else {
+      doelen = [lijn];
+      toepassen(lijn, gevonden[0], gevonden.map(g => 'L' + g.nummer));
+      gevonden.forEach(g => { labelLijn[g.nummer] = {lijnId:lijn.id, k:g.k}; });
+    }
+    doelen.forEach(d => {
+      const w = d.werktekening; if(!w) return;
+      const ob = lijnOpbouw(d);
+      const delen = [];
+      if(w.lengteMm) delen.push('getekend ' + mTekst(w.lengteMm) + ' m' + (ob.lengteMm > w.lengteMm + 250 ? ' — de lijn is ' + mTekst(ob.lengteMm) + ' m, ' + mTekst(ob.lengteMm - w.lengteMm) + ' m langer dan getekend' : ''));
+      delen.push(w.modules + ' armatu' + (w.modules === 1 ? 'ur' : 'ren') + ', ' + w.sensoren + ' sensor' + (w.sensoren === 1 ? '' : 'en'));
+      if(w.verplaatst) delen.push('sensoren op positie ' + Object.keys(d.sensoren).map(Number).sort((a, b) => a - b).map(i => i + 1).join(', '));
+      if(w.verschillen.length) delen.push('wijkt af: ' + w.verschillen.join('; ') + (w.sensoren ? ' (sensoren niet verplaatst)' : ''));
+      const samen = gevonden.filter(g => g.samen.length).map(g => 'L' + g.nummer + ' ligt op dezelfde lijn als ' + g.samen.join(', '));
+      if(samen.length) delen.push(samen.join('; ') + ' (boven elkaar)');
+      if(ontbreekt.length && doelen.length === 1) delen.push('niet op de tekening: ' + ontbreekt.join(', '));
+      verslag.push({soort:w.verschillen.length || (w.lengteMm && ob.lengteMm > w.lengteMm + 250) ? 'letop' : 'goed', tekst:(doelen.length > 1 ? nummerTekst(lijnNummers(P.lijnen, P.ruimtes)[d.id]) : naamTxt) + ' (' + w.labels.join(', ') + '): ' + delen.join('; ') + '.'});
+    });
+  });
+  if(kop.zonderLijn.length) verslag.push({soort:'letop', tekst:'Op de tekening maar niet in het project: ' + kop.zonderLijn.join(', ') + '.'});
+  if(tek.los.labels.length) verslag.push({soort:'letop', tekst:'Labels zonder lijn in de buurt: ' + tek.los.labels.join(', ') + '.'});
+  if(tek.los.symbolen) verslag.push({soort:'letop', tekst:tek.los.symbolen + ' symbolen liggen niet op een lijn.'});
+  P.werktekening = {
+    naam:naam || '', vak:tek.vak, aantallen:tek.aantallen, overigWeg:tek.overigWeg || 0, los:tek.los || {symbolen:0, labels:[]},
+    lijnen:tek.lijnen.map(l => ({x1:l.x1, y1:l.y1, x2:l.x2, y2:l.y2, len:l.len,
+      labels:l.labels.map(lb => Object.assign({tekst:lb.tekst, nummer:lb.nummer}, labelLijn[lb.nummer] || {})),
+      symbolen:l.symbolen.map(s => ({t:s.t, soort:s.soort, lang:s.lang}))})),
+    vlakken:tek.vlakken, overig:tek.overig,
+  };
+  return verslag;
+}
+/* Een lijn spiegelen: de invoer aan het andere eind. Elke positie i wordt n-1-i, een
+   naad s wordt n-2-s; de tekening van de lijn zelf verandert niet. */
+function spiegelLijn(lijn, ob){
+  ob = ob || lijnOpbouw(lijn);
+  const n = ob.n; if(!n) return;
+  const keer = i => n - 1 - Number(i);
+  const sens = {}; Object.keys(lijn.sensoren || {}).forEach(i => { sens[keer(i)] = lijn.sensoren[i]; }); lijn.sensoren = sens;
+  lijn.nood = (lijn.nood || []).map(keer).filter(i => i >= 0 && i < n);
+  if(Array.isArray(lijn.armaturen)) lijn.armaturen = lijn.armaturen.map(keer).filter(i => i >= 0 && i < n);
+  const tus = {}; Object.keys(lijn.tussen || {}).forEach(s => { const t = n - 2 - Number(s); if(t >= 0) tus[t] = lijn.tussen[s]; }); lijn.tussen = tus;
+  if(lijn.werktekening) lijn.werktekening.gespiegeld = !lijn.werktekening.gespiegeld;
+}
+/* Het overzicht van de tekening: de elementen in de coördinaten van de tekening
+   (y omhoog), met het nummer van de tool bij het begin van elke lijn. Scherm (SVG) en
+   boek (PDF) tekenen dezelfde lijst. */
+function overzichtPrimitieven(wt, lijnen, ruimtes){
+  const nummers = lijnNummers(lijnen, ruimtes);
+  const items = [];
+  (wt.vlakken || []).forEach(p => items.push({soort:'vlak', punten:p}));
+  (wt.overig || []).forEach(p => items.push({soort:'overig', punten:p}));
+  (wt.lijnen || []).forEach(l => {
+    const ux = l.len ? (l.x2 - l.x1) / l.len : 1, uy = l.len ? (l.y2 - l.y1) / l.len : 0;
+    items.push({soort:'lijn', x1:l.x1, y1:l.y1, x2:l.x2, y2:l.y2});
+    l.symbolen.forEach(s => {
+      const x = l.x1 + ux * s.t, y = l.y1 + uy * s.t;
+      if(s.soort === 'module') items.push({soort:'module', x, y, ux, uy, lang:s.lang});
+      else items.push({soort:'sensor', x, y});
+    });
+    const teksten = [];
+    let gespiegeld = false;
+    l.labels.forEach(lb => {
+      const lijn = lb.lijnId ? lijnen.find(x => x.id === lb.lijnId) : null;
+      const nr = lijn && nummers[lijn.id] ? nummers[lijn.id].van + (lb.k || 0) : null;
+      if(lijn && lijn.werktekening && lijn.werktekening.gespiegeld) gespiegeld = true;
+      teksten.push({tekst:nr != null ? String(nr) : lb.tekst, bekend:nr != null});
+    });
+    if(teksten.length){
+      const bx = gespiegeld ? l.x2 + ux * 10 : l.x1 - ux * 10, by = gespiegeld ? l.y2 + uy * 10 : l.y1 - uy * 10;
+      items.push({soort:'nummer', x:bx, y:by, tekst:teksten.map(t => t.tekst).join('/'), bekend:teksten.every(t => t.bekend)});
+    }
+  });
+  const vak = wt.vak || {x0:0, y0:0, x1:100, y1:100};
+  const marge = Math.max(12, (vak.x1 - vak.x0) * 0.03);
+  return {items, vak:{x0:vak.x0 - marge, y0:vak.y0 - marge, x1:vak.x1 + marge, y1:vak.y1 + marge}};
+}
+/* Het overzicht als SVG voor het scherm. */
+function overzichtSvg(prim){
+  const {items, vak} = prim;
+  const w = vak.x1 - vak.x0, h = vak.y1 - vak.y0;
+  const e = Math.max(w, h) / 500;   /* de lijndikte en letter schalen met de tekening */
+  const X = x => (x - vak.x0).toFixed(1), Y = y => (vak.y1 - y).toFixed(1);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let s = '';
+  items.forEach(it => {
+    if(it.soort === 'vlak') s += '<polygon points="' + it.punten.map(p => X(p[0]) + ',' + Y(p[1])).join(' ') + '" fill="#EEF2F7" stroke="#C9D3E0" stroke-width="' + (0.6 * e) + '"/>';
+    else if(it.soort === 'overig') s += '<polyline points="' + it.punten.map(p => X(p[0]) + ',' + Y(p[1])).join(' ') + '" fill="none" stroke="#B8C2D0" stroke-width="' + (0.5 * e) + '"/>';
+    else if(it.soort === 'lijn') s += '<line x1="' + X(it.x1) + '" y1="' + Y(it.y1) + '" x2="' + X(it.x2) + '" y2="' + Y(it.y2) + '" stroke="#3E8EDE" stroke-width="' + (2.2 * e) + '" stroke-linecap="round"/>';
+    else if(it.soort === 'module'){ const hl = it.lang / 2; s += '<line x1="' + X(it.x - it.ux * hl) + '" y1="' + Y(it.y - it.uy * hl) + '" x2="' + X(it.x + it.ux * hl) + '" y2="' + Y(it.y + it.uy * hl) + '" stroke="#F2C94C" stroke-width="' + (4 * e) + '"/>'; }
+    else if(it.soort === 'sensor') s += '<circle cx="' + X(it.x) + '" cy="' + Y(it.y) + '" r="' + (2.6 * e) + '" fill="#26365E"/>';
+    else if(it.soort === 'nummer') s += '<circle cx="' + X(it.x) + '" cy="' + Y(it.y) + '" r="' + (8 * e) + '" fill="' + (it.bekend ? '#1E2A4A' : '#8FA0B8') + '"/><text x="' + X(it.x) + '" y="' + Y(it.y) + '" dy="' + (3 * e) + '" text-anchor="middle" font-size="' + (8.5 * e) + '" font-weight="700" fill="#fff" font-family="Nunito Sans, sans-serif">' + esc(it.tekst) + '</text>';
+  });
+  return '<svg viewBox="0 0 ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" xmlns="http://www.w3.org/2000/svg">' + s + '</svg>';
+}
+
 /* =================== STAAT ===================
    Alles van het project in één object P; elke wijziging gaat door ververs(). */
 const PROJECT_VERSIE = 1;
@@ -1083,7 +1690,7 @@ function boekBijwerken(){
 function leegProject(){
   const r = leegRuimte(), l = leegLijn();
   l.ruimte = r.id;
-  return {project:{nr:'', naam:'', inst:'', datum:vandaag()}, ruimtes:[r], lijnen:[l], actief:l.id, boek:leegBoek(), pdfVersie:0};
+  return {project:{nr:'', naam:'', inst:'', datum:vandaag()}, ruimtes:[r], lijnen:[l], actief:l.id, boek:leegBoek(), pdfVersie:0, werktekening:null};
 }
 /* --- de armaturen van het project, dezelfde regels als in het armaturenboek --- */
 function armLabel(a){ return 'Armatuur ' + a.id.replace('arm', ''); }
@@ -1127,7 +1734,8 @@ function metVersie(naam, versie){ return String(naam).replace(/\.pdf$/i, '') + '
 
 function herstelProject(bron){
   const leeg = leegProject();
-  P = {project:Object.assign(leeg.project, (bron && bron.project) || {}), ruimtes:[], lijnen:[], actief:null, boek:leeg.boek, pdfVersie:Number(bron && bron.pdfVersie) || 0};
+  P = {project:Object.assign(leeg.project, (bron && bron.project) || {}), ruimtes:[], lijnen:[], actief:null, boek:leeg.boek, pdfVersie:Number(bron && bron.pdfVersie) || 0,
+       werktekening:(bron && bron.werktekening && Array.isArray(bron.werktekening.lijnen)) ? bron.werktekening : null};
   /* het projectboek: het lichtplan zelf (uit een opgeslagen bestand altijd, uit het hoekje
      van de browser alleen als het daar in paste), de geüploade presenter-PDF's, en de
      boekvelden over de lege heen - de armaturen per slot gemergd, en sloten voorbij de
@@ -1166,6 +1774,7 @@ function herstelProject(bron){
     n.tussen = Object.assign({}, l.tussen || {});
     n.armaturen = Array.isArray(l.armaturen) ? l.armaturen.slice() : null;
     n.aantalBU = l.aantalBU == null ? null : Number(l.aantalBU);
+    n.werktekening = l.werktekening && typeof l.werktekening === 'object' ? l.werktekening : null;
     P.lijnen.push(n);
     const nr = parseInt(String(n.id).replace(/\D/g, ''), 10);
     if(nr >= volgnummer) volgnummer = nr + 1;
@@ -1181,9 +1790,14 @@ function herstelProject(bron){
    gaan mee in het bestand; het hoekje laat ze weg (zie ProjectOpslag.koppel). */
 function projectPayload(){
   const payload = {versie:PROJECT_VERSIE, project:P.project, ruimtes:P.ruimtes, lijnen:P.lijnen, actief:P.actief, pdfVersie:P.pdfVersie || 0,
-                   boek:boekBijwerken(), presenters:armEigenPresenters(Object.keys(P.boek.armaturen))};
+                   werktekening:P.werktekening || null, boek:boekBijwerken(), presenters:armEigenPresenters(Object.keys(P.boek.armaturen))};
   if(Lichtplan.pdf) payload.lichtplan = Lichtplan.pdf;
   return payload;
+}
+/* Of er al ruimtes of lijnen staan die de Excel-import zou vervangen; een werktekening
+   zonder lijnen (eerst de tekening, dan de lijst) is geen reden om te vragen. */
+function lijnenLeeg(){
+  return !P.ruimtes.some(r => (r.naam || '').trim()) && P.lijnen.every(l => !lengteMm(l) && !(l.naam || '').trim());
 }
 function projectLeeg(){
   const pr = P.project;
@@ -1191,6 +1805,7 @@ function projectLeeg(){
   if(P.ruimtes.some(r => (r.naam || '').trim())) return false;
   if(BRIEF_VELDEN.some(v => (P.boek[v.id] || '').trim()) || P.boek.lichtplan) return false;
   if(ARMATUREN.some(a => !armSlotLeeg(P.boek.armaturen[a.id]))) return false;
+  if(P.werktekening) return false;
   return P.lijnen.every(l => !lengteMm(l) && !(l.naam || '').trim());
 }
 if(OPGESLAGEN_PROJECT){
@@ -1265,7 +1880,7 @@ function ververs(){
   tekenSamenvatting();
   if(startKlaar) ProjectOpslag.gewijzigd();
 }
-function tekenAlles(){ tekenLijnlijst(); tekenLijn(); tekenSamenvatting(); }
+function tekenAlles(){ tekenLijnlijst(); tekenLijn(); tekenSamenvatting(); tekenWerktekening(); }
 
 function tekenLijnlijst(){
   const vak = $('ruimtevak'); vak.innerHTML = '';
@@ -1334,6 +1949,7 @@ function tekenLijn(){
   const kop = el('div', {class:'balk', style:'margin-bottom:10px'}, [
     el('strong', {text:lijnNaam(lijn) + (ruimteVan(lijn) ? ' — ' + ruimteVan(lijn) : '')}),
     el('span', {class:'rek'}),
+    el('button', {class:'knop klein', type:'button', text:'Spiegel', title:'De invoer aan het andere eind: nood, sensoren en tussenstukken gaan mee naar de andere kant van de lijn', onclick:() => { spiegelLijn(lijn); ververs(); tekenLijn(); }}),
     el('button', {class:'knop klein', type:'button', text:'Dupliceer', onclick:dupliceerLijn}),
     el('button', {class:'knop klein', type:'button', text:'Verwijder', onclick:verwijderLijn}),
   ]);
@@ -1364,6 +1980,13 @@ function tekenLijn(){
   vinken.appendChild(vink('Doorgelust vanuit de vorige lijn (elektro feed-out 1006390 erbij)', lijn.doorlussen, v => wijzig(() => { lijn.doorlussen = v; })));
   vinken.appendChild(vink('Minder dan 0,5 m vanaf de muur bewust toegestaan (de foutmelding negeren)', lijn.margeNegeren, v => wijzig(() => { lijn.margeNegeren = v; })));
   if(vinken.children.length) vak.appendChild(vinken);
+  if(lijn.werktekening){
+    const w = lijn.werktekening;
+    vak.appendChild(el('div', {class:'veldnoot', style:'margin-top:8px', text:'Werktekening: ' + (w.labels || []).join(', ')
+      + (w.lengteMm ? ' · getekend ' + mTekst(w.lengteMm) + ' m' : '') + ' · ' + w.modules + ' armaturen, ' + w.sensoren + ' sensoren'
+      + (w.verplaatst ? ' · de sensoren staan waar ze getekend zijn' : '') + (w.gespiegeld ? ' · gespiegeld: de invoer aan het andere eind dan het label' : '')
+      + (w.verschillen && w.verschillen.length ? ' · wijkt af: ' + w.verschillen.join('; ') : '')}));
+  }
 
   /* --- de module --- */
   const sec = el('div', {class:'sectie'}, [el('h3', {text:'LED-module'})]);
@@ -1869,15 +2492,46 @@ async function buildPdf(){
     });
     y += hoog + 6;
   }
+  /* het overzicht van de werktekening, dezelfde elementen als op het scherm (overzichtPrimitieven), passend in de breedte en de resterende hoogte */
+  function tekenOverzichtPdf(prim, x0, y0, maxW, maxH){
+    const {items, vak} = prim;
+    const w = vak.x1 - vak.x0, h = vak.y1 - vak.y0;
+    const s = Math.min(maxW / w, maxH / h);
+    const e = Math.max(w, h) / 500 * s;
+    const X = x => x0 + (x - vak.x0) * s, Y = yy => y0 + (vak.y1 - yy) * s;
+    items.forEach(it => {
+      if(it.soort === 'vlak'){
+        poly(it.punten.map(p => [X(p[0]), Y(p[1])]), '#EEF2F7');
+        for(let i = 0; i + 1 < it.punten.length; i++) line(X(it.punten[i][0]), Y(it.punten[i][1]), X(it.punten[i + 1][0]), Y(it.punten[i + 1][1]), 0.5 * e, '#C9D3E0');
+      } else if(it.soort === 'overig'){
+        for(let i = 0; i + 1 < it.punten.length; i++) line(X(it.punten[i][0]), Y(it.punten[i][1]), X(it.punten[i + 1][0]), Y(it.punten[i + 1][1]), 0.4 * e, '#B8C2D0');
+      } else if(it.soort === 'lijn') line(X(it.x1), Y(it.y1), X(it.x2), Y(it.y2), 2.2 * e, '#3E8EDE', true);
+      else if(it.soort === 'module'){ const hl = it.lang / 2; line(X(it.x - it.ux * hl), Y(it.y - it.uy * hl), X(it.x + it.ux * hl), Y(it.y + it.uy * hl), 4 * e, '#F2C94C'); }
+      else if(it.soort === 'sensor') circle(X(it.x), Y(it.y), 2.6 * e, '#26365E');
+      else if(it.soort === 'nummer'){
+        circle(X(it.x), Y(it.y), 8 * e, it.bekend ? C.hoofd : '#8FA0B8');
+        text(X(it.x), Y(it.y) - 8.5 * e * 0.55, 8.5 * e, it.tekst, {bold:true, color:C.wit, align:'center'});
+      }
+    });
+    y = y0 + h * s + 8;
+  }
   const nummers = lijnNummers(P.lijnen, P.ruimtes);
   const lijnenMetOpbouw = [].concat.apply([], lijnenPerRuimte(P.lijnen, P.ruimtes).map(r => r.lijnen)).map(lijn => ({lijn, ob:lijnOpbouw(lijn)})).filter(x => lijnTelt(x.lijn, x.ob));
   if(lijnenMetOpbouw.length){
     zetSectie('Installatieoverzicht');
     beginPage(true);
     paginaKop('Installatieoverzicht', 'PRX-Line lichtlijn  —  ' + ((P.project.naam || '').trim() || 'Projectnaam') + '  —  ' + datum + '  ·  ' + versieTxt);
+    /* de werktekening als overzicht van alle lijnen, met de nummers van dit boek (7-12-2026) */
+    const metOverzicht = !!(P.werktekening && P.werktekening.lijnen && P.werktekening.lijnen.length);
+    if(metOverzicht){
+      h2('Overzicht van de lichtlijnen' + (P.werktekening.naam ? '  —  ' + P.werktekening.naam : ''));
+      para('De werktekening zoals de tool hem las: de lichtlijnen blauw, met bij het begin van elke lijn (de kant van de invoer) het nummer uit dit boek; de armaturen geel, de sensoren als stip. De tekening heeft geen maten: de lengte van elke lijn is gemeten op de steek van de armaturen en staat op haar eigen pagina.', 8, C.grey);
+      y += 4;
+      tekenOverzichtPdf(overzichtPrimitieven(P.werktekening, P.lijnen, P.ruimtes), Mg, y, boxW, H - MB - y - 6);
+    }
     lijnenMetOpbouw.forEach((x, k) => {
       const {lijn, ob} = x;
-      if(k) { flush(); beginPage(false); }
+      if(k || metOverzicht) { flush(); beginPage(false); }
       const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
       need(40);
       const nrTxt = (lijn.naam || '').trim() ? ' (' + nummerTekst(nummers[lijn.id]).toLowerCase() + ')' : '';
@@ -2171,8 +2825,54 @@ function neemMaterialenOver(uit){
   vak.appendChild(lijst);
   if(uit.meldingen.length) vak.appendChild(el('ul', {}, uit.meldingen.map(x => el('li', {text:x}))));
   vak.appendChild(el('p', {class:'veldnoot', text:'De lengtes zijn afgeleid uit de materialen (de lijn plus 0,5 m aan beide kanten); vul de echte maat muur tot muur in. Waar sensoren, nood en tussenstukken precies zitten zegt de lijst niet: ze staan gelijk verdeeld, verschuif ze naar de tekening.'}));
+  /* een werktekening die er al was koppelt opnieuw aan de nieuwe lijnen */
+  if(P.werktekening && P.werktekening.lijnen) toonTekeningVerslag(werktekeningToepassen(P, P.werktekening, P.werktekening.naam));
   zetProjectInScherm(); ververs();
   Melding.goed(uit.lijnen.length + ' lijnen ingeladen; het verslag staat boven de ruimtes.');
+}
+/* De werktekening (PDF) inlezen en aan de lijnen koppelen: werktekeningLezen() leest de
+   pagina, werktekeningOntleden() de lijnen, symbolen en labels, werktekeningToepassen()
+   zet het in het project. Het verslag en het overzicht komen boven de ruimtes. */
+async function laadWerktekening(bytes, naam){
+  const tek = await werktekeningLezen(bytes);
+  const ont = werktekeningOntleden(tek);
+  if(!ont.lijnen.length){ Melding.fout('Geen lichtlijnen (rode lijnen) gevonden op de eerste pagina van ' + naam + '.'); return; }
+  const verslag = werktekeningToepassen(P, ont, naam);
+  toonTekeningVerslag(verslag, tek.paginas);
+  if(!P.lijnen.some(l => l.id === P.actief)) P.actief = P.lijnen[0].id;
+  ververs(); tekenAlles();
+  Melding.goed(ont.aantallen.labels + ' nummers van de werktekening gelezen; het verslag en het overzicht staan boven de ruimtes.');
+}
+function toonTekeningVerslag(verslag, paginas){
+  const vak = $('tekeningVerslag'); vak.innerHTML = ''; vak.style.display = '';
+  const a = (P.werktekening && P.werktekening.aantallen) || {};
+  vak.appendChild(el('button', {class:'sluit', type:'button', text:'\u00d7', title:'Verslag sluiten', onclick:() => { vak.style.display = 'none'; }}));
+  vak.appendChild(el('h4', {text:'Werktekening' + (P.werktekening && P.werktekening.naam ? ' ' + P.werktekening.naam : '') + ': ' + (a.lijnen || 0) + ' lijnen met ' + (a.labels || 0) + ' nummers, ' + (a.modules || 0) + ' armaturen en ' + (a.sensoren || 0) + ' sensoren'
+    + (paginas > 1 ? ' (alleen de eerste van ' + paginas + ' pagina\u2019s)' : '')}));
+  vak.appendChild(el('ul', {}, verslag.map(v => el('li', {class:v.soort === 'letop' ? 'letop' : '', text:v.tekst}))));
+  vak.appendChild(el('p', {class:'veldnoot', text:'De tool leest elke lijn vanaf haar label (L1, L2, …); ligt de invoer aan het andere eind, klik dan "Spiegel" bij die lijn. De getekende lengte is gemeten op de steek van de armaturen, want de tekening heeft geen maten, en zegt niets over de muren. Nood staat niet op de tekening en blijft waar hij stond.'}));
+}
+function tekenWerktekening(){
+  const vak = $('tekeningOverzicht'); if(!vak) return;
+  const wt = P.werktekening;
+  if(!wt || !wt.lijnen || !wt.lijnen.length){ vak.style.display = 'none'; vak.innerHTML = ''; return; }
+  vak.style.display = ''; vak.innerHTML = '';
+  const a = wt.aantallen || {};
+  vak.appendChild(el('div', {class:'balk'}, [
+    el('strong', {text:'Werktekening' + (wt.naam ? ' \u2014 ' + wt.naam : '')}),
+    el('span', {class:'veldnoot', text:(a.labels || wt.lijnen.length) + ' lijnen, ' + (a.modules || 0) + ' armaturen, ' + (a.sensoren || 0) + ' sensoren; het nummer bij het begin van elke lijn is het nummer in dit project'}),
+    el('span', {class:'rek'}),
+    el('button', {class:'knop klein', type:'button', text:'Werktekening weghalen', onclick:verwijderWerktekening}),
+  ]));
+  const tv = el('div', {class:'tekenvak overzicht'});
+  tv.innerHTML = overzichtSvg(overzichtPrimitieven(wt, P.lijnen, P.ruimtes));
+  vak.appendChild(tv);
+}
+function verwijderWerktekening(){
+  if(!confirm('De werktekening uit het project halen? De sensoren blijven staan waar ze nu staan.')) return;
+  P.werktekening = null; P.lijnen.forEach(l => { l.werktekening = null; });
+  $('tekeningVerslag').style.display = 'none';
+  ververs(); tekenAlles();
 }
 function wisAlles(){
   if(!projectLeeg() && !confirm('Alles wissen? Het project op het scherm gaat verloren (een opgeslagen bestand blijft staan).')) return;
@@ -2195,9 +2895,15 @@ function bindProject(){
       const uit = materialenUitRijen(rijen);
       if(!uit){ Melding.fout('Geen kopregel met Artikelcode en L1, L2, ... gevonden in dit bestand.'); return; }
       if(!uit.lijnen.length){ Melding.fout('Geen lijnen gevonden onder de kopregel.'); return; }
-      if(!projectLeeg() && !confirm('De ruimtes en lijnen op het scherm worden vervangen door die uit het bestand. Doorgaan?')) return;
+      if(!lijnenLeeg() && !confirm('De ruimtes en lijnen op het scherm worden vervangen door die uit het bestand. Doorgaan?')) return;
       neemMaterialenOver(uit);
     }catch(err){ console.error(err); Melding.fout('Het bestand kon niet worden gelezen: ' + (err && err.message ? err.message : err)); }
+  });
+  $('knopTekening').addEventListener('click', () => { $('tekeningBestand').value = ''; $('tekeningBestand').click(); });
+  $('tekeningBestand').addEventListener('change', async () => {
+    const f = $('tekeningBestand').files[0]; if(!f) return;
+    try{ await laadWerktekening(new Uint8Array(await f.arrayBuffer()), f.name); }
+    catch(err){ console.error(err); Melding.fout('De werktekening kon niet worden gelezen: ' + (err && err.message ? err.message : err)); }
   });
   $('llPreview').addEventListener('click', previewPdf);
   $('llPdf').addEventListener('click', exportPdf);
@@ -2252,6 +2958,34 @@ function vulDemo(){
   Object.assign(P.boek.armaturen.arm02, {aanduiding:'CODE B', name:'Dio 12W wit', code:'2002222', qty:6});
   P.boek.bestek = 'Bestek E-installaties 2026-01';
   P.boek.tekeningen = 'Tekening E-01 t/m E-04';
+  P.werktekening = demoWerktekening();
+}
+/* Een werktekening gemaakt uit de demolijnen zelf (geen bestand: de tool draait vanaf
+   schijf), zodat de overzichtspagina in de PDF-regressie meeloopt: per nummer een
+   horizontale lijn met de armaturen en sensoren op hun plek, per ruimte een vlak. */
+function demoWerktekening(){
+  const s = 0.012;   /* pt per mm */
+  const nummers = lijnNummers(P.lijnen, P.ruimtes);
+  const lijnen = [], vlakken = [];
+  let y = 300;
+  lijnenPerRuimte(P.lijnen, P.ruimtes).forEach(r => {
+    const yTop = y + 20;
+    r.lijnen.forEach(lijn => {
+      const ob = lijnOpbouw(lijn), nr = nummers[lijn.id]; if(!ob.n || !nr) return;
+      for(let k = 0; k <= nr.tot - nr.van; k++){
+        const len = Math.round(ob.lengteMm * s * 10) / 10;
+        const symbolen = ob.posities.filter(p => p.soort === 'module' || p.sensor).map(p => ({
+          t:Math.round((p.van + (p.soort === 'module' && p.uo ? UO_MM / 2 : p.mm / 2)) * s * 10) / 10, soort:p.soort === 'module' ? 'module' : 'sensor',
+          lang:Math.round((p.uo ? UO_MM : UNIT) * s * 0.9 * 10) / 10}));
+        lijnen.push({x1:40, y1:y, x2:40 + len, y2:y, len, labels:[{tekst:'L' + (nr.van + k), nummer:nr.van + k, lijnId:lijn.id, k}], symbolen});
+        y -= 40;
+      }
+    });
+    vlakken.push([[20, yTop], [720, yTop], [720, y + 20], [20, y + 20], [20, yTop]]);
+    y -= 30;
+  });
+  return {naam:'voorbeeld-werktekening.pdf', vak:{x0:20, y0:y + 20, x1:720, y1:320}, aantallen:{lijnen:lijnen.length, labels:lijnen.length, modules:0, sensoren:0},
+          overigWeg:0, los:{symbolen:0, labels:[]}, lijnen, vlakken, overig:[]};
 }
 (function start(){
   const q = new URLSearchParams(location.search);
@@ -2269,7 +3003,7 @@ function vulDemo(){
     bewaar:slaProjectOp,
     /* zonder de geüploade presenter-PDF's en het lichtplan: die zijn zo een paar MB en
        dan past het niet meer in de opslag van de browser; in het opgeslagen bestand gaan ze wel mee */
-    licht:(payload) => ({versie:payload.versie, project:payload.project, ruimtes:payload.ruimtes, lijnen:payload.lijnen, actief:payload.actief, boek:payload.boek}),
+    licht:(payload) => ({versie:payload.versie, project:payload.project, ruimtes:payload.ruimtes, lijnen:payload.lijnen, actief:payload.actief, werktekening:payload.werktekening, boek:payload.boek}),
   });
   startKlaar = true;
   if(q.get('demo') === 'pdf') setTimeout(previewPdf, 60);

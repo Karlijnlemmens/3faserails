@@ -66,6 +66,64 @@ column, and the result carries `meldingen` (unknown codes), per line `meld` (wha
 list had that the tool cannot place) and `verschillen` (list against tool).
 `neemMaterialenOver()` puts it in the project and shows the report above the rooms.
 
+**The werktekening (PDF).** The button "Werktekening (PDF) inlezen" next to it reads the
+installer's drawing — the PDF inside sales share the lines with — and places what the
+list cannot say. `werktekeningLezen(bytes)` opens the file with pdf-lib (already loaded
+for the book) and walks the first page's content streams: `pdfOpdrachten()` tokenises
+them, `tekeningUitOpdrachten()` keeps the CTM stack (`q`/`Q`/`cm`), the colours, the
+path operators, the text operators (with the font's ToUnicode table from
+`cmapTabel()` so the labels come out as text) and recurses into form XObjects, and
+gives every stroked or filled shape with its colour plus every text run with its
+position and size. `werktekeningOntleden()` turns that into the drawing's language:
+`kleurKlasse()` sorts the colours into red (the lichtlijnen), yellow (the luminaire
+symbols), blue (the racks, kept as closed outlines for the overview) and the rest (walls
+and lettering, kept for the overview up to `WT_OVERIG_MAX` points); `lijnenUitStukken()`
+merges the red segments that lie on one line (every lichtlijn is drawn twice,
+`WT_LIJN_AFSTAND` apart; shorter than `WT_MIN_LIJN` is a tick, not a line);
+`symbolenUitVormen()` clusters the yellow shapes that touch (`WT_SYMBOOL_GAT`) into one
+symbol each and calls it a module when it has a stroke of at least `WT_SYMBOOL_LANG`,
+else a sensor; every symbol goes to the line it lies on (`WT_OP_LIJN`, `afstandTotLijn()`),
+every text that matches `WT_LABEL` (L1, L17, lijn 3) to the nearest line within
+`WT_LABEL_AFSTAND`. **A line is read from its label**: the end the label sits at is the
+start (the invoer side); without a label, left or top. A line with two labels is two
+lines drawn on top of each other (L8/L9 on project 10160) and counts its symbols twice
+in `aantallen`.
+
+`werktekeningKoppelen()` matches the drawing to the project **by line number**: the
+numbers the tool gives (`lijnNummers()`) against the label numbers, so a line ×6 looks
+for L1 to L6. Per drawn line `plaatsingUitLijn()` works out where the sensors go: when
+the drawing has as many modules as the line, the module centres of both are paired, the
+scale is the median of their pitches (mm per pt, self-calibrating: the drawing has no
+scale and the last gap is often squeezed) and every sensor is mapped by linear
+interpolation between its neighbouring modules onto the blind plate that contains that
+mm (else the nearest one); `sensorenOpPlekken()` then puts the line's sensors on those
+plates in the order the import uses (slaves around the masters). The drawn length of the
+line, measured on that scale, becomes `lengteMm`. When the module count differs, or the
+sensor count, or two sensors land on one plate, the placement reports a `verschil` and
+the sensors stay where they are. Six drawn lines behind one ×6 line that place the same
+way stay one line; when they differ the line is **split** into single lines, each with
+its own placement (`werktekeningToepassen()`). That function also writes per line
+`werktekening` (`labels`, `lengteMm`, `modules`, `sensoren`, `schaal`, `verplaatst`,
+`verschillen`, `gespiegeld`), keeps the drawing in `P.werktekening` (the lines with per
+label the line id and index it belongs to, the symbols, the racks, the rest, the
+counts) and returns the report that `toonTekeningVerslag()` shows above the rooms: per
+line what was drawn and what moved, the numbers on the drawing that are not in the
+project, labels and symbols that lie on no line. `lijnMeldingen()` adds two let-ops from
+it: a line drawn more than 0,25 m shorter than the line is ("controleer de maat muur tot
+muur voor er besteld wordt" — the drawing has no dimensions, the length is read off the
+module pitch, and that is exactly the kind of difference the installer complained about)
+and a module count that differs. Nood is not on the drawing and stays where it stood.
+"Spiegel" in the line editor (`spiegelLijn()`) turns a line around — position i becomes
+n−1−i, seam s becomes n−2−s, nood, sensors, tussenstukken and free-pattern armatures
+included — for a line whose invoer is at the other end than its label. "Werktekening
+weghalen" drops the drawing and the per-line records, the sensors stay. The overview
+(`overzichtPrimitieven()` → `overzichtSvg()` on screen, `tekenOverzichtPdf()` in the
+book) draws the lines blue with the project's number at the start of each, the modules
+yellow, the sensors as dots, the racks and the rest grey; a number the project does not
+know is grey. Loading the Excel after the drawing re-couples it (`neemMaterialenOver()`),
+and the Excel import only asks before replacing when there are lines (`lijnenLeeg()`),
+not when only a drawing is loaded.
+
 **Doorlussen.** `doorlussen` is a choice on every line ("doorgelust vanuit de vorige
 lijn"): the line hangs behind the previous one. Inside sales' rule (1-12-2026): chain
 lines 1, 2 and 3 and only 2 and 3 need the elektro feed-out (`DOORLUS`, 1006390), nothing
@@ -82,7 +140,8 @@ dali, ho, or a typed `code` that wins when it is in the list — `lijnModule()`)
 `aansluiting`, `doorlussen`, `montage`, `verstelbaar`, `damwand` with `damwandType`,
 `blindplaat`, and what
 was dragged in: `nood` (position indices), `sensoren` (index → sensor id), `tussen`
-(seam index → tussenstuk id; seam i lies between position i and i+1).
+(seam index → tussenstuk id; seam i lies between position i and i+1), and `werktekening`
+(what the drawing said about this line, `null` without one — see above).
 
 **The derivation** is `lijnOpbouw(lijn)` — pure, cut out and tested by
 `tools/controleer-logica.mjs`:
@@ -166,7 +225,7 @@ buttons set a start (alles blindplaat, alleen de uiteinden, om en om, alles arma
 
 **PDF — the projectenboek.** `buildPdf()` with `pdf-huisstijl.js` (`fonts:'distrilight'`): voorblad
 (`omslag`) → Introductie (`tekenIntroductie()` from `briefing.js`: the briefing and the contact persons; without briefing only the contacts, without those no page) → Bestelgegevens (one table, group rows in between) → Onderdelen per ruimte
-→ Installatieoverzicht per line (one line per page: the drawing from `tekenLijnPdf()`,
+→ Installatieoverzicht: with a werktekening first the page "Overzicht van de lichtlijnen" (`tekenOverzichtPdf()`, the drawing with the book's numbers), then per line (one line per page: the drawing from `tekenLijnPdf()`,
 the montage and aansluiting lines, a legend, the table "Onderdelen van deze lijn" (the
 line's own `lijnArtikelen()`, ×1, with the number of identical lines in the heading) and
 the table "Draagprofielen in volgorde" with Nr, Vanaf de muur (m), Lengte (mm),
@@ -181,7 +240,7 @@ or the project date in `?demo` so the PDF regression stays stable), the preview 
 the number the next download gets.
 
 **Project save/restore** as in `bandrasters.html`: `slaProjectOp()` bakes
-`projectPayload()` (project, ruimtes, lijnen, actief, boek, the uploaded presenter PDFs from `armEigenPresenters()`, the lichtplan PDFs) into a copy of the page
+`projectPayload()` (project, ruimtes, lijnen, actief, boek, werktekening, the uploaded presenter PDFs from `armEigenPresenters()`, the lichtplan PDFs) into a copy of the page
 (`OPGESLAGEN_PROJECT`, `<base href>`), `herstelProject()` merges a payload over
 `leegLijn()` defaults, turns the first version's per-line room *names* into rooms, and merges the boek over `leegBoek()` (a project saved before December 2026 opens with an empty boek; fixture slots beyond the twelve are added to `ARMATUREN`); `ProjectOpslag.koppel()`
 gives the dirty flag, the restore bar and Ctrl+S, and keeps the browser copy light (no presenters, no lichtplan). `wisAlles()` empties everything, the uploaded presenters and the lichtplan included. `lichtlijn.html?demo` fills the
@@ -193,6 +252,7 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 - a rule (pattern, mounting, nood, sensors) → the constants at the top and `lijnOpbouw()`, `lijnArtikelen()`, `lijnMeldingen()`; the proofs in `tools/controleer-logica.mjs` ("lichtlijn")
 - the drawing on screen or in the PDF → `lijnRijen()`, then `lijnSvg()` or `tekenLijnPdf()`; the screen look (the light-blue `.tekenvak`, yellow armatures with a navy edge, grey blind plates, the profile row in units, seams and × only on hover or while dragging) is CSS in the page, in the railconfigurator's style
 - dragging → `koppelSlepen()`
+- the werktekening → the `WT_` constants, `werktekeningLezen()` (the PDF), `werktekeningOntleden()` (lines, symbols, labels), `plaatsingUitLijn()` / `werktekeningKoppelen()` / `werktekeningToepassen()` (the coupling), `overzichtPrimitieven()` (the overview); the proofs in `tools/controleer-logica.mjs` on `docs/bronnen/lichtlijn/voorbeeld-werktekening.pdf`
 - a PDF page → `buildPdf()`; the book order → `lichtlijnBoekDelen()`, `assembleFinalPdf()`
 - the projectboek step (briefing, contacts, lichtplan, fixtures) → the shared scripts (`docs/gedeeld.md`); the state → `leegBoek()`, `boekBijwerken()`
 - the side panel → `tekenSamenvatting()`; its look → `zijpaneel.css`
@@ -414,8 +474,41 @@ them in the drawing. Ten proofs, one made red on purpose. The other findings (no
 wall, a new line copying the length, no version on the book) follow in the next
 entries.
 
+**Reading the werktekening** (7-12-2026, the user: "bouw het inlezen van de
+werktekening-pdf"). The drawing of project 10160
+(`docs/bronnen/lichtlijn/voorbeeld-werktekening.pdf`) is one A2 page (1190,5 × 1683,7 pt)
+of vector strokes behind a `0.75 0 0 -0.75 0 1683.72 cm`, nothing rasterised: the
+lichtlijnen red (RGB 1,0,0), each drawn twice 1,7 pt apart; the luminaire symbols
+yellow (1, 0.831, 0), a module as seven shapes with six strokes of 34,1 pt, a sensor as
+fifteen tiny shapes of about 2 pt; the racks blue (0, 0.498, 1) as closed rectangles;
+the walls and lettering grey (0.588) outlines. The labels L1 to L17 are real text
+(`TJ` in a Type0 font with Identity-H and a ToUnicode CMap mapping 0x13–0x1C to the
+digits and 0x2F to L), not outlines — which is what makes the coupling by number
+possible. There is no scale and not one dimension. The scale comes from the module
+pitch: on L1 126,9 pt between module centres against 5 BU (7640 mm) in the list gives
+60,2 mm/pt, and with that scale every line on the drawing is about 2 m shorter than
+the list (L1: 47,363 m drawn against 49,396 m; the 22 BU lines 32,115 against
+34,116 m) — the difference the installer found on site, now caught at the desk. The
+reader finds 16 lines with 17 numbers (L8 and L9 lie on one drawn line: two rooms
+above each other), 114 modules and 46 sensors, all 17 columns of the list (L1 t/m L6
+as one line ×6 keep one placement: sensors on positions 2, 12 and 23 of 32; the 22 BU
+lines on 2 and 14), the scale 60,2 on every line, and reads L1 as the sequence
+m·s·m·m·s·m·m·m·s·m. Decisions: a line is read from its label, because the drawing
+does not say where the feed is and the installer labels at the start (Spiegel for the
+other case); a line ×n is split only when its drawn lines differ, so the list's
+grouping survives; nood is never taken from the drawing (not on it); the rest of the
+drawing is kept for the overview up to 8000 points so a saved project stays small
+(the whole `P.werktekening` of 10160 is 56 kB of JSON, nothing of it dropped: 695 grey strokes and 76 racks); and the drawn length is a let-op,
+never a correction of the length typed. Reading the PDF takes about 50 ms in Node for 1816 shapes, the analysis 15 ms. Twenty proofs on the real drawing and on a small synthetic page (tokenizer,
+CMap, colour classes, geometry of L1, counts, coupling, the applied sensors, the
+report, the let-ops, the payload round trip, Spiegel back and forth, the split when
+L3 loses a module: 11 lines and "tekening 6 armaturen, lijn 7"), six made red on
+purpose. The demo carries a synthetic drawing (`demoWerktekening()`) so the overview
+page runs in the PDF regression; the demo book stays 26 pages, because the first line
+no longer shares its page with the section header and fits.
+
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
-"extra montagekit" for a nood module is as an article, the UO modules, the new system
-itself. The contact persons, the briefing and the lichtplan of the projectenboek are not
+"extra montagekit" for a nood module is as an article, the new system itself, which end
+of a drawn line is the feed, and whether every werktekening is drawn like this one. The contact persons, the briefing and the lichtplan of the projectenboek are not
 in this book yet; they can come in through the shared scripts when the tool is built
 for the new system.
