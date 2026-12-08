@@ -798,7 +798,8 @@ with a group and the Ctrl+click after — no page errors.
 
 **The second review of choosing lines** (8-12-2026, of the commit with the fixes above;
 three reviewers — browser, logic, PDF and docs — and two refuters per finding, the
-refuters rerun once after the usage limit cut them off). Nine findings. Done: the bar
+refuters rerun once after the usage limit cut them off; the rerun voted on all nine:
+seven confirmed, two split — the two older points logged below — none refuted). Done: the bar
 above the overview still moved the drawing — `min-height:2.4em` was less than two lines
 at line-height 1,4, and six chosen names beside the buttons made three lines at 1100 px,
 so a click 1,5 px inside Lijn 8's band landed on Lijn 9 after the shift — the text is
@@ -806,7 +807,9 @@ on a row of its own now, 2,8em, short in both states and cut to four names (68 p
 1100 and 1400 px with one, two and six lines, the drawing's top the same); a group click
 on a position of the free pattern made a blind plate with a sensor or nood on another
 chosen line a module without a note — `zetArmatuur()` is skipped there and the line
-counts in the note (in the browser: Lijn 7 free with the sensor off position 1, plus
+counts in the note (one refuter: a nood module is a valid outcome, so only the sensor
+half is a defect — the nood plate is left alone all the same, because the active line's
+own click never converts such a plate and the article would change without a word) (in the browser: Lijn 7 free with the sensor off position 1, plus
 Lijn 16, the click on 1: Lijn 7 an armature, Lijn 16 still its sensor, the note); "Verder
 waar je gebleven was" kept a choice made before the restore, as the restored ids
 coincide — `herstelProject()` resets it to the active line; with only Lijn 8 gespiegeld
