@@ -69,8 +69,10 @@ list had that the tool cannot place) and `verschillen` (list against tool).
 **The werktekening (PDF).** The button "Werktekening (PDF) inlezen" next to it reads the
 installer's drawing — the PDF inside sales share the lines with — and places what the
 list cannot say. `werktekeningLezen(bytes)` opens the file with pdf-lib (already loaded
-for the book; an encrypted PDF, even one that opens without a password, is refused with
-"de PDF is beveiligd", because pdf-lib does not decrypt) and walks the first page's
+for the book; a file that is not a PDF at all — no `%PDF` in its first kilobyte — is
+refused with "dit is geen PDF-bestand" or "het bestand is leeg", a PDF pdf-lib cannot
+parse with "de PDF is beschadigd …", and an encrypted PDF, even one that opens without
+a password, with "de PDF is beveiligd", because pdf-lib does not decrypt) and walks the first page's
 content streams: `pdfOpdrachten()` tokenises them, `tekeningUitOpdrachten()` keeps the
 CTM stack (`q`/`Q`/`cm`), the colours, the path operators (`B`/`b` give a fill *and* a
 stroke shape, so a yellow-outlined white symbol still counts), the text operators (with
@@ -90,22 +92,37 @@ more, so a line drawn in three pieces with the short bridge last is still one li
 `symbolenUitVormen()` clusters the yellow shapes that touch (`WT_SYMBOOL_GAT`) into one
 symbol each and calls it a module when it has a stroke of at least `WT_SYMBOOL_LANG`,
 else a sensor; every symbol goes to the line it lies on (`WT_OP_LIJN`,
-`afstandTotLijn()`). A label is a text that matches `WT_LABEL` (L1, L17, lijn 3); a
-label set in pieces ("L" and "12" as two `Tj`s on one baseline) is glued first. It goes
-to the nearest line within `WT_LABEL_AFSTAND`. **A line is read from its label**: the
-end the label sits at is the start (the invoer side); without a label, left or top. A
-line with two labels close together is two lines drawn on top of each other (L8/L9 on
+`afstandTotLijn()`). A label is a text that matches `WT_LABEL` (L1, L17, lijn 3). Text
+set in pieces — "L" and "12" as two `Tj`s, or one glyph per `Tj` as CAD exports do — is
+glued back into words first: consecutive runs of the same size on one baseline, each
+starting within a letter width of where the previous one ends (`tekstBreedte()`, a
+per-character estimate, Helvetica-like), form one word, and **the whole word** is tested
+against `WT_LABEL`, never the first piece that happens to match: "L","1","0" is L10, and
+"HAL 12" or "HA","L","12" is no label at all, because that L ends a word. A number set
+right behind a label (within a letter width) is part of it, as it reads on paper. A label
+goes to the nearest line within `WT_LABEL_AFSTAND`. **A line is read from its label**:
+the end the label sits at is the start (the invoer side); without a label, left or top.
+A line with two labels close together is two lines drawn on top of each other (L8/L9 on
 project 10160) and counts its symbols twice in `aantallen`; two labels far apart on one
 drawn line are two lichtlijnen drawn end to end (`verlengde`), which the tool cannot
-separate — it says so in the report and moves nothing.
+separate: the symbols count once, `plaatsingUitLijn()` compares nothing and moves
+nothing, the report says "L1 en L2 zijn in elkaars verlengde als één lijn getekend
+(samen 7 armaturen en 2 sensoren)", and the flag travels with the drawing in
+`P.werktekening`, so re-coupling (Excel after the drawing, a reopened project) says the
+same.
 
 `werktekeningKoppelen()` matches the drawing to the project **by line number**: a line
 that came from the Excel carries its column labels (`lijn.labels`, L1 t/m L6 as
-`[1,…,6]`), and those win; a line made by hand takes the numbers the tool gives
-(`lijnNummers()`), so a line ×6 looks for L1 to L6. A line that does not count (no
-length yet, or a fout) is not coupled: it gets its own report line, its labels stay
-with it, and without labels the report warns that the lines after it may carry another
-number than the drawing. Per drawn line `plaatsingUitLijn()` works out where the
+`[1,…,6]`), and those win — up to the line's `aantal`: lowered to 3 by the user, L4 t/m
+L6 are "niet in het project", not silently gone. A line made by hand takes the numbers
+the tool gives (`lijnNummers()`), so a line ×6 looks for L1 to L6 — except, in a project
+that has labels, a number that is the label of another line (the copy "Dupliceer" makes
+behind L7 would be number 8, which is Hal 3 Mezz's L8): such a line is not coupled and
+the report says "niet gekoppeld: de lijn komt niet uit de lijst … en L8 hoort bij een
+andere lijn uit de lijst", because otherwise two project lines hang on one drawn line.
+A line that does not count (no length yet, or a fout) is not coupled: it gets its own
+report line, its labels stay with it, and without labels the report warns that the
+lines after it may carry another number than the drawing. Per drawn line `plaatsingUitLijn()` works out where the
 sensors go: when the drawing has as many modules as the line, the module centres of
 both are paired and the scale is the median of their pitches (mm per pt,
 self-calibrating: the drawing has no scale and the last gap is often squeezed) —
@@ -117,7 +134,10 @@ that contains that mm (else the nearest one); `sensorenOpPlekken()` then puts th
 line's sensors on those plates in the order the import uses (slaves around the masters
 — the drawing does not say which is the master, open point 33). The drawn length of the
 line, measured on that scale, becomes `lengteMm`; without a scale there is no drawn
-length (a symbol's length is not a measure). When the module count differs, the sensor
+length (a symbol's length is not a measure). The line's sensor count is the one the
+bill of materials uses (`lijnSensorPlekken()`: a key beyond the end of the line after
+shortening it, or on a nood plate, counts nowhere), and such a stale key disappears when
+the sensors are placed. When the module count differs, the sensor
 count differs, there is no pitch (one armature) or no blind plate, or two sensors land
 on one plate, the placement reports a `verschil` and the sensors stay where they are.
 Six drawn lines behind one ×6 line that place the same way (same plates, same counts,
@@ -145,10 +165,17 @@ other end than its label. "Werktekening weghalen" drops the drawing and the per-
 records, the sensors stay. The overview (`overzichtPrimitieven()` → `overzichtSvg()`
 on screen, `tekenOverzichtPdf()` in the book) draws the lines blue with the project's
 number at the start of each, the modules yellow, the sensors as dots, the racks and the
-rest grey; a number the project does not know is grey. Loading the Excel after the
+rest grey; a number the project does not know is grey, and so is a label whose place in
+the list lies beyond the line's `aantal` (lowered after the coupling), so no number
+stands at two lines. `ververs()` redraws the overview with the rest of the screen (3 ms
+on 10160: 955 items, 125 kB of SVG), so Spiegel, Verwijder, Dupliceer, a changed aantal
+or ruimte show at once and screen and book agree. Loading the Excel after the
 drawing re-couples it (`neemMaterialenOver()`), and the Excel import only asks before
 replacing when there are lines (`lijnenLeeg()`), not when only a drawing is loaded.
-"Dupliceer" clears the copy's labels and drawing record: a copy is a new line.
+"Dupliceer" clears the copy's labels and drawing record: a copy is a new line. The two
+report boxes (Excel, werktekening) are emptied and closed at start and on "Alles wissen"
+(`verbergVerslagen()`): a saved project file is the page as it stood, so the report of
+that moment sat in it with a dead ×, and after wiping it stood above an empty project.
 
 **Doorlussen.** `doorlussen` is a choice on every line ("doorgelust vanuit de vorige
 lijn"): the line hangs behind the previous one. Inside sales' rule (1-12-2026): chain
@@ -279,7 +306,7 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 - a rule (pattern, mounting, nood, sensors) → the constants at the top and `lijnOpbouw()`, `lijnArtikelen()`, `lijnMeldingen()`; the proofs in `tools/controleer-logica.mjs` ("lichtlijn")
 - the drawing on screen or in the PDF → `lijnRijen()`, then `lijnSvg()` or `tekenLijnPdf()`; the screen look (the light-blue `.tekenvak`, yellow armatures with a navy edge, grey blind plates, the profile row in units, seams and × only on hover or while dragging) is CSS in the page, in the railconfigurator's style
 - dragging → `koppelSlepen()`
-- the werktekening → the `WT_` constants, `werktekeningLezen()` (the PDF), `werktekeningOntleden()` (lines, symbols, labels), `plaatsingUitLijn()` / `werktekeningKoppelen()` / `werktekeningToepassen()` (the coupling), `overzichtPrimitieven()` (the overview); the proofs in `tools/controleer-logica.mjs` on `docs/bronnen/lichtlijn/voorbeeld-werktekening.pdf`, on synthetic content streams and pdf-lib pages, and on `tools/proef-beveiligd.pdf` (a one-page PDF encrypted with an owner password, for the "beveiligd" message)
+- the werktekening → the `WT_` constants, `werktekeningLezen()` (the PDF), `werktekeningOntleden()` (lines, symbols, labels; `tekstBreedte()` for the label pieces), `plaatsingUitLijn()` / `lijnSensorPlekken()` / `werktekeningKoppelen()` / `werktekeningToepassen()` (the coupling), `overzichtPrimitieven()` (the overview), `verbergVerslagen()` (the report boxes); the proofs in `tools/controleer-logica.mjs` on `docs/bronnen/lichtlijn/voorbeeld-werktekening.pdf`, on synthetic content streams and pdf-lib pages, and on `tools/proef-beveiligd.pdf` (a one-page PDF encrypted with an owner password, for the "beveiligd" message)
 - a PDF page → `buildPdf()`; the book order → `lichtlijnBoekDelen()`, `assembleFinalPdf()`
 - the projectboek step (briefing, contacts, lichtplan, fixtures) → the shared scripts (`docs/gedeeld.md`); the state → `leegBoek()`, `boekBijwerken()`
 - the side panel → `tekenSamenvatting()`; its look → `zijpaneel.css`
@@ -567,6 +594,42 @@ one made red on purpose (ten rules broken one by one). Two things the review rai
 for the user: the Excel workbook of 10160 names the installer and the street in two
 cells (committed in `0893748`; the history is not rewritten), and which drawn sensor is
 the master is the tool's assumption (open point 33).
+
+**The second review** (7-12-2026, same day, "probeer het opnieuw" after a usage limit
+cut the first attempt short). Three readers again — the screen and the PDF in a browser,
+the geometry fixes, the coupling fixes — and this time the adversarial verification ran
+out of limit too, so every claim was reproduced by hand with the reviewers' own scripts
+before anything changed. Fourteen findings held: (1) the label gluing of the first
+review stopped at the first piece that matched, so labels set one glyph per `Tj` — the
+way CAD exports write text — came out truncated: "L","1","0" read L10 as L1, L10 t/m L17
+all became L1, and that L1 coupled project line 1 to the wrong drawn line (wrong sensor
+positions, wrong drawn length); worse, "HAL 12" per glyph became a false L1 and
+"HA","L","12" a false L12 near a line. The gluing now builds the whole word and tests
+that (`tekstBreedte()` estimates the advance per character; a tenth of a point behind
+"L1" a "2" belongs to it). (2) A `verlengde` line counted its symbols once per label
+(12 armaturen and 4 sensoren in the bar for 6 and 2 drawn), (3) nothing stopped
+`plaatsingUitLijn()` from moving sensors onto such a line when the counts happened to
+match, and (4) the flag was not kept in `P.werktekening`, so re-coupling said "boven
+elkaar" and called the line "goed". (5) A line without labels in a project from the
+list (the copy "Dupliceer" makes, a line added by hand) fell back on the tool's number,
+which was another line's label: on 10160 the copy behind L7 took number 8 and the
+drawn L8 got two project lines, the copy with Hal 3 Mezz's sensors. (6) Labels beyond
+a lowered `aantal` (L1 t/m L6 on a line set to 3) vanished without a word, and (7) in
+the overview the number ran past the line's range, so "4" stood at the drawn L4 and at
+the real line 4. (8) `ververs()` did not redraw the overview: after Spiegel the numbers
+stayed at the label end (y 855,1 instead of 48,4), after Verwijder the removed line kept
+its numbers, while the book computed fresh. (9) A saved project file carried both
+report boxes with a dead ×, and (10) "Alles wissen" left them standing above an empty
+project. (11) A stale sensor key beyond the end of a shortened line counted in the
+comparison (3 against 2 drawn), so the sensors were not placed. (12) A file that is not a
+PDF got pdf-lib's "Failed to parse PDF document … No PDF header found". (13) Three texts
+still said "1 armaturen", "1 sensoren", "sensoren op positie 4". Fifteen proofs added,
+sixteen breaks made on purpose, each red. Measured: redrawing the overview in
+`ververs()` costs 3,1 ms on 10160 (955 items, 125 kB of SVG), the whole `ververs()`
+4,7 ms, typing 22 characters in the project name 303 ms in Playwright. Not changed: two
+collinear touching lines stay one drawn line (the first review's decision); a hand-made
+line *behind* the list (number 18 on 10160) still falls back on its number, because
+that number is nobody's label.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the new system itself, which end
