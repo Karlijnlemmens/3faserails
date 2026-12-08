@@ -1790,7 +1790,7 @@ function is(wat, gekregen, verwacht){
   const armRij = readFileSync(join(root, 'armatuur-rij.js'), 'utf8');
   const m = await laadUit('lichtlijn.html',
     ['PROJECT_VERSIE', 'vandaag', 'ruimteNummer', 'leegRuimte', 'volgnummer', 'leegLijn', 'lengteMm', 'ARMATUREN', 'leegArmSlot', 'leegBoek', 'boekBijwerken',
-     'leegProject', 'P', 'herstelProject', 'projectPayload', 'projectLeeg', 'lijnenLeeg', 'totaalArmaturen'],
+     'leegProject', 'P', 'herstelProject', 'projectPayload', 'projectLeeg', 'lijnenLeeg', 'totaalArmaturen', 'SELECTIE'],
     snijUit(armRij, 'armSlotLeeg') + '\n' + snijUit(armRij, 'armAccessoires') + '\n' + snijUit(armRij, 'specialPresenterId') + '\n' + snijUit(armRij, 'armEigenPresenters') + '\n'
     + snijUit(readFileSync(join(root, 'briefing.js'), 'utf8'), 'BRIEF_VELDEN') + '\n'
     + 'const Lichtplan = {zetPdf(){}, get pdf(){ return null; }}; const window = {};');
@@ -1822,6 +1822,10 @@ function is(wat, gekregen, verwacht){
   is('de werktekening gaat mee in het project: in de payload en terug, per lijn ook (en zonder lijnen is het geen werktekening)',
     [m.P.werktekening.naam, m.P.werktekening.lijnen.length, m.P.lijnen[0].werktekening.gespiegeld, m.projectPayload().werktekening.naam, (m.herstelProject({werktekening:{naam:'kapot'}}), m.P.werktekening)],
     ['w.pdf', 1, true, 'w.pdf', null]);
+  m.SELECTIE.add('l1'); m.SELECTIE.add('l2');
+  m.herstelProject({lijnen:[{id:'l1', ruimte:'r1'}, {id:'l2', ruimte:'r1'}], ruimtes:[{id:'r1', naam:'A'}], actief:'l2'});
+  is('review 8-12-2026: een hersteld project ("Verder waar je gebleven was", of een bestand) begint met de keuze op de actieve lijn alleen - de id\'s van het bestand vielen samen met wat ervoor gekozen was, en de editor bewerkte stilletjes een groep',
+    [[...m.SELECTIE], m.P.actief, m.P.lijnen.map(l => l.id)], [['l2'], 'l2', ['l1', 'l2']]);
   is('lijnenLeeg: alleen een werktekening is nog geen lijn (de Excel-import vraagt dan niet), een lijn met lengte of een ruimtenaam wel',
     [(m.herstelProject({werktekening:{naam:'w.pdf', vak:{x0:0, y0:0, x1:1, y1:1}, lijnen:[{x1:0, y1:0, x2:1, y2:0, len:1, labels:[], symbolen:[]}]}}), m.lijnenLeeg()),
      (m.herstelProject({lijnen:[{id:'l1', ruimte:'r1', lengte:'20'}], ruimtes:[{id:'r1', naam:''}]}), m.lijnenLeeg()),
@@ -3739,6 +3743,19 @@ function is(wat, gekregen, verwacht){
   is('"erbij" is erbij (review 8-12-2026: de knop verving de keuze): 7 en 16 t/m 17 gekozen, 1 t/m 6 erbij, dan zijn zelfde (10 t/m 15) erbij - alle vier gekozen, niets verdwenen', [zErbij, gekozenNrs()], [2, [1, 2, 5, 6]]);
   /* de handtekening gaat over wat de lijn is, niet over kale velden die de editor achterlaat */
   const op7 = m.lijnOpbouw(S7);
+  /* op een verse kopie van Lijn 7 uit het werkboek (patroon half, sensoren op 1 en 13): de proeven hierboven veranderen S7 zelf */
+  const V7 = JSON.parse(JSON.stringify(M.lijnen[1].lijn)), opV7 = m.lijnOpbouw(V7), htV7 = JSON.parse(ht(V7));
+  const k1 = Object.keys(V7.sensoren).map(Number).sort((a, b) => a - b)[0], s1 = V7.sensoren[k1], anderS = s1 === 'BM' ? 'ED' : 'BM';
+  const j = opV7.posities.find(p => p.soort === 'blind' && !p.sensor && !p.nood && p.i > k1).i;
+  const sensOp = (van, naar) => { const o = Object.assign({}, V7.sensoren); delete o[van]; o[naar] = s1; return o; };
+  const codes = l => JSON.stringify(m.lijnArtikelen(l).map(a => a.code + 'x' + a.aantal));
+  is('de handtekening kent ook de tussenstukken, de sensoren en de blindplaat, en eindigt op de artikellijst (review 8-12-2026: daar was geen proef van). Lijn 7 (10160): een middenvoeding op naad 2 staat als "2:midden" in het deel van de tussenstukken; de sensor ' + s1 + ' van positie ' + k1 + ' op positie ' + j + ' is een andere lijn met dezelfde artikelen; ' + anderS + ' op dezelfde positie is een andere lijn; aluminium tegen kunststof ook',
+    [htV7[4], JSON.parse(ht(kopieMet(V7, {tussen:{2:'midden'}})))[4], ht(kopieMet(V7, {tussen:{2:'midden'}})) === ht(V7),
+     ht(kopieMet(V7, {sensoren:sensOp(k1, j)})) === ht(V7), codes(kopieMet(V7, {sensoren:sensOp(k1, j)})) === codes(V7),
+     ht(kopieMet(V7, {sensoren:Object.assign({}, V7.sensoren, {[k1]:anderS})})) === ht(V7),
+     ht(kopieMet(V7, {blindplaat:'aluminium'})) === ht(kopieMet(V7, {blindplaat:'kunststof'})),
+     htV7[htV7.length - 1].join(' ') === m.lijnArtikelen(V7, opV7).map(a => a.code + '\u00d7' + a.aantal).sort().join(' '), htV7[htV7.length - 1].length > 3],
+    [[], ['2:midden'], false, false, true, false, false, true, true]);
   is('zelfde lijn, zoals het uitpakt: een lijst armaturen uit een eerder "zelf vormgeven" telt niet bij een vast patroon, een nood voorbij het eind niet, verstelbaar niet aan staalkabels en de damwandhaak niet bij opbouw (de velden staan dan niet in de editor); Lijn 7 hangt aan kettingen, daar telt verstelbaar wel; een vrij patroon met dezelfde opbouw is een ander patroon',
     [ht(kopieMet(S7, {armaturen:[0, 3, 5], aantalBU:7})) === ht(S7), ht(kopieMet(S7, {nood:[99]})) === ht(S7),
      ht(kopieMet(S7, {montage:'staal2', verstelbaar:true})) === ht(kopieMet(S7, {montage:'staal2', verstelbaar:false})), ht(kopieMet(S7, {montage:'opbouw', damwand:true})) === ht(kopieMet(S7, {montage:'opbouw', damwand:false})),
@@ -3785,9 +3802,17 @@ function is(wat, gekregen, verwacht){
   m.spiegelLijn(PW.lijnen[2]);
   const nrs89 = primS.items.filter(i => i.soort === 'nummer' && (i.tekst === '8' || i.tekst === '9'));
   is('8 en 9 op één getekende lijn, alleen 8 gespiegeld: elk zijn nummer aan zijn eigen invoerkant (9 bij het begin, 8 bij het eind) in plaats van één "8/9"; ongespiegeld weer "8/9"',
-    [nrs89.map(i => i.tekst + '@' + (Math.abs(i.x - (get89.x1 - 10)) < 1e-6 ? 'begin' : Math.abs(i.x - (get89.x2 + 10)) < 1e-6 ? 'eind' : '?')).sort().join(' '), primS.items.filter(i => i.soort === 'nummer' && i.tekst === '8/9').length,
+    [nrs89.map(i => i.tekst + '@' + (Math.abs(i.x - (get89.x1 - 10 + (i.verschoven || 0))) < 1e-6 ? 'begin' : Math.abs(i.x - (get89.x2 + 10 - (i.verschoven || 0))) < 1e-6 ? 'eind' : '?')).sort().join(' '), primS.items.filter(i => i.soort === 'nummer' && i.tekst === '8/9').length,
      m.overzichtPrimitieven(PW.werktekening, PW.lijnen, PW.ruimtes).items.filter(i => i.soort === 'nummer' && i.tekst === '8/9').length],
     ['8@eind 9@begin', 0, 1]);
+  /* het eind van lijn 8/9 (x2 = 575) en het begin van lijn 17 (x1 = 605) liggen 30 uit
+     elkaar; de schijven (r = 8e, e = 2,46) stonden op x2 + 10 en x1 − 10, 10 uit elkaar */
+  const nr8 = primS.items.find(i => i.soort === 'nummer' && i.tekst === '8'), nr17 = primS.items.find(i => i.soort === 'nummer' && i.tekst === '17'), l17 = PW.werktekening.lijnen[15];
+  const vrijS = 17 * primS.e, afstand = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  is('review 8-12-2026: met alleen 8 gespiegeld lag de schijf "8" (eind van lijn 8/9) onder de later getekende "17" (begin van lijn 17): de uiteinden liggen 30 uit elkaar, de schijven stonden 9,7 uit elkaar en zijn 2r = 16e ≈ 39 breed. Nu schuiven beide langs hun eigen lijn naar binnen tot ze 2r + e vrij liggen, elk evenveel en elk op zijn eigen lijn; ongespiegeld schuift op 10160 geen enkel nummer',
+    [afstand({x:get89.x2 + 10, y:get89.y2}, {x:l17.x1 - 10, y:l17.y1}) < 16 * primS.e, afstand(nr8, nr17) >= vrijS - 1e-6, afstand(nr8, nr17) < vrijS + primS.e, afr(nr8.verschoven) === afr(nr17.verschoven), nr8.verschoven > 0 && nr8.verschoven <= 16 * primS.e,
+     nr8.x < get89.x2 + 10, afr(nr8.y) === afr(get89.y2), nr17.x > l17.x1 - 10, afr(nr17.y) === afr(l17.y1), afr(primS.e), primK.items.filter(i => i.soort === 'nummer' && i.verschoven).length],
+    [true, true, true, true, true, true, true, true, true, 2.5, 0]);
   const wtLos = JSON.parse(JSON.stringify(PW.werktekening)); wtLos.lijnen[0].labels.forEach(lb => { lb.lijnId = null; });
   const primLos = m.overzichtPrimitieven(wtLos, PW.lijnen, PW.ruimtes, {selectie:sel7, actief:PW.lijnen[1].id});
   const losLijn = primLos.items.filter(i => i.soort === 'lijn')[0], losNr = primLos.items.find(i => i.soort === 'nummer');
@@ -3801,14 +3826,15 @@ function is(wat, gekregen, verwacht){
   const opLijn7 = prim => { const li = prim.items.filter(i => i.soort === 'lijn').find(i => nrVan(i) === 2); const dx = li.x2 - li.x1, dy = li.y2 - li.y1, len = Math.hypot(dx, dy);
     const erop = prim.items.filter(i => (i.soort === 'sensor' || i.soort === 'nummer') && Math.abs((i.x - li.x1) * dy - (i.y - li.y1) * dx) / len < 1e-6);
     const t = i => r1(((i.x - li.x1) * dx + (i.y - li.y1) * dy) / len);
-    return {len, sensoren:erop.filter(i => i.soort === 'sensor').map(t).sort((a, b) => a - b), nummer:erop.filter(i => i.soort === 'nummer').map(t)}; };
+    return {len, sensoren:erop.filter(i => i.soort === 'sensor').map(t).sort((a, b) => a - b), nummer:erop.filter(i => i.soort === 'nummer').map(t), verschoven:erop.filter(i => i.soort === 'nummer').map(i => i.verschoven || 0)}; };
   const voor = opLijn7(primK), ob7 = m.lijnOpbouw(PW.lijnen[1]);
   m.spiegelLijn(PW.lijnen[1]);
   const na = opLijn7(m.overzichtPrimitieven(PW.werktekening, PW.lijnen, PW.ruimtes));
   const naVerwacht = Object.keys(PW.lijnen[1].sensoren).map(Number).map(j => { const p = ob7.posities[j]; return r1(voor.len - (p.van + p.mm / 2) / ob7.lengteMm * voor.len); }).sort((a, b) => a - b);
   m.spiegelLijn(PW.lijnen[1]);
-  is('gespiegeld in het overzicht: de twee sensoren van Lijn 7 (positie 1 en 13, nu 14 en 2) blijven op dezelfde getekende plek, het nummer gaat van −10 naar len + 10',
-    [voor.sensoren.length, Object.keys(PW.lijnen[1].sensoren).join(','), na.sensoren, naVerwacht, voor.nummer, na.nummer], [2, '1,13', voor.sensoren, voor.sensoren, [-10], [r1(voor.len + 10)]]);
+  is('gespiegeld in het overzicht: de twee sensoren van Lijn 7 (positie 1 en 13, nu 14 en 2) blijven op dezelfde getekende plek, het nummer gaat van −10 naar len + 10 - en vandaar 2r + e vrij van het nummer van Lijn 16 dat daar in de rij begint, langs de eigen lijn naar binnen (review 8-12-2026)',
+    [voor.sensoren.length, Object.keys(PW.lijnen[1].sensoren).join(','), na.sensoren, naVerwacht, voor.nummer, voor.verschoven, na.nummer, na.verschoven[0] > 0 && na.verschoven[0] <= 16 * primK.e],
+    [2, '1,13', voor.sensoren, voor.sensoren, [-10], [0], [r1(voor.len + 10 - na.verschoven[0])], true]);
   const svgK = m.overzichtSvg(primK);
   is('de SVG: 17 kliklijnen (14e, op de plek van de eigen kliklijn: die van Lijn 8 naast de getekende lijn) met de naam van de lijn, als laatste getekend; onder de 3 gekozen getekende lijnen een band, de actieve donkerder; hun nummers oranje',
     [(svgK.match(/class="hit" data-lijn="/g) || []).length, (svgK.match(new RegExp('class="hit" data-lijn="[^"]*" x1="[^"]*" y1="[^"]*" x2="[^"]*" y2="[^"]*" stroke-width="' + (14 * eK) + '"', 'g')) || []).length,
@@ -3828,10 +3854,16 @@ function is(wat, gekregen, verwacht){
      llBron.includes("tekenOverzichtPdf(overzichtPrimitieven(P.werktekening, P.lijnen, P.ruimtes), "),
      /function tekenOverzichtPdf\([^)]*\)\{[\s\S]{0,4000}it\.soort === 'plaat'/.test(llBron)],
     [true, true, true, true, true, true, true, true, true, true]);
+  /* na de tweede review (8-12-2026) */
+  is('na de tweede review: de tekst van de balk op een eigen volle regel van twee regels hoog, hoogstens vier namen; de positieklik laat op een andere gekozen lijn een blindplaat met sensor of nood staan (de klik op de actieve lijn is daar "weg", nooit "wissel"); een hersteld project begint met de keuze op de actieve lijn; de nummers schuiven bij een botsing langs hun eigen lijn naar binnen, hoogstens 2r',
+    [llBron.includes("style:'flex:1 1 100%; min-height:2.8em; margin-top:0'"), llBron.includes("namen.length > 4 ? namen.slice(0, 4).join(', ') + ' en ' + (namen.length - 4) + ' meer'"),
+     /function herstelProject\([^)]*\)\{[\s\S]{0,6000}SELECTIE = new Set\(\[P\.actief\]\);\n\}/.test(llBron),
+     llBron.includes("const nrs = items.filter(it => it.soort === 'nummer'), r = 8 * e, vrij = 2 * r + e;"), llBron.includes("const t = Math.min((vrij - d) / 2, 2 * r - (N.verschoven || 0));")],
+    [true, true, true, true, true]);
   /* na de review (8-12-2026) */
   is('na de review: Verwijder en Ruimte verwijderen maken de keuze weer één lijn; de × en de positieklik gaan per lijn door opAlle (met de melding); de kop van de editor gaat mee met aantal, lengte en modulecode; de klik in het overzicht neemt de dichtstbijzijnde kliklijn; de tekenaars nemen de maat e van de primitieven; de legenda kent het tussenstuk; Ctrl+Enter kiest erbij en de focus blijft op de tab',
     [/function verwijderLijn\(\)\{[\s\S]{0,400}SELECTIE = new Set\(\[P\.actief\]\);/.test(llBron), /function verwijderRuimte\([^)]*\)\{[\s\S]{0,800}SELECTIE = new Set\(\[P\.actief\]\);/.test(llBron),
-     llBron.includes("opAlle((l, obL) => l === lijn ? true : verwijderBlindplaat(l, obL, i));"), llBron.includes("if(wat === 'wissel') return zetArmatuur(l, obL, i, armatuur);"),
+     llBron.includes("opAlle((l, obL) => l === lijn ? true : verwijderBlindplaat(l, obL, i));"), llBron.includes("if(wat === 'wissel') return !(l !== lijn && (p.sensor || p.nood)) && zetArmatuur(l, obL, i, armatuur);"),
      (llBron.match(/vernieuwKop\(\)/g) || []).length, llBron.includes("const ax = i.hx1 == null ? i.x1 : i.hx1"),
      llBron.includes("const e = prim.e || Math.max(w, h) / 500;"), llBron.includes("const e = (prim.e || Math.max(w, h) / 500) * s;"),
      llBron.includes('<i class="tussen"></i> tussenstuk'), llBron.includes("onkeydown:e => { if((e.key === 'Enter' || e.key === ' ') && (e.ctrlKey || e.metaKey || e.shiftKey)){ e.preventDefault(); selecteer(l.id, true); tekenAlles(); } }"),

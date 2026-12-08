@@ -198,8 +198,9 @@ note. The choice (`SELECTIE`, `geselecteerdeLijnen()`, `selecteer()`,
 `selecteerZelfde()`) is not part of the project and is not saved; `geselecteerdeLijnen()`
 drops the ids of lines that no longer exist, and the whole choice when it does not hold
 the active line, so "+ Lijn", Dupliceer, Verwijder and "Ruimte verwijderen" (those two
-reset it themselves), an import or a reopened project bring it back to one line, and the
-last chosen line cannot be taken off. With more than one line chosen the line editor
+reset it themselves), an import or a reopened project bring it back to one line
+(`herstelProject()` resets it itself: the ids of a restored project can coincide with
+what was chosen before it), and the last chosen line cannot be taken off. With more than one line chosen the line editor
 says so in its header ("+ Lijn 16 t/m 17 — een wijziging hier geldt voor alle 2 gekozen
 lijnen", with "Alleen deze lijn" to let go; the header follows a changed aantal, length
 or module code through `vernieuwKop()`, because those change the numbers without
@@ -210,8 +211,9 @@ the same position, a blind plate or tussenstuk to the same seam, the × on a bli
 — `verwijderBlindplaat()`, only where that line has a blind plate there, so an armature
 of a line with another pattern stays — and a click on a position of the free pattern —
 `zetArmatuur()`: what the active line becomes there, armature or blind plate, the others
-become too; on each line where its own layout allows it, with a note counting the lines
-where it could not). The name, the room and the aantal are the active line's alone, and
+become too; on each line where its own layout allows it — a blind plate with a sensor or
+a nood on another chosen line stays, as the active line's own click would be "weg" there,
+never "wissel" — with a note counting the lines where it could not). The name, the room and the aantal are the active line's alone, and
 each field says so when more lines are chosen: they are what tells lines apart, the same
 things the signature leaves out; Dupliceer and Verwijder act on the active line only.
 The overview shows the lines as they are in the project, so the change stands there at
@@ -227,15 +229,25 @@ side, so their plates do not touch, each with its own click line: an invisible 1
 stroke drawn last, for the pair laid 7e to its own side so that the two touch at the
 drawn line and do not overlap, and the click handler takes the nearest click line (so
 the hover title and the click agree); their numbers sit together at the start ("8/9"),
-or one at each end when only one of the two is gespiegeld. One measure `e` (the drawn
-box with its margin, /500) is computed in `overzichtPrimitieven()` and handed to
+or one at each end when only one of the two is gespiegeld. A number disc (r = 8e) stands
+10 units before its line's feed end; two discs that would lie over each other (the end
+of a gespiegeld Lijn 8 against the start of Lijn 17, drawn in one row 30 units apart,
+their discs 9,7 apart and 39 wide) slide along their own line inward until they are
+2r + e apart, each the same distance and at most 2r, so a disc stays at its own line's
+end and both numbers read, on screen and in the PDF; a disc with free room does not
+move (on 10160 none does until a line is gespiegeld). One measure `e` (the drawn box
+with its margin, /500) is computed in `overzichtPrimitieven()` and handed to
 `overzichtSvg()` and `tekenOverzichtPdf()`. A chosen line gets an orange band under it
 (`.wthalo`, darker for the active line), its number turns orange, and its tab in the
 list is marked; after a click in the list the focus stays on the active tab (without
-scrolling), and the bar above the overview keeps its height when the choice grows, so
-the drawing does not jump. The PDF page draws the same primitives without the choice.
-Measured on 10160: `tekenWerktekening()` 4,5 ms (1344 items, 160 kB of SVG),
-`ververs()` 4,8 ms.
+scrolling). The bar above the overview keeps its height whatever is chosen, so the
+drawing does not move under the next click: its text stands on a row of its own, two
+lines high at least (11,5 px × 1,4 × 2 = 32 px), both texts are short, and the chosen
+names are cut to four plus "en N meer" — measured at 1100 and 1400 px with one, two and
+six chosen lines with long names: the bar 68 px and the drawing's top the same every
+time. The PDF page draws the same primitives without the choice. Measured on 10160:
+`tekenWerktekening()` 4,5 ms (1344 items, 160 kB of SVG as the string `overzichtSvg()`
+builds), `ververs()` 4,8 ms.
 
 **Doorlussen.** `doorlussen` is a choice on every line ("doorgelust vanuit de vorige
 lijn"): the line hangs behind the previous one. Inside sales' rule (1-12-2026): chain
@@ -366,7 +378,7 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 - a rule (pattern, mounting, nood, sensors) → the constants at the top and `lijnOpbouw()`, `lijnArtikelen()`, `lijnMeldingen()`; the proofs in `tools/controleer-logica.mjs` ("lichtlijn")
 - the drawing on screen or in the PDF → `lijnRijen()`, then `lijnSvg()` or `tekenLijnPdf()`; the screen look (the light-blue `.tekenvak`, yellow armatures with a navy edge, grey blind plates, the profile row in units, seams and × only on hover or while dragging) is CSS in the page, in the railconfigurator's style
 - dragging → `koppelSlepen()`
-- choosing lines and editing them together → `SELECTIE`, `geselecteerdeLijnen()`, `selecteer()`, `lijnHandtekening()`, `selecteerZelfde()`; `pasToe` and `vernieuwKop()` in `tekenLijn()`, `opAlle` in `koppelSlepen()` with `verwijderBlindplaat()` and `zetArmatuur()`, the click handler in `tekenWerktekening()`; the proofs in `tools/controleer-logica.mjs` ("lijnen kiezen en samen bewerken")
+- choosing lines and editing them together → `SELECTIE`, `geselecteerdeLijnen()`, `selecteer()`, `lijnHandtekening()`, `selecteerZelfde()` (and the reset in `herstelProject()`); `pasToe` and `vernieuwKop()` in `tekenLijn()`, `opAlle` in `koppelSlepen()` with `verwijderBlindplaat()` and `zetArmatuur()`, the bar and the click handler in `tekenWerktekening()`, the number discs and their collision rule at the end of `overzichtPrimitieven()`; the proofs in `tools/controleer-logica.mjs` ("lijnen kiezen en samen bewerken")
 - the werktekening → the `WT_` constants, `werktekeningLezen()` (the PDF), `werktekeningOntleden()` (lines, symbols, labels; `tekstBreedte()` for the label pieces), `plaatsingUitLijn()` / `lijnSensorPlekken()` / `werktekeningKoppelen()` / `werktekeningToepassen()` (the coupling), `overzichtPrimitieven()` (the overview), `verbergVerslagen()` (the report boxes); the proofs in `tools/controleer-logica.mjs` on `docs/bronnen/lichtlijn/voorbeeld-werktekening.pdf`, on synthetic content streams and pdf-lib pages, and on `tools/proef-beveiligd.pdf` (a one-page PDF encrypted with an owner password, for the "beveiligd" message)
 - a PDF page → `buildPdf()`; the book order → `lichtlijnBoekDelen()`, `assembleFinalPdf()`
 - the projectboek step (briefing, contacts, lichtplan, fixtures) → the shared scripts (`docs/gedeeld.md`); the state → `leegBoek()`, `boekBijwerken()`
@@ -722,7 +734,8 @@ owner, so now each owner gets its own line 2e to the side. Nine proofs added, ei
 breaks made on purpose, each red; the proof of the overview's plate count went from
 108 to 114 with the second owner (the count before was a line short). Measured on
 10160: 17 click lines; `tekenWerktekening()` 6,5 ms for 1344 items and 172 kB of SVG
-(3,1 ms and 955 items when it drew the drawing's symbols), `ververs()` 7,4 ms, typing
+(the serialised `innerHTML` — the string `overzichtSvg()` builds is 160 kB, see the
+second review below; 3,1 ms and 955 items when it drew the drawing's symbols), `ververs()` 7,4 ms, typing
 22 characters in the project name 414 ms in Playwright (303 ms before); the PDF page
 "Overzicht van de lichtlijnen" shows the plates and no choice, the whole book of 10160
 is 26 pages and 2,3 MB. The browser scenario (in the session's scratchpad, not in the
@@ -771,7 +784,10 @@ changed: with a UO module (2 BU) the free pattern drops the end armature when an
 armature is added in the middle — the "alles wat past" rule of `lijnOpbouw()`, older
 than this change. Seven proofs added (864 now), twenty breaks made on purpose, each red.
 Measured on 10160 after the fixes: `tekenWerktekening()` 4,5 ms for the same 1344 items
-(160 kB of SVG — the numbers print with other decimals now that `e` changed),
+(160 kB of SVG — the string `overzichtSvg()` builds; the second review found that this
+sentence first said the numbers print with other decimals because `e` changed, which is
+false: the 172 kB above was the serialised `innerHTML` of the same drawing, the string
+is 160 kB at both commits and the drawers' `e` did not change),
 `ververs()` 4,8 ms; the book of 10160 is 26 pages and 2,28 MB, and the 8/9 pair on its
 overview page reads as two lines at 110 dpi. The browser scenario (scratchpad, not in
 the repo): the real mouse on the 8/9 bands (each side picks its own line, with the right
@@ -779,6 +795,36 @@ title), "Zelfde lijnen erbij" on top of a choice, aantal and ruimte on a group, 
 with half against derde (the note, Lijn 7 untouched), the position click on two free
 lines, Ctrl+Enter on a tab, Spiegel on Lijn 8 alone, Verwijder and "Ruimte verwijderen"
 with a group and the Ctrl+click after — no page errors.
+
+**The second review of choosing lines** (8-12-2026, of the commit with the fixes above;
+three reviewers — browser, logic, PDF and docs — and two refuters per finding, the
+refuters rerun once after the usage limit cut them off). Nine findings. Done: the bar
+above the overview still moved the drawing — `min-height:2.4em` was less than two lines
+at line-height 1,4, and six chosen names beside the buttons made three lines at 1100 px,
+so a click 1,5 px inside Lijn 8's band landed on Lijn 9 after the shift — the text is
+on a row of its own now, 2,8em, short in both states and cut to four names (68 px at
+1100 and 1400 px with one, two and six lines, the drawing's top the same); a group click
+on a position of the free pattern made a blind plate with a sensor or nood on another
+chosen line a module without a note — `zetArmatuur()` is skipped there and the line
+counts in the note (in the browser: Lijn 7 free with the sensor off position 1, plus
+Lijn 16, the click on 1: Lijn 7 an armature, Lijn 16 still its sensor, the note); "Verder
+waar je gebleven was" kept a choice made before the restore, as the restored ids
+coincide — `herstelProject()` resets it to the active line; with only Lijn 8 gespiegeld
+its "8" disc at the end of the 8/9 line lay under the "17" disc drawn later (centres 9,7
+apart, discs 39 wide), on screen and in the PDF — the collision rule above, both read now
+at 110 dpi; the signature's tussenstukken, sensor type, blindplaat and article parts had
+no proof — four proofs on a fresh Lijn 7 (a middenvoeding on seam 2 stands as "2:midden";
+the sensor moved from position 1 to 3 is another line with the same articles; BM against
+ED on the same position; aluminium against kunststof; the last part is the article list);
+and the 160 kB sentence above was wrong, corrected in place. Logged in
+`docs/MELDINGEN.md` as older than this change (the rule: one subject per session): a
+double click on a × removes the plate and then toggles the plate that slides under the
+cursor, and `spiegelLijn()` does not drop a sensor key beyond the line's end as it does
+for nood and armaturen. Four proofs added (868 now), twelve breaks made on purpose,
+each red (a thirteenth, the sensor type out of the positions part, stays green: the
+article list carries the type too — covered twice, by design). Measured on 10160 after the fixes: the discs 8 and 17 each 6,5e inward
+(16 units at e = 2,46), 41,8 apart against 9,7; the book 26 pages and 2,28 MB with
+Lijn 8 gespiegeld; `tekenWerktekening()` unchanged at 4,5 ms.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the new system itself, which end

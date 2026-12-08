@@ -1865,9 +1865,27 @@ function overzichtPrimitieven(wt, lijnen, ruimtes, keuze){
       const ts = teksten[kant]; if(!ts.length) return;
       const eind = kant === 'eind';
       const bx = eind ? l.x2 + ux * 10 : l.x1 - ux * 10, by = eind ? l.y2 + uy * 10 : l.y1 - uy * 10;
-      items.push({soort:'nummer', x:bx, y:by, tekst:ts.map(t => t.tekst).join('/'), bekend:ts.every(t => t.bekend), gekozen:nummerGekozen[kant]});
+      items.push({soort:'nummer', x:bx, y:by, dx:eind ? -ux : ux, dy:eind ? -uy : uy, tekst:ts.map(t => t.tekst).join('/'), bekend:ts.every(t => t.bekend), gekozen:nummerGekozen[kant]});
     });
   });
+  /* twee nummers die over elkaar liggen (het eind van een gespiegelde lijn 8 tegen het
+     begin van lijn 17, in één rij getekend: de later getekende schijf bedekte de andere)
+     schuiven elk langs hun eigen lijn naar binnen tot ze vrij liggen - hoogstens 2r, zodat
+     een nummer bij zijn eigen begin blijft; een nummer bij een vrij begin verschuift niet */
+  const nrs = items.filter(it => it.soort === 'nummer'), r = 8 * e, vrij = 2 * r + e;
+  for(let ronde = 0; ronde < 6; ronde++){
+    let geschoven = false;
+    for(let a = 0; a < nrs.length; a++) for(let b = a + 1; b < nrs.length; b++){
+      const A = nrs[a], B = nrs[b], d = Math.hypot(B.x - A.x, B.y - A.y);
+      if(d >= vrij) continue;
+      [A, B].forEach(N => {
+        const t = Math.min((vrij - d) / 2, 2 * r - (N.verschoven || 0));
+        if(t <= 0) return;
+        N.x += N.dx * t; N.y += N.dy * t; N.verschoven = (N.verschoven || 0) + t; geschoven = true;
+      });
+    }
+    if(!geschoven) break;
+  }
   return {items, vak, e};
 }
 /* Het overzicht als SVG voor het scherm. */
@@ -2035,6 +2053,9 @@ function herstelProject(bron){
   P.lijnen.forEach(l => { if(!P.ruimtes.some(r => r.id === l.ruimte)) l.ruimte = P.ruimtes[0].id; });
   if(!P.lijnen.length){ const l = leegLijn(); l.ruimte = P.ruimtes[0].id; P.lijnen.push(l); }
   P.actief = P.lijnen.some(l => l.id === (bron && bron.actief)) ? bron.actief : P.lijnen[0].id;
+  /* de keuze (niet opgeslagen) begint opnieuw: de id's van een hersteld project kunnen
+     samenvallen met wat ervoor gekozen was, en dan bewerkte de editor stilletjes een groep */
+  SELECTIE = new Set([P.actief]);
 }
 /* Eén beschrijving van wat een project is: het bestand dat "Project opslaan" bakt en
    het hoekje van project-opslag.js schrijven allebei dit weg. De geüploade
@@ -2598,8 +2619,11 @@ function koppelSlepen(vak, lijn, ob){
        zonder die positie blijft, en telt mee in de melding (opAlle) */
     const armatuur = wat === 'wissel' ? !vrijeArmaturen(lijn, ob.n).includes(i) : null;
     opAlle((l, obL) => {
-      if(!obL.posities[i]) return false;
-      if(wat === 'wissel') return zetArmatuur(l, obL, i, armatuur);
+      const p = obL.posities[i];
+      if(!p) return false;
+      /* op een andere lijn zit daar misschien een sensor of nood: die positie blijft (op
+         de actieve lijn is de klik dan "weg", nooit "wissel") en telt mee in de melding */
+      if(wat === 'wissel') return !(l !== lijn && (p.sensor || p.nood)) && zetArmatuur(l, obL, i, armatuur);
       /* eerst wat erop zit weg; de positie zelf blijft wat hij is */
       l.nood = l.nood.filter(x => x !== i);
       delete l.sensoren[i];
@@ -3221,11 +3245,14 @@ function tekenWerktekening(){
   const doelen = geselecteerdeLijnen();
   const gekoppeld = wt.lijnen.some(l => l.labels.some(lb => lb.lijnId && P.lijnen.some(x => x.id === lb.lijnId)));
   if(gekoppeld){
-    /* de twee teksten even lang en de regel minstens twee regels hoog: anders sprong de
-       tekening omhoog zodra de tweede lijn gekozen was (de korte "Gekozen"-regel) */
+    /* de tekst op een eigen volle regel van minstens twee regels hoog (2 × regelhoogte
+       1,4), kort, en hoogstens vier namen: anders sprong de tekening omhoog of omlaag
+       zodra de keuze veranderde (één regel "Gekozen" tegen twee regels uitleg; drie
+       regels bij zes namen naast de knoppen) en kwam de volgende klik op een andere lijn */
+    const namen = doelen.map(lijnNaam), toon = namen.length > 4 ? namen.slice(0, 4).join(', ') + ' en ' + (namen.length - 4) + ' meer' : namen.join(', ');
     const keuzebalk = el('div', {class:'balk', style:'margin-bottom:6px'}, [
-      el('span', {class:'veldnoot', style:'min-height:2.4em', text:doelen.length > 1
-        ? 'Gekozen: ' + doelen.map(lijnNaam).join(', ') + ' — een wijziging in de lijneditor geldt voor alle ' + doelen.length + '. Klik op een lijn om alleen die te kiezen, Ctrl+klik (of Shift+klik) om er nog een bij te kiezen of er weer af te halen.'
+      el('span', {class:'veldnoot', style:'flex:1 1 100%; min-height:2.8em; margin-top:0', text:doelen.length > 1
+        ? 'Gekozen: ' + toon + ' — een wijziging in de lijneditor geldt voor alle ' + doelen.length + '. Klik op een lijn om alleen die te kiezen, Ctrl+klik om er een af te halen.'
         : 'Klik op een lijn om hem te kiezen, Ctrl+klik (of Shift+klik) om er meer te kiezen; de gekozen lijnen bewerk je samen in de lijneditor eronder, en de wijziging staat meteen hier.'}),
       el('span', {class:'rek'}),
       el('button', {class:'knop klein', type:'button', text:'Zelfde lijnen erbij', title:'Kiest alle lijnen erbij die precies zo zijn als de actieve lijn; wat al gekozen was, blijft', onclick:() => { const n = selecteerZelfde(); if(n < 2) Melding.letop('Geen andere lijn is precies zo als deze.'); tekenAlles(); }}),
