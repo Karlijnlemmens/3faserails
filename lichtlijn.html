@@ -152,6 +152,7 @@
   .overzichtvak .legenda i.nood{border-radius:50%; width:10px; border-color:var(--green); background:var(--green);}
   .overzichtvak .legenda i.sensor{border-radius:50%; width:10px; border-color:var(--navy-800); background:var(--navy-800);}
   .overzichtvak .legenda i.nummer{border-radius:50%; width:10px; border-color:var(--navy-900); background:var(--navy-900);}
+  .overzichtvak .legenda i.tussen{border-radius:50%; width:7px; height:7px; border-color:var(--slate-light); background:var(--slate-light);}
   .overzichtvak .legenda i.gekozen{border-color:var(--orange); background:var(--orange); height:4px;}
   .overzichtvak .legenda i.lijn{border-color:var(--blue); background:var(--blue); height:4px;}
   .sectie{border-top:1px solid var(--border); margin-top:14px; padding-top:12px;}
@@ -623,6 +624,20 @@ function verwijderPositie(lijn, ob, i){
   if(lijn.tussen[i] != null){ if(i > 0 && lijn.tussen[i - 1] == null) lijn.tussen[i - 1] = lijn.tussen[i]; delete lijn.tussen[i]; }
   schuifIndices(lijn, i + 1, -1);
   lijn.aantalBU = ob.buTotaal - ob.posities[i].bu;
+  return true;
+}
+/* de × op een blindplaat: alleen een blindplaat gaat eruit - op een andere gekozen lijn
+   kan op die positie een armatuur staan, en die blijft */
+function verwijderBlindplaat(lijn, ob, i){
+  const p = ob.posities[i];
+  return !!(p && p.soort === 'blind') && verwijderPositie(lijn, ob, i);
+}
+/* het vrije patroon: positie i een armatuur (armatuur = true) of een blindplaat maken;
+   op een lijn met een vast patroon, of zonder die positie, kan dat niet */
+function zetArmatuur(lijn, ob, i, armatuur){
+  if(!patroon(lijn.patroon).vrij || !ob.n || i < 0 || i >= ob.n) return false;
+  const nu = vrijeArmaturen(lijn, ob.n);
+  lijn.armaturen = armatuur ? (nu.includes(i) ? nu : nu.concat([i]).sort((a, b) => a - b)) : nu.filter(x => x !== i);
   return true;
 }
 /* een blindplaat achter positie s (s = ob.n - 1: achteraan); alleen als hij in de
@@ -1792,7 +1807,11 @@ function overzichtPrimitieven(wt, lijnen, ruimtes, keuze){
   (wt.vlakken || []).forEach(p => items.push({soort:'vlak', punten:p}));
   (wt.overig || []).forEach(p => items.push({soort:'overig', punten:p}));
   const vak0 = wt.vak || {x0:0, y0:0, x1:100, y1:100};
-  const e = Math.max(vak0.x1 - vak0.x0, vak0.y1 - vak0.y0) / 500;   /* dezelfde maat als de lijndikte in de tekenaars */
+  const marge = Math.max(12, (vak0.x1 - vak0.x0) * 0.03);
+  const vak = {x0:vak0.x0 - marge, y0:vak0.y0 - marge, x1:vak0.x1 + marge, y1:vak0.y1 + marge};
+  /* de maat van alles wat getekend wordt (lijndikte, stippen, letters): één voor de
+     primitieven en de tekenaars (overzichtSvg, tekenOverzichtPdf), die hem meekrijgen */
+  const e = Math.max(vak.x1 - vak.x0, vak.y1 - vak.y0) / 500;
   (wt.lijnen || []).forEach(l => {
     const ux = l.len ? (l.x2 - l.x1) / l.len : 1, uy = l.len ? (l.y2 - l.y1) / l.len : 0;
     /* de lijnen van het project bij deze getekende lijn: één per label met een lijn; twee
@@ -1802,10 +1821,13 @@ function overzichtPrimitieven(wt, lijnen, ruimtes, keuze){
     l.labels.forEach(lb => { const x = lb.lijnId ? lijnen.find(y => y.id === lb.lijnId) : null; if(x && !eigenaren.includes(x)) eigenaren.push(x); });
     const k = Math.max(1, eigenaren.length), nx = -uy, ny = ux;
     (eigenaren.length ? eigenaren : [null]).forEach((eigenaar, q) => {
-      const d = (q - (k - 1) / 2) * 4 * e;
+      /* twee lijnen op één getekende: 3e aan weerskanten, zodat de platen (3-4e dik) elkaar
+         niet raken; de kliklijn (14e breed) van elk ligt aan haar eigen kant van de
+         getekende lijn, naast die van de ander, zodat ze elkaar niet overlappen */
+      const d = (q - (k - 1) / 2) * 6 * e, dh = (q - (k - 1) / 2) * 14 * e;
       const x1 = l.x1 + nx * d, y1 = l.y1 + ny * d, x2 = l.x2 + nx * d, y2 = l.y2 + ny * d;
       const ob = eigenaar ? obVan(eigenaar) : null;
-      items.push({soort:'lijn', x1, y1, x2, y2, lijnId:eigenaar ? eigenaar.id : null, hitBreedte:k > 1 ? 4 : 14,
+      items.push({soort:'lijn', x1, y1, x2, y2, hx1:l.x1 + nx * dh, hy1:l.y1 + ny * dh, hx2:l.x2 + nx * dh, hy2:l.y2 + ny * dh, lijnId:eigenaar ? eigenaar.id : null, hitBreedte:14,
         naam:eigenaar ? nummerTekst(nummers[eigenaar.id]) + ((eigenaar.naam || '').trim() ? ' — ' + eigenaar.naam.trim() : '') : '',
         gekozen:!!(eigenaar && keuze.selectie && keuze.selectie.has(eigenaar.id)), actief:!!(eigenaar && keuze.actief === eigenaar.id)});
       const op = t => ({x:x1 + ux * t, y:y1 + uy * t});
@@ -1826,31 +1848,33 @@ function overzichtPrimitieven(wt, lijnen, ruimtes, keuze){
         else items.push({soort:'sensor', x:c.x, y:c.y});
       });
     });
-    const teksten = [];
-    let gespiegeld = false, nummerGekozen = false;
+    /* het nummer bij de invoer: aan het begin van de getekende lijn, aan het eind voor
+       een gespiegelde lijn; twee lijnen op één getekende die daarin verschillen (8 en 9
+       met alleen 8 gespiegeld) krijgen elk hun nummer aan hun eigen kant */
+    const teksten = {begin:[], eind:[]}, nummerGekozen = {begin:false, eind:false};
     l.labels.forEach(lb => {
       const lijn = lb.lijnId ? lijnen.find(x => x.id === lb.lijnId) : null;
-      if(lijn && keuze.selectie && keuze.selectie.has(lijn.id)) nummerGekozen = true;
+      const kant = lijn && lijn.werktekening && lijn.werktekening.gespiegeld ? 'eind' : 'begin';
+      if(lijn && keuze.selectie && keuze.selectie.has(lijn.id)) nummerGekozen[kant] = true;
       /* het nummer van de tool: het eerste van de lijn plus de plek van het label in de
          lijst; voorbij het aantal van de lijn (door de gebruiker verlaagd) is er geen nummer */
       const nr = lijn && nummers[lijn.id] && nummers[lijn.id].van + (lb.k || 0) <= nummers[lijn.id].tot ? nummers[lijn.id].van + (lb.k || 0) : null;
-      if(lijn && lijn.werktekening && lijn.werktekening.gespiegeld) gespiegeld = true;
-      teksten.push({tekst:nr != null ? String(nr) : lb.tekst, bekend:nr != null});
+      teksten[kant].push({tekst:nr != null ? String(nr) : lb.tekst, bekend:nr != null});
     });
-    if(teksten.length){
-      const bx = gespiegeld ? l.x2 + ux * 10 : l.x1 - ux * 10, by = gespiegeld ? l.y2 + uy * 10 : l.y1 - uy * 10;
-      items.push({soort:'nummer', x:bx, y:by, tekst:teksten.map(t => t.tekst).join('/'), bekend:teksten.every(t => t.bekend), gekozen:nummerGekozen});
-    }
+    ['begin', 'eind'].forEach(kant => {
+      const ts = teksten[kant]; if(!ts.length) return;
+      const eind = kant === 'eind';
+      const bx = eind ? l.x2 + ux * 10 : l.x1 - ux * 10, by = eind ? l.y2 + uy * 10 : l.y1 - uy * 10;
+      items.push({soort:'nummer', x:bx, y:by, tekst:ts.map(t => t.tekst).join('/'), bekend:ts.every(t => t.bekend), gekozen:nummerGekozen[kant]});
+    });
   });
-  const vak = wt.vak || {x0:0, y0:0, x1:100, y1:100};
-  const marge = Math.max(12, (vak.x1 - vak.x0) * 0.03);
-  return {items, vak:{x0:vak.x0 - marge, y0:vak.y0 - marge, x1:vak.x1 + marge, y1:vak.y1 + marge}};
+  return {items, vak, e};
 }
 /* Het overzicht als SVG voor het scherm. */
 function overzichtSvg(prim){
   const {items, vak} = prim;
   const w = vak.x1 - vak.x0, h = vak.y1 - vak.y0;
-  const e = Math.max(w, h) / 500;   /* de lijndikte en letter schalen met de tekening */
+  const e = prim.e || Math.max(w, h) / 500;   /* de lijndikte en letter schalen met de tekening */
   const X = x => (x - vak.x0).toFixed(1), Y = y => (vak.y1 - y).toFixed(1);
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   let s = '', hits = '';
@@ -1863,8 +1887,10 @@ function overzichtSvg(prim){
       /* een gekozen lijn krijgt een lichte oranje band eronder: de platen bedekken de lijn zelf bijna helemaal */
       if(it.gekozen) s += '<line class="wthalo" ' + xy + ' stroke="#EC6431" stroke-opacity="' + (it.actief ? 0.45 : 0.28) + '" stroke-width="' + (9 * e) + '" stroke-linecap="round"/>';
       s += '<line class="wtzicht' + (it.gekozen ? ' gekozen' : '') + (it.actief ? ' actief' : '') + '" ' + xy + ' stroke="#3E8EDE" stroke-width="' + (2.2 * e) + '" stroke-linecap="round"/>';
-      /* een gekoppelde lijn is aan te klikken: een brede onzichtbare lijn erbovenop, als laatste getekend */
-      if(it.lijnId) hits += '<line class="hit" data-lijn="' + esc(it.lijnId) + '" ' + xy + ' stroke-width="' + ((it.hitBreedte || 14) * e) + '" stroke-linecap="round"><title>' + esc(it.naam) + ' — klik om te kiezen, Ctrl+klik om erbij te kiezen</title></line>';
+      /* een gekoppelde lijn is aan te klikken: een brede onzichtbare lijn erbovenop (op
+         haar eigen kant bij twee lijnen op één getekende), als laatste getekend */
+      const hxy = it.hx1 == null ? xy : 'x1="' + X(it.hx1) + '" y1="' + Y(it.hy1) + '" x2="' + X(it.hx2) + '" y2="' + Y(it.hy2) + '"';
+      if(it.lijnId) hits += '<line class="hit" data-lijn="' + esc(it.lijnId) + '" ' + hxy + ' stroke-width="' + ((it.hitBreedte || 14) * e) + '" stroke-linecap="round"><title>' + esc(it.naam) + ' — klik om te kiezen, Ctrl+klik om erbij te kiezen</title></line>';
     }
     else if(it.soort === 'module') s += streep(it, it.lang / 2, '#F2C94C', 4 * e);
     else if(it.soort === 'plaat') s += streep(it, it.lang / 2, it.module ? '#F2C94C' : '#C9D3E0', (it.module ? 4 : 3) * e);
@@ -2053,6 +2079,9 @@ function actieveLijn(){ return P.lijnen.find(l => l.id === P.actief) || P.lijnen
 let SELECTIE = new Set();
 function geselecteerdeLijnen(){
   const a = actieveLijn(); if(!a) return [];
+  /* een lijn die weg is (Verwijder, Ruimte verwijderen, een import) gaat uit de set: met
+     haar id erin telde de enige overgebleven lijn als een van twee en ging eraf (TypeError) */
+  SELECTIE.forEach(id => { if(!P.lijnen.some(l => l.id === id)) SELECTIE.delete(id); });
   if(!SELECTIE.has(a.id)){ SELECTIE = new Set([a.id]); return [a]; }
   return [a].concat(P.lijnen.filter(l => l.id !== a.id && SELECTIE.has(l.id)));
 }
@@ -2065,20 +2094,29 @@ function selecteer(id, erbij){
   SELECTIE.delete(id);
   if(id === P.actief) P.actief = P.lijnen.find(l => SELECTIE.has(l.id)).id;
 }
-/* Wat een lijn maakt tot wat ze is, voor "Zelfde lijnen erbij": alles wat de editor
-   instelt, niet haar naam, ruimte, aantal of labels. */
+/* Wat een lijn maakt tot wat ze is, voor "Zelfde lijnen erbij": wat de editor instelt,
+   zoals het uitpakt - de posities en tussenstukken van lijnOpbouw() en de artikelen -
+   en niet de kale velden: een lijn die even "zelf vormgeven" was houdt haar lijst
+   armaturen, het vinkje verstelbaar telt alleen bij ketting en de damwandhaak alleen bij
+   pendel, en een nood voorbij het eind van de lijn telt niet. Niet haar naam, ruimte,
+   aantal of labels: die zijn van de lijn alleen, net als in de editor. */
 function lijnHandtekening(lijn){
-  const m = lijn.module || {};
-  return JSON.stringify([lengteMm(lijn), lijn.patroon, Array.isArray(lijn.armaturen) ? lijn.armaturen : null, lijn.aantalBU == null ? null : lijn.aantalBU,
-    lijnModule(lijn) || [m.kelvin, m.bundel, !!m.opaal, !!m.dali, !!m.ho, !!m.uo], lijn.aansluiting, lijn.montage, !!lijn.verstelbaar, !!lijn.damwand, lijn.damwand ? lijn.damwandType : null,
-    lijn.blindplaat, !!lijn.doorlussen, !!lijn.margeNegeren, (lijn.nood || []).map(Number).sort((a, b) => a - b),
-    Object.keys(lijn.sensoren || {}).sort((a, b) => a - b).map(i => i + ':' + lijn.sensoren[i]), Object.keys(lijn.tussen || {}).sort((a, b) => a - b).map(i => i + ':' + lijn.tussen[i])]);
+  const ob = lijnOpbouw(lijn), mo = montage(lijn.montage), m = lijn.module || {};
+  return JSON.stringify([lengteMm(lijn), lijn.patroon, lijnModule(lijn) || [m.kelvin, m.bundel, !!m.opaal, !!m.dali, !!m.ho, !!m.uo],
+    ob.posities.map(p => p.soort + (p.uo ? '+' : '') + (p.noodGevraagd ? ' nood' : '') + (p.sensor ? ' ' + p.sensor.id : '')), ob.tussen.map(t => t.i + ':' + t.soort),
+    lijn.aansluiting, lijn.montage, mo.ketting ? !!lijn.verstelbaar : null, mo.pendel ? [!!lijn.damwand, lijn.damwand ? lijn.damwandType : null] : null,
+    lijn.blindplaat, !!lijn.doorlussen, !!lijn.margeNegeren, lijnArtikelen(lijn, ob).map(a => a.code + '\u00d7' + a.aantal).sort()]);
 }
+/* "Zelfde lijnen erbij": de lijnen die precies zo zijn als de actieve komen bij de keuze;
+   wat al gekozen was, blijft (de knop zegt "erbij"). Geeft het aantal zelfde lijnen,
+   de actieve meegeteld. */
 function selecteerZelfde(){
   const a = actieveLijn(); if(!a) return 0;
+  geselecteerdeLijnen();   /* de set geldig maken */
   const h = lijnHandtekening(a);
-  SELECTIE = new Set(P.lijnen.filter(l => lijnHandtekening(l) === h).map(l => l.id));
-  return SELECTIE.size;
+  const zelfde = P.lijnen.filter(l => lijnHandtekening(l) === h);
+  zelfde.forEach(l => SELECTIE.add(l.id));
+  return zelfde.length;
 }
 /* Hoe een lijn heet: de eigen naam, anders zijn nummer(s) in het project. */
 function lijnNaam(lijn){ return (lijn.naam || '').trim() || nummerTekst(lijnNummers(P.lijnen, P.ruimtes)[lijn.id]); }
@@ -2105,7 +2143,9 @@ function dupliceerLijn(){
 function verwijderLijn(){
   const v = actieveLijn(); if(!v || P.lijnen.length < 2) return;
   const i = P.lijnen.indexOf(v);
-  P.lijnen.splice(i, 1); P.actief = P.lijnen[Math.max(0, i - 1)].id; ververs(); tekenLijn();
+  P.lijnen.splice(i, 1); P.actief = P.lijnen[Math.max(0, i - 1)].id;
+  SELECTIE = new Set([P.actief]);   /* de keuze is weer één lijn, ook als de vorige lijn erin zat */
+  ververs(); tekenLijn();
 }
 function nieuweRuimte(){
   const r = leegRuimte(); P.ruimtes.push(r);
@@ -2119,6 +2159,7 @@ function verwijderRuimte(r){
   P.ruimtes.splice(P.ruimtes.indexOf(r), 1);
   if(!P.lijnen.length){ const l = leegLijn(); l.ruimte = P.ruimtes[0].id; P.lijnen.push(l); }
   if(!P.lijnen.some(l => l.id === P.actief)) P.actief = P.lijnen[0].id;
+  SELECTIE = new Set([P.actief]);
   ververs(); tekenLijn();
 }
 
@@ -2148,7 +2189,11 @@ function ververs(){
 function tekenAlles(){ tekenLijnlijst(); tekenLijn(); tekenSamenvatting(); tekenWerktekening(); }
 
 function tekenLijnlijst(){
-  const vak = $('ruimtevak'); vak.innerHTML = '';
+  const vak = $('ruimtevak');
+  /* de lijst wordt herbouwd; stond de focus op een tab (een klik of het toetsenbord), dan
+     komt hij terug op de tab van de actieve lijn, zonder de pagina te laten springen */
+  const hadFocus = !!(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('lijntab'));
+  vak.innerHTML = '';
   const nummers = lijnNummers(P.lijnen, P.ruimtes);
   lijnenPerRuimte(P.lijnen, P.ruimtes).forEach((r, ri) => {
     const ruimte = P.ruimtes.find(x => x.id === r.id);
@@ -2170,12 +2215,14 @@ function tekenLijnlijst(){
       const ob = lijnOpbouw(l);
       const txt = lijnNaam(l) + (ob.n ? ' · ' + mTekst(ob.lengteMm) + ' m' : ' · nog geen lengte') + ((Number(l.aantal) || 1) > 1 ? ' · ×' + l.aantal : '');
       lijst.appendChild(el('button', {class:'lijntab' + (l.id === P.actief ? ' actief' : gekozen.has(l.id) ? ' gekozen' : '') + (lijnTelt(l, ob) ? '' : ' fout'), text:txt, type:'button',
-        title:'Klik: deze lijn bewerken. Ctrl+klik (of Shift+klik): erbij kiezen, om meer lijnen samen te bewerken.',
-        onclick:e => { selecteer(l.id, e.ctrlKey || e.metaKey || e.shiftKey); tekenAlles(); }}));
+        title:'Klik: deze lijn bewerken. Ctrl+klik (of Shift+klik; Ctrl+Enter op het toetsenbord): erbij kiezen, om meer lijnen samen te bewerken.',
+        onclick:e => { selecteer(l.id, e.ctrlKey || e.metaKey || e.shiftKey); tekenAlles(); },
+        onkeydown:e => { if((e.key === 'Enter' || e.key === ' ') && (e.ctrlKey || e.metaKey || e.shiftKey)){ e.preventDefault(); selecteer(l.id, true); tekenAlles(); } }}));
     });
     if(!r.lijnen.length) lijst.appendChild(el('span', {class:'veldnoot', text:'Nog geen lijn in deze ruimte.'}));
     vak.appendChild(el('div', {class:'ruimteblok'}, [kop, lijst]));
   });
+  if(hadFocus){ const tab = vak.querySelector('.lijntab.actief'); if(tab) tab.focus({preventScroll:true}); }
 }
 
 function keuze(label, waarde, opties, bijWijziging, noot){
@@ -2213,15 +2260,22 @@ function tekenLijn(){
   const doelen = geselecteerdeLijnen();
   const pasToe = fn => doelen.forEach(l => fn(l));
   const wijzig = (fn) => { pasToe(fn); ververs(); tekenLijn(); };
-  const wijzigLicht = (fn) => { pasToe(fn); ververs(); };  /* zonder het formulier opnieuw te bouwen */
 
   /* --- de lijn zelf --- */
   const groep = doelen.length > 1;
+  /* de kop noemt de lijnen bij hun nummer, en dat nummer verandert bij een ander aantal,
+     een lengte of een modulecode - de velden die het formulier niet herbouwen; de kop
+     gaat dan apart mee (vernieuwKop) */
+  const kopNaam = el('strong', {}), kopNoot = groep ? el('span', {class:'veldnoot'}) : null;
+  const vernieuwKop = () => {
+    kopNaam.textContent = lijnNaam(lijn) + (ruimteVan(lijn) ? ' — ' + ruimteVan(lijn) : '');
+    if(kopNoot) kopNoot.textContent = '+ ' + doelen.slice(1).map(lijnNaam).join(', ') + ' — een wijziging hier geldt voor alle ' + doelen.length + ' gekozen lijnen';
+  };
+  vernieuwKop();
   const kop = el('div', {class:'balk', style:'margin-bottom:10px'}, [
-    el('strong', {text:lijnNaam(lijn) + (ruimteVan(lijn) ? ' — ' + ruimteVan(lijn) : '')}),
-    groep ? el('span', {class:'veldnoot', text:'+ ' + doelen.slice(1).map(lijnNaam).join(', ') + ' — een wijziging hier geldt voor alle ' + doelen.length + ' gekozen lijnen'}) : null,
+    kopNaam, kopNoot,
     el('span', {class:'rek'}),
-    el('button', {class:'knop klein', type:'button', text:'Zelfde lijnen erbij', title:'Kies alle lijnen die precies zo zijn als deze (lengte, patroon, module, aansluiting, montage, nood, sensoren, tussenstukken) om ze samen te bewerken; Ctrl+klik in de lijst of in het overzicht kiest er één bij',
+    el('button', {class:'knop klein', type:'button', text:'Zelfde lijnen erbij', title:'Kiest alle lijnen erbij die precies zo zijn als deze (lengte, patroon, module, aansluiting, montage, nood, sensoren, tussenstukken), om ze samen te bewerken; wat al gekozen was, blijft. Ctrl+klik in de lijst of in het overzicht kiest er één bij',
       onclick:() => { const n = selecteerZelfde(); if(n < 2) Melding.letop('Geen andere lijn is precies zo als deze.'); tekenAlles(); }}),
     groep ? el('button', {class:'knop klein', type:'button', text:'Alleen deze lijn', onclick:() => { SELECTIE = new Set([lijn.id]); tekenAlles(); }}) : null,
     el('button', {class:'knop klein', type:'button', text:'Spiegel', title:'De invoer aan het andere eind: nood, sensoren en tussenstukken gaan mee naar de andere kant van de lijn' + (groep ? ' (alle gekozen lijnen)' : ''), onclick:() => { pasToe(l => spiegelLijn(l)); ververs(); tekenLijn(); }}),
@@ -2231,15 +2285,19 @@ function tekenLijn(){
   if(P.lijnen.length < 2) kop.lastChild.disabled = true;
   vak.appendChild(kop);
   vak.appendChild(el('div', {class:'raster r4'}, [
+    /* naam, ruimte en aantal zijn van deze lijn alleen, ook met meer lijnen gekozen:
+       het is wat een lijn tot déze lijn maakt, en "Zelfde lijnen erbij" kijkt er niet naar */
     tekst('Naam van de lijn', lijn.naam, v => { lijn.naam = v; ververs(); }, {placeholder:nummerTekst(lijnNummers(P.lijnen, P.ruimtes)[lijn.id]), noot:groep ? 'De naam is van deze lijn alleen.' : ''}),
-    keuze('Ruimte', lijn.ruimte, P.ruimtes.map((r, i) => [r.id, ruimteNaam(r, i)]), v => wijzig(l => {
+    keuze('Ruimte', lijn.ruimte, P.ruimtes.map((r, i) => [r.id, ruimteNaam(r, i)]), v => {
+      if(v === lijn.ruimte) return;
       /* verplaatsen: achter de laatste lijn van de nieuwe ruimte */
-      P.lijnen.splice(P.lijnen.indexOf(l), 1);
+      P.lijnen.splice(P.lijnen.indexOf(lijn), 1);
       const laatste = P.lijnen.map((x, i) => x.ruimte === v ? i : -1).filter(i => i >= 0).pop();
-      l.ruimte = v; P.lijnen.splice(laatste == null ? P.lijnen.length : laatste + 1, 0, l);
-    })),
-    tekst('Aantal identieke lijnen', lijn.aantal, v => wijzigLicht(l => { l.aantal = Math.max(1, Math.round(Number(v) || 1)); }), {type:'number', min:1, step:1}),
-    tekst('Beschikbare lengte, muur tot muur (m)', lijn.lengte, v => { pasToe(l => { l.lengte = v; }); vernieuwTekening(lijn); ververs(); }, {placeholder:'bijv. 39,7', noot:'De tool houdt aan beide kanten 0,5 m vrij van de muur; invoer en afdekking tellen mee in de lijn.'}),
+      lijn.ruimte = v; P.lijnen.splice(laatste == null ? P.lijnen.length : laatste + 1, 0, lijn);
+      ververs(); tekenLijn();
+    }, groep ? 'De ruimte is van deze lijn alleen.' : ''),
+    tekst('Aantal identieke lijnen', lijn.aantal, v => { lijn.aantal = Math.max(1, Math.round(Number(v) || 1)); ververs(); vernieuwKop(); }, {type:'number', min:1, step:1, noot:groep ? 'Het aantal is van deze lijn alleen.' : ''}),
+    tekst('Beschikbare lengte, muur tot muur (m)', lijn.lengte, v => { pasToe(l => { l.lengte = v; }); vernieuwTekening(lijn); ververs(); vernieuwKop(); }, {placeholder:'bijv. 39,7', noot:'De tool houdt aan beide kanten 0,5 m vrij van de muur; invoer en afdekking tellen mee in de lijn.'}),
   ]));
   const rij2 = el('div', {class:'raster r4', style:'margin-top:10px'});
   rij2.appendChild(keuze('Patroon', lijn.patroon, PATRONEN.map(p => [p.id, p.naam]), v => wijzig(l => { l.patroon = v; if(v === 'vrij'){ l.armaturen = null; l.aantalBU = null; } })));
@@ -2281,7 +2339,7 @@ function tekenLijn(){
     const velden = f && artikel(v.trim().toUpperCase()) ? {kelvin:f.kelvin, bundel:f.bundel, opaal:f.opaal, dali:f.dali, ho:f.ho, uo:f.uo} : null;
     pasToe(l => { l.module.code = v; if(velden) Object.assign(l.module, velden); });
     const oud = sec.querySelector('.modulenoot'); if(oud) oud.replaceWith(moduleNoot(lijn));
-    vernieuwTekening(lijn); ververs();
+    vernieuwTekening(lijn); ververs(); vernieuwKop();
   }, {placeholder:'bijv. 40120-L-HO'}));
   sec.appendChild(mr);
   sec.appendChild(moduleNoot(lijn));
@@ -2534,25 +2592,27 @@ function koppelSlepen(vak, lijn, ob){
   vak.querySelectorAll('.pos.weg').forEach(doel => doel.addEventListener('click', () => {
     const i = Number(doel.dataset.pos);
     const wat = ob.posities[i].nood || ob.posities[i].sensor ? 'weg' : patroon(lijn.patroon).vrij ? 'wissel' : '';
-    doelen.forEach(l => {
-      const obL = obVan(l), pos = obL.posities[i]; if(!pos) return;
-      if(wat === 'weg'){
-        /* eerst wat erop zit weg; de positie zelf blijft wat hij is */
-        l.nood = l.nood.filter(x => x !== i);
-        delete l.sensoren[i];
-      } else if(wat === 'wissel' && patroon(l.patroon).vrij){
-        /* vrij patroon: armatuur <-> blindplaat */
-        const nu = vrijeArmaturen(l, obL.n);
-        l.armaturen = nu.includes(i) ? nu.filter(x => x !== i) : nu.concat([i]).sort((a, b) => a - b);
-      }
+    if(!wat) return;
+    /* wissel (vrij patroon): wat de actieve lijn op die positie wordt - armatuur of
+       blindplaat - worden de andere gekozen lijnen ook; een lijn met een vast patroon of
+       zonder die positie blijft, en telt mee in de melding (opAlle) */
+    const armatuur = wat === 'wissel' ? !vrijeArmaturen(lijn, ob.n).includes(i) : null;
+    opAlle((l, obL) => {
+      if(!obL.posities[i]) return false;
+      if(wat === 'wissel') return zetArmatuur(l, obL, i, armatuur);
+      /* eerst wat erop zit weg; de positie zelf blijft wat hij is */
+      l.nood = l.nood.filter(x => x !== i);
+      delete l.sensoren[i];
     });
     herteken();
   }));
   vak.querySelectorAll('.weghaal').forEach(doel => doel.addEventListener('click', e => {
     e.stopPropagation();
-    const vast = !patroon(lijn.patroon).vrij;
-    if(!verwijderPositie(lijn, ob, Number(doel.dataset.weghaal))) return;
-    doelen.forEach(l => { if(l !== lijn) verwijderPositie(l, obVan(l), Number(doel.dataset.weghaal)); });
+    const i = Number(doel.dataset.weghaal), vast = !patroon(lijn.patroon).vrij;
+    if(!verwijderBlindplaat(lijn, ob, i)) return;
+    /* op de andere gekozen lijnen alleen waar op die positie ook een blindplaat zit; waar
+       een armatuur staat (een ander patroon) blijft hij, met de melding */
+    opAlle((l, obL) => l === lijn ? true : verwijderBlindplaat(l, obL, i));
     if(vast) Melding.goed('Blindplaat eruit; het patroon is nu "zelf vormgeven".');
     herteken();
   }));
@@ -2788,7 +2848,7 @@ async function buildPdf(){
     const {items, vak} = prim;
     const w = vak.x1 - vak.x0, h = vak.y1 - vak.y0;
     const s = Math.min(maxW / w, maxH / h);
-    const e = Math.max(w, h) / 500 * s;
+    const e = (prim.e || Math.max(w, h) / 500) * s;
     const X = x => x0 + (x - vak.x0) * s, Y = yy => y0 + (vak.y1 - yy) * s;
     items.forEach(it => {
       if(it.soort === 'vlak'){
@@ -3161,12 +3221,14 @@ function tekenWerktekening(){
   const doelen = geselecteerdeLijnen();
   const gekoppeld = wt.lijnen.some(l => l.labels.some(lb => lb.lijnId && P.lijnen.some(x => x.id === lb.lijnId)));
   if(gekoppeld){
+    /* de twee teksten even lang en de regel minstens twee regels hoog: anders sprong de
+       tekening omhoog zodra de tweede lijn gekozen was (de korte "Gekozen"-regel) */
     const keuzebalk = el('div', {class:'balk', style:'margin-bottom:6px'}, [
-      el('span', {class:'veldnoot', text:doelen.length > 1
-        ? 'Gekozen: ' + doelen.map(lijnNaam).join(', ') + ' — een wijziging in de lijneditor geldt voor alle ' + doelen.length + '.'
+      el('span', {class:'veldnoot', style:'min-height:2.4em', text:doelen.length > 1
+        ? 'Gekozen: ' + doelen.map(lijnNaam).join(', ') + ' — een wijziging in de lijneditor geldt voor alle ' + doelen.length + '. Klik op een lijn om alleen die te kiezen, Ctrl+klik (of Shift+klik) om er nog een bij te kiezen of er weer af te halen.'
         : 'Klik op een lijn om hem te kiezen, Ctrl+klik (of Shift+klik) om er meer te kiezen; de gekozen lijnen bewerk je samen in de lijneditor eronder, en de wijziging staat meteen hier.'}),
       el('span', {class:'rek'}),
-      el('button', {class:'knop klein', type:'button', text:'Zelfde lijnen erbij', title:'Kies alle lijnen die precies zo zijn als de actieve lijn', onclick:() => { const n = selecteerZelfde(); if(n < 2) Melding.letop('Geen andere lijn is precies zo als deze.'); tekenAlles(); }}),
+      el('button', {class:'knop klein', type:'button', text:'Zelfde lijnen erbij', title:'Kiest alle lijnen erbij die precies zo zijn als de actieve lijn; wat al gekozen was, blijft', onclick:() => { const n = selecteerZelfde(); if(n < 2) Melding.letop('Geen andere lijn is precies zo als deze.'); tekenAlles(); }}),
       el('button', {class:'knop klein', type:'button', text:'Naar de lijneditor', onclick:() => { $('lijnvak').scrollIntoView({behavior:'smooth', block:'start'}); }}),
     ]);
     vak.appendChild(keuzebalk);
@@ -3176,8 +3238,9 @@ function tekenWerktekening(){
   tv.innerHTML = overzichtSvg(prim);
   tv.addEventListener('click', e => {
     const h = e.target.closest ? e.target.closest('[data-lijn]') : null; if(!h) return;
-    /* de lijn het dichtst bij de klik: twee lijnen naast elkaar (L8/L9) hebben
-       kliklijnen die elkaar raken, en dan telt de dichtstbijzijnde, niet de bovenste */
+    /* de kliklijn het dichtst bij de klik: twee lijnen op één getekende (L8/L9) hebben
+       elk een kliklijn aan hun eigen kant, die elkaar raken, en dan telt de
+       dichtstbijzijnde, niet de bovenste */
     const svg = tv.querySelector('svg'); let id = h.dataset.lijn;
     try{
       const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
@@ -3185,9 +3248,9 @@ function tekenWerktekening(){
       const x = q.x + prim.vak.x0, y = prim.vak.y1 - q.y;
       let beste = null;
       prim.items.filter(i => i.soort === 'lijn' && i.lijnId).forEach(i => {
-        const dx = i.x2 - i.x1, dy = i.y2 - i.y1, l2 = dx * dx + dy * dy || 1;
-        const t = Math.max(0, Math.min(1, ((x - i.x1) * dx + (y - i.y1) * dy) / l2));
-        const d = Math.hypot(x - (i.x1 + t * dx), y - (i.y1 + t * dy));
+        const ax = i.hx1 == null ? i.x1 : i.hx1, ay = i.hx1 == null ? i.y1 : i.hy1, dx = (i.hx1 == null ? i.x2 : i.hx2) - ax, dy = (i.hx1 == null ? i.y2 : i.hy2) - ay, l2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+        const d = Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
         if(!beste || d < beste.d) beste = {d, id:i.lijnId};
       });
       if(beste) id = beste.id;
@@ -3197,7 +3260,7 @@ function tekenWerktekening(){
   vak.appendChild(tv);
   vak.appendChild(el('div', {class:'legenda', html:
     '<span><i class="lijn"></i> lichtlijn, zoals ze in het project staat</span><span><i class="gekozen"></i> gekozen</span><span><i class="nummer"></i> nummer in dit project, bij de invoer</span>'
-    + '<span><i class="module"></i> armatuur</span><span><i class="blind"></i> blindplaat</span><span><i class="nood"></i> nood</span><span><i class="sensor"></i> sensor</span>'}));
+    + '<span><i class="module"></i> armatuur</span><span><i class="blind"></i> blindplaat</span><span><i class="nood"></i> nood</span><span><i class="sensor"></i> sensor</span><span><i class="tussen"></i> tussenstuk</span>'}));
 }
 function verwijderWerktekening(){
   if(!confirm('De werktekening uit het project halen? De sensoren blijven staan waar ze nu staan.')) return;

@@ -3229,7 +3229,7 @@ function is(wat, gekregen, verwacht){
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
      'VERSTELBAAR', 'DAMWANDHAKEN', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS', 'MARGE_WAND',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
-     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
+     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
      'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'metVersie',
      'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities',
@@ -3716,6 +3716,13 @@ function is(wat, gekregen, verwacht){
   SP.actief = sid[4]; stappen.push(gekozenNrs().concat(m.SELECTIE.size));   /* de actieve lijn wisselt langs een andere weg: de keuze is weer één lijn */
   is('kiezen: klik, Ctrl+klik erbij en eraf, de actieve eerst, de laatste blijft, een onbekende lijn doet niets, een andere actieve lijn maakt de keuze weer één',
     stappen, [[1], [2], [3, 2], [1, 2, 3], [2, 3], [2], [2], [2], [5, 1]]);
+  /* de review (8-12-2026): na Verwijder zat het id van de weggehaalde lijn nog in de set, en
+     een Ctrl+klik op de enige overgebleven lijn haalde die eraf en gooide een TypeError */
+  m.selecteer(sid[1], false); m.selecteer(sid[2], true);                 /* 7 en 8 gekozen, 8 actief */
+  const weg8 = SP.lijnen.splice(2, 1)[0]; SP.actief = sid[1];            /* 8 weg (zoals verwijderLijn), 7 actief, 8 nog in de set */
+  let foutWeg = null; try{ m.selecteer(sid[1], true); }catch(err){ foutWeg = err.message; }
+  is('een verwijderde lijn gaat uit de keuze: Ctrl+klik op de enige overgebleven lijn doet niets en gooit niets', [foutWeg, gekozenNrs(), m.SELECTIE.size], [null, [2], 1]);
+  SP.lijnen.splice(2, 0, weg8);
   const ht = l => m.lijnHandtekening(l), kopieMet = (l, extra) => Object.assign(JSON.parse(JSON.stringify(l)), extra);
   const S7 = SP.lijnen[1], S8 = SP.lijnen[2], S9 = SP.lijnen[3];
   is('zelfde lijn: wat de editor instelt telt (10160: Lijn 7 = Lijn 16 t/m 17; Lijn 8 heeft een andere module, Lijn 9 geen damwandhaak), naam, ruimte, aantal en labels niet; een nood of een andere lengte wel',
@@ -3727,6 +3734,36 @@ function is(wat, gekregen, verwacht){
   SP.actief = sid[2]; const z8 = m.selecteerZelfde(), z8n = gekozenNrs();
   SP.actief = sid[0]; const z1 = m.selecteerZelfde(), z1n = gekozenNrs();
   is('"Zelfde lijnen erbij": vanaf Lijn 7 ook 16 t/m 17, vanaf Lijn 8 niets (1, dus de melding), vanaf Lijn 1 t/m 6 ook 10 t/m 15', [z7, z7n, z8, z8n, z1, z1n], [2, [2, 6], 1, [3], 2, [1, 5]]);
+  m.selecteer(sid[1], false); m.selecteerZelfde(); m.selecteer(sid[0], true);   /* 7 + 16 t/m 17, dan 1 t/m 6 erbij (actief) */
+  const zErbij = m.selecteerZelfde();
+  is('"erbij" is erbij (review 8-12-2026: de knop verving de keuze): 7 en 16 t/m 17 gekozen, 1 t/m 6 erbij, dan zijn zelfde (10 t/m 15) erbij - alle vier gekozen, niets verdwenen', [zErbij, gekozenNrs()], [2, [1, 2, 5, 6]]);
+  /* de handtekening gaat over wat de lijn is, niet over kale velden die de editor achterlaat */
+  const op7 = m.lijnOpbouw(S7);
+  is('zelfde lijn, zoals het uitpakt: een lijst armaturen uit een eerder "zelf vormgeven" telt niet bij een vast patroon, een nood voorbij het eind niet, verstelbaar niet aan staalkabels en de damwandhaak niet bij opbouw (de velden staan dan niet in de editor); Lijn 7 hangt aan kettingen, daar telt verstelbaar wel; een vrij patroon met dezelfde opbouw is een ander patroon',
+    [ht(kopieMet(S7, {armaturen:[0, 3, 5], aantalBU:7})) === ht(S7), ht(kopieMet(S7, {nood:[99]})) === ht(S7),
+     ht(kopieMet(S7, {montage:'staal2', verstelbaar:true})) === ht(kopieMet(S7, {montage:'staal2', verstelbaar:false})), ht(kopieMet(S7, {montage:'opbouw', damwand:true})) === ht(kopieMet(S7, {montage:'opbouw', damwand:false})),
+     S7.montage, ht(kopieMet(S7, {verstelbaar:!S7.verstelbaar})) === ht(S7),
+     ht(kopieMet(S7, {patroon:'vrij', armaturen:op7.posities.filter(p => p.soort === 'module').map(p => p.i), aantalBU:op7.buTotaal})) === ht(S7)],
+    [true, true, true, true, 'ketting2', false, false]);
+  /* de × op een blindplaat en de klik op een positie, per lijn (review 8-12-2026: de × haalde op
+     een andere gekozen lijn met een ander patroon een armatuur weg) */
+  const L7x = JSON.parse(JSON.stringify(S7)), ob7x = m.lijnOpbouw(L7x);
+  const modPos = ob7x.posities.find(p => p.soort === 'module').i, blindPos = ob7x.posities.find(p => p.soort === 'blind').i, nVoor = ob7x.n;
+  const xa = m.verwijderBlindplaat(L7x, ob7x, modPos), xaZelfde = JSON.stringify(L7x) === JSON.stringify(S7);
+  const xb = m.verwijderBlindplaat(L7x, ob7x, blindPos);
+  is('de × op een blindplaat: op een positie met een armatuur gebeurt niets (false, de lijn blijft), op een blindplaat gaat hij eruit en wordt de lijn "zelf vormgeven" met één positie minder',
+    [xa, xaZelfde, xb, L7x.patroon, m.lijnOpbouw(L7x).n], [false, true, true, 'vrij', nVoor - 1]);
+  /* met een gewone module (1 BU; de UO-module van Lijn 7 is er 2, en dan kost een armatuur
+     erbij een positie aan het eind - dat is lijnOpbouw, niet zetArmatuur) */
+  const L7z = JSON.parse(JSON.stringify(S7)); L7z.module = Object.assign({}, L7z.module, {code:'', uo:false});
+  const zet1 = m.zetArmatuur(L7z, m.lijnOpbouw(L7z), 1, true);
+  L7z.patroon = 'vrij'; L7z.armaturen = null; L7z.aantalBU = null; const nz = m.lijnOpbouw(L7z).n;
+  const zet2 = m.zetArmatuur(L7z, m.lijnOpbouw(L7z), 1, true), armB = L7z.armaturen.slice();
+  const zet3 = m.zetArmatuur(L7z, m.lijnOpbouw(L7z), 1, true), armC = L7z.armaturen.slice();
+  const zet4 = m.zetArmatuur(L7z, m.lijnOpbouw(L7z), 1, false), armD = L7z.armaturen.slice();
+  const zet5 = m.zetArmatuur(L7z, m.lijnOpbouw(L7z), 99, true);
+  is('een positie een armatuur maken: niet op een vast patroon, wel op het vrije (positie 1 erbij; nog eens verandert niets; dan weer blindplaat), niet voorbij het eind',
+    [nz > 1, m.lijnOpbouw(L7z).modBU, zet1, zet2, armB, zet3, armC, zet4, armD, zet5], [true, 1, false, true, [0, 1, nz - 1], true, [0, 1, nz - 1], true, [0, nz - 1], false]);
   /* het overzicht met een keuze: Lijn 7 (actief) en Lijn 16 t/m 17 */
   const sel7 = new Set([PW.lijnen[1].id, PW.lijnen[5].id]);
   const primK = m.overzichtPrimitieven(PW.werktekening, PW.lijnen, PW.ruimtes, {selectie:sel7, actief:PW.lijnen[1].id});
@@ -3734,12 +3771,23 @@ function is(wat, gekregen, verwacht){
   is('het overzicht met een keuze: 17 aanklikbare lijnen (16 getekend, 8 en 9 elk hun eigen), de gekozen gemarkeerd met de actieve apart, hun nummers ook',
     [lijnItems.length, lijnItems.filter(i => i.lijnId).length, lijnItems.filter(i => i.gekozen).map(i => [nrVan(i), i.actief]), primK.items.filter(i => i.soort === 'nummer' && i.gekozen).map(i => i.tekst)],
     [17, 17, [[2, true], [6, false], [6, false]], ['7', '16', '17']]);
-  const wtVak = PW.werktekening.vak, eW = Math.max(wtVak.x1 - wtVak.x0, wtVak.y1 - wtVak.y0) / 500;
+  const eK = primK.e, inE = d => Math.round(d / eK * 100) / 100, afr = x => Math.round(x * 10) / 10;
   const i8 = lijnItems.find(i => nrVan(i) === 3), i9 = lijnItems.find(i => nrVan(i) === 4), get89 = PW.werktekening.lijnen[7];
-  is('8 en 9 op één getekende lijn: elk 2e naast de lijn, aan weerskanten, met een smalle kliklijn (4e); de andere lijnen liggen op de tekening met een brede (14e)',
-    [Math.round(Math.hypot(i8.x1 - i9.x1, i8.y1 - i9.y1) / eW * 100) / 100, [Math.round((i8.x1 + i9.x1) / 2 * 10) / 10, Math.round((i8.y1 + i9.y1) / 2 * 10) / 10], [Math.round(get89.x1 * 10) / 10, Math.round(get89.y1 * 10) / 10],
-     i8.hitBreedte, i9.hitBreedte, lijnItems.filter(i => i.hitBreedte === 14).length, i8.naam, i9.naam],
-    [4, [Math.round(get89.x1 * 10) / 10, Math.round(get89.y1 * 10) / 10], [Math.round(get89.x1 * 10) / 10, Math.round(get89.y1 * 10) / 10], 4, 4, 15, 'Lijn 8', 'Lijn 9']);
+  const midden = (p, q) => [afr((i8[p] + i9[p]) / 2), afr((i8[q] + i9[q]) / 2)], begin89 = [afr(get89.x1), afr(get89.y1)];
+  is('8 en 9 op één getekende lijn: elk 3e naast de lijn, aan weerskanten (de platen raken elkaar niet); elk een brede kliklijn (14e) aan haar eigen kant, 7e van de getekende lijn, zodat de twee elkaar raken en niet overlappen; de andere lijnen liggen op de tekening met de kliklijn erop; de maat e is die van het vak met marge',
+    [inE(Math.hypot(i8.x1 - i9.x1, i8.y1 - i9.y1)), midden('x1', 'y1'), inE(Math.hypot(i8.hx1 - i9.hx1, i8.hy1 - i9.hy1)), midden('hx1', 'hy1'), inE(Math.hypot(i8.hx1 - get89.x1, i8.hy1 - get89.y1)),
+     i8.hitBreedte, i9.hitBreedte, lijnItems.filter(i => i.hitBreedte === 14).length, lijnItems.filter(i => i.hx1 === i.x1 && i.hy1 === i.y1 && i.hx2 === i.x2).length, i8.naam, i9.naam,
+     inE(Math.max(primK.vak.x1 - primK.vak.x0, primK.vak.y1 - primK.vak.y0) / 500)],
+    [6, begin89, 14, begin89, 7, 14, 14, 17, 15, 'Lijn 8', 'Lijn 9', 1]);
+  /* 8 gespiegeld, 9 niet: elk zijn nummer aan zijn eigen invoerkant (de getekende lijn loopt van links naar rechts) */
+  m.spiegelLijn(PW.lijnen[2]);
+  const primS = m.overzichtPrimitieven(PW.werktekening, PW.lijnen, PW.ruimtes);
+  m.spiegelLijn(PW.lijnen[2]);
+  const nrs89 = primS.items.filter(i => i.soort === 'nummer' && (i.tekst === '8' || i.tekst === '9'));
+  is('8 en 9 op één getekende lijn, alleen 8 gespiegeld: elk zijn nummer aan zijn eigen invoerkant (9 bij het begin, 8 bij het eind) in plaats van één "8/9"; ongespiegeld weer "8/9"',
+    [nrs89.map(i => i.tekst + '@' + (Math.abs(i.x - (get89.x1 - 10)) < 1e-6 ? 'begin' : Math.abs(i.x - (get89.x2 + 10)) < 1e-6 ? 'eind' : '?')).sort().join(' '), primS.items.filter(i => i.soort === 'nummer' && i.tekst === '8/9').length,
+     m.overzichtPrimitieven(PW.werktekening, PW.lijnen, PW.ruimtes).items.filter(i => i.soort === 'nummer' && i.tekst === '8/9').length],
+    ['8@eind 9@begin', 0, 1]);
   const wtLos = JSON.parse(JSON.stringify(PW.werktekening)); wtLos.lijnen[0].labels.forEach(lb => { lb.lijnId = null; });
   const primLos = m.overzichtPrimitieven(wtLos, PW.lijnen, PW.ruimtes, {selectie:sel7, actief:PW.lijnen[1].id});
   const losLijn = primLos.items.filter(i => i.soort === 'lijn')[0], losNr = primLos.items.find(i => i.soort === 'nummer');
@@ -3762,20 +3810,33 @@ function is(wat, gekregen, verwacht){
   is('gespiegeld in het overzicht: de twee sensoren van Lijn 7 (positie 1 en 13, nu 14 en 2) blijven op dezelfde getekende plek, het nummer gaat van −10 naar len + 10',
     [voor.sensoren.length, Object.keys(PW.lijnen[1].sensoren).join(','), na.sensoren, naVerwacht, voor.nummer, na.nummer], [2, '1,13', voor.sensoren, voor.sensoren, [-10], [r1(voor.len + 10)]]);
   const svgK = m.overzichtSvg(primK);
-  is('de SVG: 17 kliklijnen met de naam van de lijn, als laatste getekend; onder de 3 gekozen getekende lijnen een band, de actieve donkerder; hun nummers oranje',
-    [(svgK.match(/class="hit" data-lijn="/g) || []).length, svgK.includes('<title>Lijn 7 — klik om te kiezen, Ctrl+klik om erbij te kiezen</title>'), svgK.lastIndexOf('class="wtzicht') < svgK.indexOf('class="hit"'),
+  is('de SVG: 17 kliklijnen (14e, op de plek van de eigen kliklijn: die van Lijn 8 naast de getekende lijn) met de naam van de lijn, als laatste getekend; onder de 3 gekozen getekende lijnen een band, de actieve donkerder; hun nummers oranje',
+    [(svgK.match(/class="hit" data-lijn="/g) || []).length, (svgK.match(new RegExp('class="hit" data-lijn="[^"]*" x1="[^"]*" y1="[^"]*" x2="[^"]*" y2="[^"]*" stroke-width="' + (14 * eK) + '"', 'g')) || []).length,
+     svgK.includes('data-lijn="' + i8.lijnId + '" x1="' + (i8.hx1 - primK.vak.x0).toFixed(1) + '" y1="' + (primK.vak.y1 - i8.hy1).toFixed(1) + '"'), (i8.hy1 - primK.vak.y1).toFixed(1) !== (i8.y1 - primK.vak.y1).toFixed(1),
+     svgK.includes('<title>Lijn 7 — klik om te kiezen, Ctrl+klik om erbij te kiezen</title>'), svgK.lastIndexOf('class="wtzicht') < svgK.indexOf('class="hit"'),
      (svgK.match(/class="wthalo"/g) || []).length, (svgK.match(/class="wtzicht gekozen actief"/g) || []).length, (svgK.match(/fill="#EC6431"\/><text/g) || []).length],
-    [17, true, true, 3, 1, 3]);
-  is('het scherm: de lijneditor, de snelknoppen en het slepen werken op alle gekozen lijnen, de naam op de actieve alleen; de lijst en het overzicht kiezen met Ctrl/Shift+klik; het boek tekent de platen en kent geen keuze',
+    [17, 17, true, true, true, true, 3, 1, 3]);
+  is('het scherm: de lijneditor, de snelknoppen en het slepen werken op alle gekozen lijnen, de naam, de ruimte en het aantal op de actieve alleen; de lijst en het overzicht kiezen met Ctrl/Shift+klik; het boek tekent de platen en kent geen keuze',
     [/function tekenLijn\(\)\{[\s\S]{0,300}const doelen = geselecteerdeLijnen\(\);\n\s*const pasToe = fn => doelen\.forEach\(l => fn\(l\)\);/.test(llBron),
      llBron.includes("geselecteerdeLijnen().forEach(l => fn(l, l === lijn ? ob : lijnOpbouw(l)))"),
      /function koppelSlepen\([^)]*\)\{[\s\S]{0,400}const opAlle = fn =>/.test(llBron),
      llBron.includes("tekst('Naam van de lijn', lijn.naam, v => { lijn.naam = v; ververs(); }"),
+     llBron.includes("lijn.ruimte = v; P.lijnen.splice(laatste == null ? P.lijnen.length : laatste + 1, 0, lijn);"),
+     llBron.includes("tekst('Aantal identieke lijnen', lijn.aantal, v => { lijn.aantal = Math.max(1, Math.round(Number(v) || 1)); ververs(); vernieuwKop(); }"),
      llBron.includes("onclick:e => { selecteer(l.id, e.ctrlKey || e.metaKey || e.shiftKey); tekenAlles(); }"),
      llBron.includes("overzichtPrimitieven(wt, P.lijnen, P.ruimtes, {selectie:new Set(doelen.map(l => l.id)), actief:P.actief})"),
      llBron.includes("tekenOverzichtPdf(overzichtPrimitieven(P.werktekening, P.lijnen, P.ruimtes), "),
      /function tekenOverzichtPdf\([^)]*\)\{[\s\S]{0,4000}it\.soort === 'plaat'/.test(llBron)],
-    [true, true, true, true, true, true, true, true]);
+    [true, true, true, true, true, true, true, true, true, true]);
+  /* na de review (8-12-2026) */
+  is('na de review: Verwijder en Ruimte verwijderen maken de keuze weer één lijn; de × en de positieklik gaan per lijn door opAlle (met de melding); de kop van de editor gaat mee met aantal, lengte en modulecode; de klik in het overzicht neemt de dichtstbijzijnde kliklijn; de tekenaars nemen de maat e van de primitieven; de legenda kent het tussenstuk; Ctrl+Enter kiest erbij en de focus blijft op de tab',
+    [/function verwijderLijn\(\)\{[\s\S]{0,400}SELECTIE = new Set\(\[P\.actief\]\);/.test(llBron), /function verwijderRuimte\([^)]*\)\{[\s\S]{0,800}SELECTIE = new Set\(\[P\.actief\]\);/.test(llBron),
+     llBron.includes("opAlle((l, obL) => l === lijn ? true : verwijderBlindplaat(l, obL, i));"), llBron.includes("if(wat === 'wissel') return zetArmatuur(l, obL, i, armatuur);"),
+     (llBron.match(/vernieuwKop\(\)/g) || []).length, llBron.includes("const ax = i.hx1 == null ? i.x1 : i.hx1"),
+     llBron.includes("const e = prim.e || Math.max(w, h) / 500;"), llBron.includes("const e = (prim.e || Math.max(w, h) / 500) * s;"),
+     llBron.includes('<i class="tussen"></i> tussenstuk'), llBron.includes("onkeydown:e => { if((e.key === 'Enter' || e.key === ' ') && (e.ctrlKey || e.metaKey || e.shiftKey)){ e.preventDefault(); selecteer(l.id, true); tekenAlles(); } }"),
+     llBron.includes("tab.focus({preventScroll:true})")],
+    [true, true, true, true, 4, true, true, true, true, true, true]);
 }
 
 /* ---------------------------------------------------------------- verslag ---- */
