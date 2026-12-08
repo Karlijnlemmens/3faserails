@@ -164,8 +164,10 @@ tussenstukken and free-pattern armatures included — for a line whose invoer is
 other end than its label. "Werktekening weghalen" drops the drawing and the per-line
 records, the sensors stay. The overview (`overzichtPrimitieven()` → `overzichtSvg()`
 on screen, `tekenOverzichtPdf()` in the book) draws the lines blue with the project's
-number at the start of each, the modules yellow, the sensors as dots, the racks and the
-rest grey; a number the project does not know is grey, and so is a label whose place in
+number at the start of each, on a coupled line the plates of the project (armatures
+yellow, blind plates grey, nood green, sensors navy — see "Choosing lines" below), on a
+line that is not coupled the drawn symbols, the racks and the rest grey; a number the
+project does not know is grey, and so is a label whose place in
 the list lies beyond the line's `aantal` (lowered after the coupling), so no number
 stands at two lines. `ververs()` redraws the overview with the rest of the screen (3 ms
 on 10160: 955 items, 125 kB of SVG), so Spiegel, Verwijder, Dupliceer, a changed aantal
@@ -176,6 +178,44 @@ replacing when there are lines (`lijnenLeeg()`), not when only a drawing is load
 report boxes (Excel, werktekening) are emptied and closed at start and on "Alles wissen"
 (`verbergVerslagen()`): a saved project file is the page as it stood, so the report of
 that moment sat in it with a dead ×, and after wiping it stood above an empty project.
+
+**Choosing lines and editing them together** (8-12-2026). A click on a line in the
+overview of the werktekening, or on its tab in the list, makes it the active line;
+Ctrl+click (Cmd or Shift too) adds a line to the choice or takes it off again, and
+"Zelfde lijnen erbij" (in the overview's bar and in the line editor) adds every line
+that is exactly like the active one. `lijnHandtekening()` says what "exactly like" is:
+everything the editor sets — length, pattern (with the free pattern's armatures and
+BU), module, aansluiting, montage, verstelbaar, damwandhaak and its type, blindplaat,
+doorlussen, margeNegeren, nood, sensors, tussenstukken — and not the name, the room,
+the aantal or the labels. On 10160 that makes Lijn 7 and Lijn 16 t/m 17 the same, Lijn 8
+not (another module) and Lijn 9 not (no damwandhaak); a line without a twin gets a
+note. The choice (`SELECTIE`, `geselecteerdeLijnen()`, `selecteer()`,
+`selecteerZelfde()`) is not part of the project and is not saved; it counts only while
+it holds the active line, so "+ Lijn", Dupliceer, Verwijder, an import or a reopened
+project bring it back to that one line, and the last chosen line cannot be taken off.
+With more than one line chosen the line editor says so in its header ("+ Lijn 16 t/m 17
+— een wijziging hier geldt voor alle 2 gekozen lijnen", with "Alleen deze lijn" to let
+go), and every change in it goes to all chosen lines (`pasToe` in `tekenLijn()`): the
+fields, the ticks, the quick buttons of the sections, Spiegel, and the drags (`opAlle`
+in `koppelSlepen()`: a nood or sensor to the same position, a blind plate or
+tussenstuk to the same seam, on each line where its own layout allows it — a sensor
+wants a blind plate, a tussenstuk a seam before the end — with a note counting the
+lines where it could not). The name is the active line's alone, and Dupliceer and
+Verwijder act on the active line only. The overview shows the lines as they are in the
+project, so the change stands there at once: for a coupled line
+`overzichtPrimitieven()` lays the plates of its `lijnOpbouw()` along the drawn line
+(mm scaled to the drawn length, `mm / ob.lengteMm * l.len`, from the other end when
+the line is gespiegeld; a UO module as its module part plus the half blind plate),
+armatures yellow, blind plates grey, nood green, sensors navy, a tussenstuk a small
+grey dot; a line that is not coupled keeps its drawn symbols. Two project lines on one
+drawn line (L8/L9 on 10160) lie 2e beside it, one on each side, each with its own
+click line; the click lines are invisible 14e-wide strokes drawn last (4e for the
+shared pair, and the click takes the nearest line, because two 14e strokes 4e apart
+overlapped and every click landed on the top one). A chosen line gets an orange band
+under it (`.wthalo`, darker for the active line), its number turns orange, and its tab
+in the list is marked. The PDF page draws the same primitives without the choice.
+Measured on 10160: `tekenWerktekening()` 6,5 ms (1344 items, 172 kB of SVG; it was
+3,1 ms with 955 items when it drew the drawing's symbols), `ververs()` 7,4 ms.
 
 **Doorlussen.** `doorlussen` is a choice on every line ("doorgelust vanuit de vorige
 lijn"): the line hangs behind the previous one. Inside sales' rule (1-12-2026): chain
@@ -306,6 +346,7 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 - a rule (pattern, mounting, nood, sensors) → the constants at the top and `lijnOpbouw()`, `lijnArtikelen()`, `lijnMeldingen()`; the proofs in `tools/controleer-logica.mjs` ("lichtlijn")
 - the drawing on screen or in the PDF → `lijnRijen()`, then `lijnSvg()` or `tekenLijnPdf()`; the screen look (the light-blue `.tekenvak`, yellow armatures with a navy edge, grey blind plates, the profile row in units, seams and × only on hover or while dragging) is CSS in the page, in the railconfigurator's style
 - dragging → `koppelSlepen()`
+- choosing lines and editing them together → `SELECTIE`, `geselecteerdeLijnen()`, `selecteer()`, `lijnHandtekening()`, `selecteerZelfde()`; `pasToe` in `tekenLijn()`, `opAlle` in `koppelSlepen()`, the click handler in `tekenWerktekening()`; the proofs in `tools/controleer-logica.mjs` ("lijnen kiezen en samen bewerken")
 - the werktekening → the `WT_` constants, `werktekeningLezen()` (the PDF), `werktekeningOntleden()` (lines, symbols, labels; `tekstBreedte()` for the label pieces), `plaatsingUitLijn()` / `lijnSensorPlekken()` / `werktekeningKoppelen()` / `werktekeningToepassen()` (the coupling), `overzichtPrimitieven()` (the overview), `verbergVerslagen()` (the report boxes); the proofs in `tools/controleer-logica.mjs` on `docs/bronnen/lichtlijn/voorbeeld-werktekening.pdf`, on synthetic content streams and pdf-lib pages, and on `tools/proef-beveiligd.pdf` (a one-page PDF encrypted with an owner password, for the "beveiligd" message)
 - a PDF page → `buildPdf()`; the book order → `lichtlijnBoekDelen()`, `assembleFinalPdf()`
 - the projectboek step (briefing, contacts, lichtplan, fixtures) → the shared scripts (`docs/gedeeld.md`); the state → `leegBoek()`, `boekBijwerken()`
@@ -630,6 +671,45 @@ sixteen breaks made on purpose, each red. Measured: redrawing the overview in
 collinear touching lines stay one drawn line (the first review's decision); a hand-made
 line *behind* the list (number 18 on 10160) still falls back on its number, because
 that number is nobody's label.
+
+**Choosing lines in the overview and editing them together** (8-12-2026, the user,
+with a screenshot of the overview and one of the line editor: "hij herkent goed de
+verschillende lijnen en ruimtes. Deze kan hij dus al categorizeren. Ik wil dat je
+verschillende lijnen kunt selecteren die hetzelfde zijn en die dan kunt aanpassen
+zoals in de 2e foto. na het aanpassen worden de wijzigingen direct weergegeven in de
+nieuwe werktekening"). Three things: a choice of lines, the editor working on all of
+them, and the overview showing the project instead of the drawing. The choice is
+deliberately not in the project: a saved file or a reopened project starts with one
+line, and a choice that no longer holds the active line is dropped rather than silently
+applied to lines the user is not looking at — "+ Lijn", Dupliceer, Verwijder and the
+imports all change the active line along another road. "Zelfde" is the editor's fields
+and nothing else (`lijnHandtekening()`): the name, the room, the aantal and the labels
+are what tells lines apart in the book, not what makes them the same line; on 10160
+"Zelfde lijnen erbij" from Lijn 7 finds Lijn 16 t/m 17 and not Lijn 8 (module 40120
+against 4060) or Lijn 9 (no damwandhaak), which the user's screenshot shows as three
+different lines too. The name field, Dupliceer and Verwijder stay on the active line: a
+name for seven lines is a mistake, and a Verwijder on a group is the kind of thing
+nobody means. Drags go to the same position on every chosen line where that line's own
+layout allows it (`opAlle`): a sensor at position 13 of a line with 12 positions is
+skipped and counted in a note, not forced. The overview used to draw the werktekening's
+own symbols on every line; now a coupled line shows its `lijnOpbouw()` — the only way
+the user sees a pattern change, a dragged sensor or a Spiegel at once. In Playwright:
+Ctrl+click on L8 and then on L9 left the choice unchanged — the two click strokes (14e
+wide, 4e apart) overlapped and both clicks landed on the stroke drawn last, so L9 was
+added and taken off again; the pair now has 4e strokes and the click handler takes the
+nearest line. Before that L9 had no click stroke at all: the shared drawn line had one
+owner, so now each owner gets its own line 2e to the side. Nine proofs added, eighteen
+breaks made on purpose, each red; the proof of the overview's plate count went from
+108 to 114 with the second owner (the count before was a line short). Measured on
+10160: 17 click lines; `tekenWerktekening()` 6,5 ms for 1344 items and 172 kB of SVG
+(3,1 ms and 955 items when it drew the drawing's symbols), `ververs()` 7,4 ms, typing
+22 characters in the project name 414 ms in Playwright (303 ms before); the PDF page
+"Overzicht van de lichtlijnen" shows the plates and no choice, the whole book of 10160
+is 26 pages and 2,3 MB. The browser scenario (in the session's scratchpad, not in the
+repo): click L7, Ctrl+L8, Ctrl+L9, Ctrl+L9 again, "Zelfde lijnen erbij", pattern to
+derde on both, a sensor and a nood dragged onto both, Spiegel on both, "Alleen deze
+lijn", Ctrl+click in the list, "+ Lijn" leaves one line, the name on the active line
+only, no page errors.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the new system itself, which end

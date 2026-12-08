@@ -3236,8 +3236,10 @@ function is(wat, gekregen, verwacht){
      'KOLOM_LIJN', 'excelDatum', 'verdeel', 'materialenKolommen', 'lijnUitKolom', 'materialenUitRijen',
      'WT_MIN_LIJN', 'WT_LIJN_AFSTAND', 'WT_SYMBOOL_GAT', 'WT_SYMBOOL_LANG', 'WT_OP_LIJN', 'WT_LABEL_AFSTAND', 'WT_OVERIG_MAX', 'WT_LABEL',
      'pdfOpdrachten', 'cmapTabel', 'tekeningUitOpdrachten', 'kleurKlasse', 'lijnenUitStukken', 'symbolenUitVormen', 'afstandTotLijn', 'werktekeningOntleden',
-     'werktekeningLezen', 'tekstBreedte', 'WT_BREED', 'plaatsingUitLijn', 'mvTekst', 'lijnSensorPlekken', 'sensorenOpPlekken', 'werktekeningKoppelen', 'werktekeningToepassen', 'spiegelLijn', 'overzichtPrimitieven', 'overzichtSvg'],
-    'const DATA = globalThis.__lichtlijnData;');
+     'werktekeningLezen', 'tekstBreedte', 'WT_BREED', 'plaatsingUitLijn', 'mvTekst', 'lijnSensorPlekken', 'sensorenOpPlekken', 'werktekeningKoppelen', 'werktekeningToepassen', 'spiegelLijn', 'overzichtPrimitieven', 'overzichtSvg',
+     'actieveLijn', 'SELECTIE', 'geselecteerdeLijnen', 'selecteer', 'lijnHandtekening', 'selecteerZelfde'],
+    /* de selectie werkt op het project P van de pagina: hier een leeg project, dat de proeven vullen */
+    'const DATA = globalThis.__lichtlijnData;\nlet P = {lijnen:[], ruimtes:[], actief:null};', ['P']);
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
   /* Sinds 7-12-2026 houdt de tool 0,5 m vrij van de muur aan beide kanten. Het werkboek
@@ -3539,8 +3541,9 @@ function is(wat, gekregen, verwacht){
   is('P.werktekening bewaart de tekening met per label de lijn van de tool', [PW.werktekening.lijnen.length, PW.werktekening.lijnen[7].labels.map(l => l.tekst + '>' + l.lijnId + '/' + l.k), PW.werktekening.lijnen[0].labels[0].lijnId === PW.lijnen[0].id, PW.werktekening.lijnen[5].labels[0].k],
     [16, ['L8>' + PW.lijnen[2].id + '/0', 'L9>' + PW.lijnen[3].id + '/0'], true, 5]);
   const prim = m.overzichtPrimitieven(PW.werktekening, PW.lijnen, PW.ruimtes);
-  is('het overzicht: de nummers van de tool bij het begin van elke lijn, 8/9 op de gedeelde lijn, 108 armatuursymbolen', [prim.items.filter(i => i.soort === 'nummer').map(i => i.tekst).join(' '), prim.items.filter(i => i.soort === 'module').length, m.overzichtSvg(prim).startsWith('<svg')],
-    ['1 2 3 4 5 6 7 8/9 10 11 12 13 14 15 16 17', 108, true]);
+  is('het overzicht: de nummers van de tool bij het begin van elke lijn, 8/9 op de gedeelde lijn; elke gekoppelde lijn toont de armaturen van het project (114, zoals getekend: 8 en 9 elk hun eigen) en geen getekend symbool meer',
+    [prim.items.filter(i => i.soort === 'nummer').map(i => i.tekst).join(' '), prim.items.filter(i => i.soort === 'plaat' && i.module).length, prim.items.filter(i => i.soort === 'module').length, m.overzichtSvg(prim).startsWith('<svg')],
+    ['1 2 3 4 5 6 7 8/9 10 11 12 13 14 15 16 17', 114, 0, true]);
   /* spiegelen: de invoer aan het andere eind */
   m.spiegelLijn(PW.lijnen[0]);
   is('gespiegeld: positie i wordt n-1-i', [PW.lijnen[0].sensoren, PW.lijnen[0].werktekening.gespiegeld], [{2:'ES', 13:'ED', 23:'ES'}, true]);
@@ -3691,6 +3694,88 @@ function is(wat, gekregen, verwacht){
   is('het scherm: ververs() tekent het overzicht van de werktekening mee (Spiegel, Verwijder, Dupliceer, aantal), de verslagvakken gaan dicht bij de start en bij "Alles wissen", de lijneditor telt in enkelvoud',
     [/function ververs\(\)\{[^}]*tekenWerktekening\(\);/.test(llBron), /function wisAlles\(\)\{[^}]*verbergVerslagen\(\);/.test(llBron), /\(function start\(\)\{[^}]*verbergVerslagen\(\);/.test(llBron),
      llBron.includes("(w.modules != null ? ' · ' + mvTekst(w.modules, 'armatuur', 'armaturen') + ', ' + mvTekst(w.sensoren, 'sensor', 'sensoren') : '')")], [true, true, true, true]);
+
+  /* ---- lijnen kiezen en samen bewerken (8-12-2026). De gebruiker: "ik wil dat je
+     verschillende lijnen kunt selecteren die hetzelfde zijn en die dan kunt aanpassen …
+     na het aanpassen worden de wijzigingen direct weergegeven in de nieuwe werktekening".
+     De keuze leeft op P (hier het lege project van de geknipte kern, gevuld met de zes
+     lijnen van 10160: 1 = Lijn 1 t/m 6, 2 = Lijn 7, 3 = Lijn 8, 4 = Lijn 9, 5 = Lijn 10
+     t/m 15, 6 = Lijn 16 t/m 17); het overzicht gaat op PW van hierboven. ---- */
+  const SP = m.P;
+  SP.lijnen = M.lijnen.map(r => JSON.parse(JSON.stringify(r.lijn))); SP.ruimtes = M.ruimtes; SP.actief = SP.lijnen[0].id;
+  const sid = SP.lijnen.map(l => l.id);
+  const gekozenNrs = () => m.geselecteerdeLijnen().map(l => sid.indexOf(l.id) + 1);
+  const stappen = [gekozenNrs()];                                     /* alleen de actieve */
+  m.selecteer(sid[1], false); stappen.push(gekozenNrs());             /* klik: alleen die, en actief */
+  m.selecteer(sid[2], true); stappen.push(gekozenNrs());              /* Ctrl+klik: erbij, en actief */
+  m.selecteer(sid[0], true); stappen.push(gekozenNrs());              /* de actieve eerst, de rest op volgorde van het project */
+  m.selecteer(sid[0], true); stappen.push(gekozenNrs());              /* Ctrl+klik op een gekozen lijn haalt hem eraf; de eerste overgebleven wordt actief */
+  m.selecteer(sid[2], true); stappen.push(gekozenNrs());
+  m.selecteer(sid[1], true); stappen.push(gekozenNrs());              /* de laatste blijft */
+  m.selecteer('bestaat-niet', true); stappen.push(gekozenNrs());
+  SP.actief = sid[4]; stappen.push(gekozenNrs().concat(m.SELECTIE.size));   /* de actieve lijn wisselt langs een andere weg: de keuze is weer één lijn */
+  is('kiezen: klik, Ctrl+klik erbij en eraf, de actieve eerst, de laatste blijft, een onbekende lijn doet niets, een andere actieve lijn maakt de keuze weer één',
+    stappen, [[1], [2], [3, 2], [1, 2, 3], [2, 3], [2], [2], [2], [5, 1]]);
+  const ht = l => m.lijnHandtekening(l), kopieMet = (l, extra) => Object.assign(JSON.parse(JSON.stringify(l)), extra);
+  const S7 = SP.lijnen[1], S8 = SP.lijnen[2], S9 = SP.lijnen[3];
+  is('zelfde lijn: wat de editor instelt telt (10160: Lijn 7 = Lijn 16 t/m 17; Lijn 8 heeft een andere module, Lijn 9 geen damwandhaak), naam, ruimte, aantal en labels niet; een nood of een andere lengte wel',
+    [ht(S7) === ht(SP.lijnen[5]), ht(S7) === ht(S8), ht(S8) === ht(S9),
+     ht(kopieMet(S7, {id:'x', naam:'Anders', ruimte:'r9', aantal:4, labels:['L99'], werktekening:null})) === ht(S7),
+     ht(kopieMet(S7, {nood:[3]})) === ht(S7), ht(kopieMet(S7, {lengte:'35,2'})) === ht(S7)],
+    [true, false, false, true, false, false]);
+  SP.actief = sid[1]; const z7 = m.selecteerZelfde(), z7n = gekozenNrs();
+  SP.actief = sid[2]; const z8 = m.selecteerZelfde(), z8n = gekozenNrs();
+  SP.actief = sid[0]; const z1 = m.selecteerZelfde(), z1n = gekozenNrs();
+  is('"Zelfde lijnen erbij": vanaf Lijn 7 ook 16 t/m 17, vanaf Lijn 8 niets (1, dus de melding), vanaf Lijn 1 t/m 6 ook 10 t/m 15', [z7, z7n, z8, z8n, z1, z1n], [2, [2, 6], 1, [3], 2, [1, 5]]);
+  /* het overzicht met een keuze: Lijn 7 (actief) en Lijn 16 t/m 17 */
+  const sel7 = new Set([PW.lijnen[1].id, PW.lijnen[5].id]);
+  const primK = m.overzichtPrimitieven(PW.werktekening, PW.lijnen, PW.ruimtes, {selectie:sel7, actief:PW.lijnen[1].id});
+  const lijnItems = primK.items.filter(i => i.soort === 'lijn'), nrVan = i => PW.lijnen.findIndex(l => l.id === i.lijnId) + 1;
+  is('het overzicht met een keuze: 17 aanklikbare lijnen (16 getekend, 8 en 9 elk hun eigen), de gekozen gemarkeerd met de actieve apart, hun nummers ook',
+    [lijnItems.length, lijnItems.filter(i => i.lijnId).length, lijnItems.filter(i => i.gekozen).map(i => [nrVan(i), i.actief]), primK.items.filter(i => i.soort === 'nummer' && i.gekozen).map(i => i.tekst)],
+    [17, 17, [[2, true], [6, false], [6, false]], ['7', '16', '17']]);
+  const wtVak = PW.werktekening.vak, eW = Math.max(wtVak.x1 - wtVak.x0, wtVak.y1 - wtVak.y0) / 500;
+  const i8 = lijnItems.find(i => nrVan(i) === 3), i9 = lijnItems.find(i => nrVan(i) === 4), get89 = PW.werktekening.lijnen[7];
+  is('8 en 9 op één getekende lijn: elk 2e naast de lijn, aan weerskanten, met een smalle kliklijn (4e); de andere lijnen liggen op de tekening met een brede (14e)',
+    [Math.round(Math.hypot(i8.x1 - i9.x1, i8.y1 - i9.y1) / eW * 100) / 100, [Math.round((i8.x1 + i9.x1) / 2 * 10) / 10, Math.round((i8.y1 + i9.y1) / 2 * 10) / 10], [Math.round(get89.x1 * 10) / 10, Math.round(get89.y1 * 10) / 10],
+     i8.hitBreedte, i9.hitBreedte, lijnItems.filter(i => i.hitBreedte === 14).length, i8.naam, i9.naam],
+    [4, [Math.round(get89.x1 * 10) / 10, Math.round(get89.y1 * 10) / 10], [Math.round(get89.x1 * 10) / 10, Math.round(get89.y1 * 10) / 10], 4, 4, 15, 'Lijn 8', 'Lijn 9']);
+  const wtLos = JSON.parse(JSON.stringify(PW.werktekening)); wtLos.lijnen[0].labels.forEach(lb => { lb.lijnId = null; });
+  const primLos = m.overzichtPrimitieven(wtLos, PW.lijnen, PW.ruimtes, {selectie:sel7, actief:PW.lijnen[1].id});
+  const losLijn = primLos.items.filter(i => i.soort === 'lijn')[0], losNr = primLos.items.find(i => i.soort === 'nummer');
+  is('een lijn die niet aan het project gekoppeld is, staat zoals getekend (7 armaturen), zonder kliklijn en met haar label grijs; de platen van de rest blijven (114 − 7)',
+    [primLos.items.filter(i => i.soort === 'module').length, losLijn.lijnId, losLijn.naam, losLijn.gekozen, losLijn.hitBreedte, primLos.items.filter(i => i.soort === 'plaat' && i.module).length, losNr.bekend, losNr.tekst],
+    [7, null, '', false, 14, 107, false, 'L1']);
+  /* gespiegeld: de invoer aan het andere eind; de platen liggen vanaf dat eind, en omdat
+     de opbouw symmetrisch is (een kop aan weerskanten) staat een sensor op positie n−1−i
+     op precies dezelfde getekende plek als eerst op positie i */
+  const r1 = x => Math.round(x * 10) / 10;
+  const opLijn7 = prim => { const li = prim.items.filter(i => i.soort === 'lijn').find(i => nrVan(i) === 2); const dx = li.x2 - li.x1, dy = li.y2 - li.y1, len = Math.hypot(dx, dy);
+    const erop = prim.items.filter(i => (i.soort === 'sensor' || i.soort === 'nummer') && Math.abs((i.x - li.x1) * dy - (i.y - li.y1) * dx) / len < 1e-6);
+    const t = i => r1(((i.x - li.x1) * dx + (i.y - li.y1) * dy) / len);
+    return {len, sensoren:erop.filter(i => i.soort === 'sensor').map(t).sort((a, b) => a - b), nummer:erop.filter(i => i.soort === 'nummer').map(t)}; };
+  const voor = opLijn7(primK), ob7 = m.lijnOpbouw(PW.lijnen[1]);
+  m.spiegelLijn(PW.lijnen[1]);
+  const na = opLijn7(m.overzichtPrimitieven(PW.werktekening, PW.lijnen, PW.ruimtes));
+  const naVerwacht = Object.keys(PW.lijnen[1].sensoren).map(Number).map(j => { const p = ob7.posities[j]; return r1(voor.len - (p.van + p.mm / 2) / ob7.lengteMm * voor.len); }).sort((a, b) => a - b);
+  m.spiegelLijn(PW.lijnen[1]);
+  is('gespiegeld in het overzicht: de twee sensoren van Lijn 7 (positie 1 en 13, nu 14 en 2) blijven op dezelfde getekende plek, het nummer gaat van −10 naar len + 10',
+    [voor.sensoren.length, Object.keys(PW.lijnen[1].sensoren).join(','), na.sensoren, naVerwacht, voor.nummer, na.nummer], [2, '1,13', voor.sensoren, voor.sensoren, [-10], [r1(voor.len + 10)]]);
+  const svgK = m.overzichtSvg(primK);
+  is('de SVG: 17 kliklijnen met de naam van de lijn, als laatste getekend; onder de 3 gekozen getekende lijnen een band, de actieve donkerder; hun nummers oranje',
+    [(svgK.match(/class="hit" data-lijn="/g) || []).length, svgK.includes('<title>Lijn 7 — klik om te kiezen, Ctrl+klik om erbij te kiezen</title>'), svgK.lastIndexOf('class="wtzicht') < svgK.indexOf('class="hit"'),
+     (svgK.match(/class="wthalo"/g) || []).length, (svgK.match(/class="wtzicht gekozen actief"/g) || []).length, (svgK.match(/fill="#EC6431"\/><text/g) || []).length],
+    [17, true, true, 3, 1, 3]);
+  is('het scherm: de lijneditor, de snelknoppen en het slepen werken op alle gekozen lijnen, de naam op de actieve alleen; de lijst en het overzicht kiezen met Ctrl/Shift+klik; het boek tekent de platen en kent geen keuze',
+    [/function tekenLijn\(\)\{[\s\S]{0,300}const doelen = geselecteerdeLijnen\(\);\n\s*const pasToe = fn => doelen\.forEach\(l => fn\(l\)\);/.test(llBron),
+     llBron.includes("geselecteerdeLijnen().forEach(l => fn(l, l === lijn ? ob : lijnOpbouw(l)))"),
+     /function koppelSlepen\([^)]*\)\{[\s\S]{0,400}const opAlle = fn =>/.test(llBron),
+     llBron.includes("tekst('Naam van de lijn', lijn.naam, v => { lijn.naam = v; ververs(); }"),
+     llBron.includes("onclick:e => { selecteer(l.id, e.ctrlKey || e.metaKey || e.shiftKey); tekenAlles(); }"),
+     llBron.includes("overzichtPrimitieven(wt, P.lijnen, P.ruimtes, {selectie:new Set(doelen.map(l => l.id)), actief:P.actief})"),
+     llBron.includes("tekenOverzichtPdf(overzichtPrimitieven(P.werktekening, P.lijnen, P.ruimtes), "),
+     /function tekenOverzichtPdf\([^)]*\)\{[\s\S]{0,4000}it\.soort === 'plaat'/.test(llBron)],
+    [true, true, true, true, true, true, true, true]);
 }
 
 /* ---------------------------------------------------------------- verslag ---- */
