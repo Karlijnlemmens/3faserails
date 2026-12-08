@@ -732,9 +732,11 @@ lijn", Ctrl+click in the list, "+ Lijn" leaves one line, the name on the active 
 only, no page errors.
 
 **The review of choosing lines** (8-12-2026; three reviewers — the browser flow, the
-logic and the proofs, the PDF and the docs — and two refuters per finding; 26 findings,
-five confirmed, six split, the rest nits, verified in a second round after the first
-one ran into the usage limit). Confirmed and fixed: after Verwijder or "Ruimte
+logic and the proofs, the PDF and the docs — and two refuters per finding; 26 findings:
+five confirmed and six split in the first round, which ran into the usage limit, and the
+nine without a vote in a second round — six confirmed, two split, one refuted, the
+keyboard-and-focus point, done all the same because it costs nothing). Confirmed and
+fixed: after Verwijder or "Ruimte
 verwijderen" the id of the removed line stayed in `SELECTIE`, so the one remaining line
 counted as one of two and a Ctrl+click on it took it off and threw a TypeError —
 `geselecteerdeLijnen()` now drops ids that no longer exist, and both removals reset the
