@@ -24,6 +24,47 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-m — 9-12-2026 — `0e79037`
+
+Alleen de **Lichtlijn**: de werktekening van de installateur inlezen, en lijnen in dat
+overzicht kiezen en samen bewerken.
+
+- **"Werktekening (PDF) inlezen"**, de knop bij Ruimtes en lijnen: de tool leest de
+  tekening van de installateur (de rode lichtlijnen, de gele armaturen en sensoren, de
+  labels L1, L2, …), koppelt per nummer aan de lijnen van het project, zet de sensoren
+  op de blindplaat waar ze getekend staan en meldt wat afwijkt — op project 10160 is
+  elke lijn op de tekening ruim 2 m korter dan de lijst rekent, en dat staat nu als
+  let-op bij de lijn ("controleer de maat muur tot muur voor er besteld wordt"). Nood
+  staat niet op de tekening en blijft zoals de lijst zegt. Een label dat per letter is
+  gezet (CAD-exports) en een lijn in meer stukken worden goed gelezen; een beveiligde
+  PDF geeft een Nederlandse melding. De tekening gaat mee in het projectbestand.
+- **"Spiegel"** bij een lijn zet de invoer aan het andere eind; sensoren, nood en
+  tussenstukken gaan mee.
+- **Het overzicht van de werktekening** staat op het scherm boven de ruimtes en als
+  eerste pagina van het Installatieoverzicht in de PDF ("Overzicht van de
+  lichtlijnen"), met bij elke lijn het nummer uit dit boek aan de invoerkant, en elke
+  lijn getekend zoals ze in het project staat: armaturen geel, blindplaten grijs, nood
+  groen, sensoren donker, een tussenstuk als kleine stip. Wat je in de lijneditor
+  verandert, staat er meteen. Twee lijnen op één getekende lijn (8 en 9 op 10160) liggen
+  naast elkaar en zijn elk aan te klikken; nummers die over elkaar zouden vallen
+  schuiven uit elkaar.
+- **Lijnen kiezen en samen bewerken:** klik op een lijn in het overzicht (of op haar
+  tab) om haar te kiezen, Ctrl+klik of Shift+klik om er meer te kiezen of er een af te
+  halen; "Zelfde lijnen erbij" kiest alle lijnen die precies zo zijn als de actieve
+  (lengte, patroon, module, sensoren, nood, tussenstukken, montage, blindplaat — niet
+  naam, ruimte of aantal). De lijneditor zegt in zijn kop voor hoeveel lijnen de
+  wijziging geldt, en elke wijziging daar — velden, vinkjes, Spiegel, slepen en klikken
+  in de tekening — gaat naar alle gekozen lijnen; waar het op een lijn niet kan (geen
+  blindplaat op die plek, een sensor erop, een vast patroon) blijft die lijn zoals ze
+  was en zegt een melding bij hoeveel lijnen dat zo was. Naam, ruimte en aantal blijven
+  van de actieve lijn alleen; "Alleen deze lijn" laat de rest los. De keuze wordt niet
+  opgeslagen: een geopend project begint weer met één lijn.
+
+PDF-regressie: alleen de lichtlijn anders (de overzichtspagina van de werktekening in
+het demoboek, nog steeds 26 pagina's), de andere zeven gelijk aan release-2026-12-l.
+De tag `release-2026-12-m` zet je zelf op `0e79037`'s releasecommit vanaf de laptop
+(zie boven).
+
 ## release-2026-12-l — 7-12-2026 — `f7b91be`
 
 Alleen de **Lichtlijn**, naar aanleiding van de terugkoppeling van een installateur
