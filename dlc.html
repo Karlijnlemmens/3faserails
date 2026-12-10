@@ -119,10 +119,11 @@
   .beeldvak.erboven{border-color:var(--blue); border-style:dashed; background:#EEF5FC;}
   .beeldvak img{width:100%; height:100%; object-fit:contain; display:block;}
   .beeldvak .leeg{font-size:11px; color:var(--slate); text-align:center; padding:6px; line-height:1.3;}
-  /* De vijf vakken in de schikking van het blad: links de gegevens met daaronder de
-     toepassing, rechts de hoofdfoto, twee details en de afmetingen. */
+  /* De zes vakken in de schikking van het blad: links de gegevens met daaronder de
+     toepassing, rechts de hoofdfoto met de tweede hoofdfoto eronder, dan twee details
+     en de afmetingen. */
   .beeldblad{display:grid; gap:8px; grid-template-columns:1fr 1fr 1fr 1fr;
-    grid-template-areas:"tabel tabel hoofd hoofd" "tabel tabel hoofd hoofd"
+    grid-template-areas:"tabel tabel hoofd hoofd" "tabel tabel hoofd hoofd" "tabel tabel hoofd2 hoofd2"
                         "toep toep det1 det2" "toep toep afm afm";}
   .beeldblad-tabel{grid-area:tabel; border:1.5px dashed var(--border); border-radius:10px; min-height:84px;
     display:grid; place-items:center; font-size:11px; color:var(--slate);}
@@ -130,6 +131,7 @@
   .beeldblad-label{font-size:10.5px; font-weight:700; color:var(--slate);}
   .beeldblad .beeldvak{flex:1 1 auto; aspect-ratio:auto; min-height:70px;}
   .vak-hoofdfoto{grid-area:hoofd;} .vak-hoofdfoto .beeldvak{min-height:150px;}
+  .vak-hoofdfoto2{grid-area:hoofd2;}
   .vak-toepassing{grid-area:toep;} .vak-toepassing .beeldvak{min-height:150px;}
   .vak-detail1{grid-area:det1;} .vak-detail2{grid-area:det2;}
   .vak-afmetingen{grid-area:afm;}
@@ -747,33 +749,40 @@ function leegBlad(){
     velden,                 /* id -> {l:label, w:waarde} */
     extra:[],               /* [{kop, l, w}] handmatig bijgezette regels */
     uitData:null,           /* wat vulUitProductdata() bij welke code invulde, om het bij een andere code weer weg te halen */
-    /* de vijf fotovakken van het blad, zie BEELDVAKKEN */
-    hoofdfoto:'', afmetingen:'', toepassing:'', detail1:'', detail2:'',
+    /* de zes fotovakken van het blad, zie BEELDVAKKEN */
+    hoofdfoto:'', afmetingen:'', toepassing:'', detail1:'', detail2:'', hoofdfoto2:'',
     uitsnede:{},            /* vak -> {x, y, zoom, heel}, alleen waar de gebruiker zelf koos (zie uitsnedeNorm) */
     beelden:[],             /* alleen nog beelden uit een oude special die niet in een vak pasten */
     plaktekst:'',
     uitslag:null,
   };
 }
-/* De vijf fotovakken, met de nummers uit de schets van de gebruiker (september 2026):
+/* De zes fotovakken, met de nummers uit de schets van de gebruiker (september 2026):
    1 hoofdfoto rechtsboven, 2 afmetingen rechtsonder, 3 toepassing links onder de
-   tabel, 4 en 5 twee details naast elkaar tussen hoofdfoto en afmetingen. Waar ze op
-   het blad staan rekenen hoofdfotoPlek() en onderzone() uit (zie FOTO). */
+   tabel, 4 en 5 twee details naast elkaar tussen hoofdfoto en afmetingen. 6 is er
+   sinds december 2026: een tweede hoofdfoto, recht onder 1 naast de tabel (een ander
+   aanzicht van het product), zodat het wit onder foto 1 bij een lange tabel gevuld
+   kan worden. Waar ze op het blad staan rekenen hoofdfotoPlek(), hoofdfoto2Plek() en
+   onderzone() uit (zie FOTO). */
 const BEELDVAKKEN = [
   {id:'hoofdfoto',  nr:1, label:'Hoofdfoto'},
   {id:'afmetingen', nr:2, label:'Afmetingen'},
   {id:'toepassing', nr:3, label:'Toepassing'},
   {id:'detail1',    nr:4, label:'Detail 1'},
   {id:'detail2',    nr:5, label:'Detail 2'},
+  {id:'hoofdfoto2', nr:6, label:'Hoofdfoto 2'},
 ];
+/* De twee hoofdfoto's: in de bovenzone naast de tabel, nooit gevuld uit een oude rij */
+const HOOFDVAKKEN = ['hoofdfoto', 'hoofdfoto2'];
 /* Een special van vóór de vijf vakken had een hoofdfoto en een rij beelden onderaan.
    Die beelden gaan in de volgorde van de legenda in de lege vakken (2, 3, 4, 5), zodat
    er niets verloren gaat; wat daarna nog over is blijft in S.beelden staan en het
-   paneel laat het zien, om weg te halen of naar een vak te slepen. */
+   paneel laat het zien, om weg te halen of naar een vak te slepen. Een hoofdfotovak
+   (1 en 6) wordt nooit zo gevuld: een tweede hoofdfoto is een keuze. */
 function beeldenNaarVakken(S){
   const rest = [];
   (S.beelden||[]).forEach(uri=>{
-    const vak = BEELDVAKKEN.find(v=>v.id!=='hoofdfoto' && !S[v.id]);
+    const vak = BEELDVAKKEN.find(v=>!HOOFDVAKKEN.includes(v.id) && !S[v.id]);
     if(vak) S[vak.id] = uri; else rest.push(uri);
   });
   S.beelden = rest;
@@ -1102,11 +1111,13 @@ function tekenPaneel(){
   p.append(kProd);
 
   /* --- beeld: de vijf vakken, gerangschikt zoals ze op het blad staan --- */
-  const kBeeld=kaart('Beeld', aantalBeelden()+'/5');
+  const kBeeld=kaart('Beeld', aantalBeelden()+'/'+BEELDVAKKEN.length);
   kBeeld.append(el('p','hint',
-    'Vijf vakken, op de plek waar ze op het blad komen. Klik een vak om een bestand te '+
+    'Zes vakken, op de plek waar ze op het blad komen. Klik een vak om een bestand te '+
     'kiezen, klik en plak met Ctrl+V, of sleep een bestand erop. Sleep een beeld naar een '+
-    'ander vak om de twee te wisselen. Een leeg vak blijft op het blad gewoon wit. '+
+    'ander vak om de twee te wisselen. Een leeg vak blijft op het blad gewoon wit; vak 6 is '+
+    'een tweede hoofdfoto (een ander aanzicht) recht onder foto 1, voor als daar bij een '+
+    'lange tabel wit overblijft. '+
     'Valt er iets van een foto af dat je wilt laten zien? Klik op \u2702\uFE0E in het vak.'));
   const blad=el('div','beeldblad');
   blad.append(el('div','beeldblad-tabel','gegevens'));
@@ -1259,6 +1270,7 @@ const UITSNEDE_UITLEG = {
            'precies zo breed als de kolom.',
 };
 UITSNEDE_UITLEG.detail2 = UITSNEDE_UITLEG.detail1;
+UITSNEDE_UITLEG.hoofdfoto2 = UITSNEDE_UITLEG.hoofdfoto;
 
 function uitsnedeBewerker(id){
   const vak = BEELDVAKKEN.find(v=>v.id===id), uri = S[id];
@@ -1568,10 +1580,13 @@ const M_PRAGMALUX = {
    van de fotokolom), of tot de rechterrand van de tabel als foto 1 ernaast staat. */
 function sectieLijnRechts(fotoErnaast){ return fotoErnaast ? FOTO.links + FOTO.linksB : FOTO.rechts + FOTO.rechtsB; }
 
-/* De vijf foto's (BEELDVAKKEN), naar de schets van de gebruiker van september 2026, in
+/* De zes foto's (BEELDVAKKEN), naar de schets van de gebruiker van september 2026, in
    twee zones op één raster:
-   - Boven: de specificaties links, foto 1 (hoofdfoto) rechts ernaast.
-   - Onder: alles wat verder is, altijd ONDER de specificaties en onder foto 1: links 3
+   - Boven: de specificaties links, foto 1 (hoofdfoto) rechts ernaast, en sinds december
+     2026 zo nodig foto 6 (een tweede hoofdfoto) een goot onder foto 1, naar dezelfde
+     regels als foto 1. Op hun grootst (twee keer hoofdMaxH) blijven de twee samen boven
+     de voet, dus foto 6 hoeft nooit te krimpen (controleer-logica.mjs bewijst dat).
+   - Onder: alles wat verder is, altijd ONDER de specificaties en onder foto 1 (en 6): links 3
      (toepassing), rechts 4 en 5 naast elkaar met 2 (afmetingen) daaronder. De zone
      begint op één lijn over het hele blad: 3 en 4|5 beginnen dus altijd samen.
    Het raster, gemeten op het blad (pt, y van boven):
@@ -1581,8 +1596,9 @@ function sectieLijnRechts(fotoErnaast){ return fotoErnaast ? FOTO.links + FOTO.l
      Foto 3 staat precies onder de tabel, 1, 4|5 en 2 precies onder elkaar.
    - Foto 1 begint op de kapitaalhoogte van BESTELGEGEVENS: beeld en gegevens op één lijn.
    - Tussen foto's één goot (12 pt), ook tussen 4 en 5. De onderzone begint een goot
-     onder foto 1 - rechts loopt dan één gelijkmatige stapel 1, 4|5, 2 - of 24 pt onder
-     de laatste regel van de tabel, wat van de twee lager ligt.
+     onder de laatste foto van de bovenzone (1, of 6 als die er is) - rechts loopt dan
+     één gelijkmatige stapel 1, (6,) 4|5, 2 - of 24 pt onder de laatste regel van de
+     tabel, wat van de twee lager ligt.
    - Een foto krijgt de volle kolombreedte en de hoogte die bij zijn vorm hoort. Te
      hoog: de hoofdfoto en de afmetingen worden smaller en gecentreerd (van een product
      of een maattekening gaat niets af); een hoofdfoto die maar net te hoog is (een
@@ -1630,9 +1646,17 @@ function hoofdfotoPlek(v, heel, boven){
   /* boven: waar de foto begint - het Pragmalux-blad geeft zijn eigen kapitaalhoogte mee */
   return {x: F.rechts + (F.rechtsB - b) / 2, y: boven || F.boven, b, h, snijden};
 }
-/* Waar de onderzone begint: onder de tabel en onder foto 1, wat lager ligt. tabelOnder
-   is de haarlijn onder de laatste regel; hoofd de plek van foto 1 als die op dezelfde
-   pagina staat. */
+/* Foto 6, de tweede hoofdfoto: een goot onder foto 1 (of op diens plek als er geen foto 1
+   is), verder precies als foto 1 - de kolombreedte, te hoog wordt smaller en gecentreerd,
+   net te hoog verliest wat achtergrond, heel toont alles. hoofd is de plek van foto 1. */
+function hoofdfoto2Plek(v, heel, hoofd, boven){
+  const p = hoofdfotoPlek(v, heel, boven);
+  if(p && hoofd) p.y = hoofd.y + hoofd.h + FOTO.goot;
+  return p;
+}
+/* Waar de onderzone begint: onder de tabel en onder de bovenzone, wat lager ligt.
+   tabelOnder is de haarlijn onder de laatste regel; hoofd de plek van de laatste foto van
+   de bovenzone (6, anders 1) als die op dezelfde pagina staat. */
 function onderzoneBoven(tabelOnder, hoofd){
   return Math.max(tabelOnder + FOTO.naTabel, hoofd ? hoofd.y + hoofd.h + FOTO.goot : 0);
 }
@@ -1794,7 +1818,7 @@ async function bouwBlad(){
     ruimte(m.naSectiekop+m.rij);
     tekst(m.x, y, m.sectiePt, String(t).toUpperCase(), {bold:true, cond:true, color:m.tekst});
     /* Pragmalux: de grijze lijn onder de kop, tot de tabelrand als foto 1 ernaast staat */
-    if(PM) line(m.lijnX, y+m.sectieLijn, sectieLijnRechts(hoofd && pg===paginas[0]), y+m.sectieLijn, m.sectieLijnDikte, m.lijn);
+    if(PM) line(m.lijnX, y+m.sectieLijn, sectieLijnRechts((hoofd || hoofd2) && pg===paginas[0]), y+m.sectieLijn, m.sectieLijnDikte, m.lijn);
     y += m.naSectiekop;
   }
   /* Groeps- en kolomkoppen: op het DLC-blad in Poppins (cond), op het Pragmalux-blad in
@@ -1826,11 +1850,12 @@ async function bouwBlad(){
      gestaan zou hebben. */
   function slotlijn(){ haarlijn(m.lijnLabelB, m.lijnWaardeX, m.lijnWaardeB); }
 
-  /* --- beeld: het raster van FOTO (zie hoofdfotoPlek en onderzone) ---
-     Foto 1 staat op pagina 1 naast de specificaties. De onderzone komt onder de tabel
-     - op de pagina waar die eindigt - en onder foto 1; past hij daar niet meer, dan
-     in zijn geheel bovenaan een nieuwe pagina. De plek van foto 1 wordt hier al
-     bepaald: de sectiekoppen van het Pragmalux-blad houden er rekening mee. */
+  /* --- beeld: het raster van FOTO (zie hoofdfotoPlek, hoofdfoto2Plek en onderzone) ---
+     Foto 1 staat op pagina 1 naast de specificaties, foto 6 (als die er is) eronder. De
+     onderzone komt onder de tabel - op de pagina waar die eindigt - en onder foto 1 en
+     6; past hij daar niet meer, dan in zijn geheel bovenaan een nieuwe pagina. De plek
+     van foto 1 en 6 wordt hier al bepaald: de sectiekoppen van het Pragmalux-blad
+     houden er rekening mee. */
   const onderGrens = m.voetY - 20;
   const vorm = {};
   BEELDVAKKEN.forEach(b=>{ vorm[b.id] = beeld[b.id] ? beeld[b.id].width / beeld[b.id].height : 0; });
@@ -1850,6 +1875,8 @@ async function bouwBlad(){
     metUitsnede(hoeken(p), ()=>pg.drawImage(img, {x:p.x+maat.x, y:H-p.y-maat.y-maat.h, width:maat.b, height:maat.h}));
   };
   const hoofd = hoofdfotoPlek(vorm.hoofdfoto, heel.hoofdfoto, m.fotoBoven);
+  const hoofd2 = hoofdfoto2Plek(vorm.hoofdfoto2, heel.hoofdfoto2, hoofd, m.fotoBoven);
+  const bovenzoneLaatste = hoofd2 || hoofd;
 
   /* --- pagina 1 --- */
   nieuwePagina(true);
@@ -1894,11 +1921,12 @@ async function bouwBlad(){
 
   /* --- de foto's tekenen: de onderzone, dan foto 1 op pagina 1 --- */
   if(['toepassing','detail1','detail2','afmetingen'].some(id=>vorm[id])){
-    let zone = onderzone(vorm, onderzoneBoven(y - m.lijnBoven, paginas.length===1 ? hoofd : null), onderGrens, false, heel);
+    let zone = onderzone(vorm, onderzoneBoven(y - m.lijnBoven, paginas.length===1 ? bovenzoneLaatste : null), onderGrens, false, heel);
     if(!zone){ nieuwePagina(false); zone = onderzone(vorm, y, onderGrens, true, heel); }
     Object.entries(zone.plek).forEach(([id, p])=>teken(beeld[id], p, id));
   }
   if(hoofd){ pg = paginas[0]; teken(beeld.hoofdfoto, hoofd, 'hoofdfoto'); }
+  if(hoofd2){ pg = paginas[0]; teken(beeld.hoofdfoto2, hoofd2, 'hoofdfoto2'); }
   pg = paginas[paginas.length-1];
 
   return {bytes: await doc.save(), paginas: paginas.length};

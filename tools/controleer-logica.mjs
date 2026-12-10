@@ -2106,35 +2106,39 @@ function is(wat, gekregen, verwacht){
   is('300 namen: altijd binnen de balk en niets kwijt', fout, []);
 }
 
-/* ========================== DLC: de vijf fotovakken ========================== */
+/* ========================== DLC: de zes fotovakken ========================== */
 {
-  const m = await laadUit('dlc.html', ['BEELDVAKKEN', 'beeldenNaarVakken', 'beeldOp', 'schrijfBeeld', 'plaatsBeeld',
-                                      'wisselBeelden', 'FOTO', 'hoofdfotoPlek', 'onderzoneBoven', 'onderzone',
+  const m = await laadUit('dlc.html', ['BEELDVAKKEN', 'HOOFDVAKKEN', 'beeldenNaarVakken', 'beeldOp', 'schrijfBeeld', 'plaatsBeeld',
+                                      'wisselBeelden', 'FOTO', 'hoofdfotoPlek', 'hoofdfoto2Plek', 'onderzoneBoven', 'onderzone',
                                       'UITSNEDE_ZOOM', 'uitsnedeNorm', 'uitsnedeAutomatisch', 'uitsnedeVan',
-                                      'zetUitsnede', 'PAAR', 'uitsneden', 'uitsnedeMaat']);
+                                      'zetUitsnede', 'PAAR', 'uitsneden', 'uitsnedeMaat', 'M', 'M_PRAGMALUX', 'SCHEMA', 'leegBlad']);
   console.log('DLC: fotovakken');
   const vakken = S => m.BEELDVAKKEN.map(v => S[v.id] || '-').join('');
-  is('de legenda van de schets', m.BEELDVAKKEN.map(v => v.nr + ' ' + v.label),
-    ['1 Hoofdfoto', '2 Afmetingen', '3 Toepassing', '4 Detail 1', '5 Detail 2']);
+  is('de legenda van de schets, met de tweede hoofdfoto erachter', m.BEELDVAKKEN.map(v => v.nr + ' ' + v.label),
+    ['1 Hoofdfoto', '2 Afmetingen', '3 Toepassing', '4 Detail 1', '5 Detail 2', '6 Hoofdfoto 2']);
+  is('een leeg blad heeft elk vak, leeg', m.BEELDVAKKEN.map(v => m.leegBlad()[v.id]), ['', '', '', '', '', '']);
 
   /* Een special van voor de vijf vakken: hoofdfoto plus een rij beelden onderaan. De
-     rij gaat in de volgorde van de legenda in de lege vakken; de hoofdfoto blijft. */
+     rij gaat in de volgorde van de legenda in de lege vakken; de hoofdfoto blijft, en
+     de tweede hoofdfoto (6) wordt nooit uit die rij gevuld. */
   const oud = m.beeldenNaarVakken({hoofdfoto: '1', beelden: ['A', 'B', 'C', 'D', 'E', 'F']});
-  is('oude rij in vak 2 t/m 5', vakken(oud), '1ABCD');
+  is('oude rij in vak 2 t/m 5, nooit in 6', vakken(oud), '1ABCD-');
   is('wat niet past blijft over, niets kwijt', oud.beelden, ['E', 'F']);
-  is('zonder hoofdfoto blijft vak 1 leeg', vakken(m.beeldenNaarVakken({beelden: ['A']})), '-A---');
+  is('ook een vijfde beeld gaat niet in 6', m.beeldenNaarVakken({hoofdfoto: '1', beelden: ['A', 'B', 'C', 'D', 'E']}).beelden, ['E']);
+  is('zonder hoofdfoto blijft vak 1 leeg', vakken(m.beeldenNaarVakken({beelden: ['A']})), '-A----');
   is('een gevuld vak wordt overgeslagen',
-    vakken(m.beeldenNaarVakken({afmetingen: 'x', beelden: ['A', 'B']})), '-xAB-');
+    vakken(m.beeldenNaarVakken({afmetingen: 'x', beelden: ['A', 'B']})), '-xAB--');
   is('een nieuwe special blijft zoals hij is',
-    vakken(m.beeldenNaarVakken({hoofdfoto: '1', detail2: '5', beelden: []})), '1---5');
+    vakken(m.beeldenNaarVakken({hoofdfoto: '1', detail2: '5', hoofdfoto2: '6', beelden: []})), '1---56');
 
   /* slepen: twee vakken wisselen, een niet-geplaatst beeld valt uit de rij */
   const S = {hoofdfoto: '1', afmetingen: 'A', toepassing: 'B', detail1: '', detail2: 'D', beelden: ['E', 'F']};
-  is('vak naar vak wisselt', vakken(m.wisselBeelden(S, 'afmetingen', 'toepassing')), '1BA-D');
-  is('rest naar leeg vak', [vakken(m.wisselBeelden(S, 'rest1', 'detail1')), S.beelden], ['1BAFD', ['E']]);
-  is('rest naar vol vak wisselt terug', [vakken(m.wisselBeelden(S, 'rest0', 'hoofdfoto')), S.beelden], ['EBAFD', ['1']]);
-  is('op zichzelf: niets', vakken(m.wisselBeelden(S, 'detail2', 'detail2')), 'EBAFD');
-  is('onbekend vak raakt niets', [vakken(m.wisselBeelden(S, 'hoofdfoto', 'onder')), S.beelden], ['EBAFD', ['1']]);
+  is('vak naar vak wisselt', vakken(m.wisselBeelden(S, 'afmetingen', 'toepassing')), '1BA-D-');
+  is('rest naar leeg vak', [vakken(m.wisselBeelden(S, 'rest1', 'detail1')), S.beelden], ['1BAFD-', ['E']]);
+  is('rest naar vol vak wisselt terug', [vakken(m.wisselBeelden(S, 'rest0', 'hoofdfoto')), S.beelden], ['EBAFD-', ['1']]);
+  is('op zichzelf: niets', vakken(m.wisselBeelden(S, 'detail2', 'detail2')), 'EBAFD-');
+  is('onbekend vak raakt niets', [vakken(m.wisselBeelden(S, 'hoofdfoto', 'onder')), S.beelden], ['EBAFD-', ['1']]);
+  is('hoofdfoto en tweede hoofdfoto wisselen als elk ander vak', vakken(m.wisselBeelden(S, 'hoofdfoto', 'hoofdfoto2')), '-BAFDE');
 
   /* Het raster (FOTO): gemeten op het blad - BESTELGEGEVENS begint op 141 pt, de
      rechterrand van het DLC-logo ligt op 560,25, de tabel loopt van 35,4 tot 288,4. */
@@ -2155,9 +2159,25 @@ function is(wat, gekregen, verwacht){
   const bijna = m.hoofdfotoPlek(3/4);
   is('staande 3:4 houdt de kolombreedte, wat achtergrond eraf', [rand(bijna), bijna.snijden], [volle, true]);
 
-  /* onderzone: altijd onder de specificaties en onder foto 1 */
+  /* foto 6, de tweede hoofdfoto (december 2026): een goot onder foto 1, verder als foto 1 */
   const hOnder = h43.y + h43.h;
+  const h6 = m.hoofdfoto2Plek(4/3, false, h43);
+  is('foto 6 begint een goot onder foto 1 en vult de kolom', [r1(h6.y), rand(h6)], [r1(hOnder + F.goot), volle]);
+  is('foto 6 zonder foto 1: op de plek van foto 1', m.hoofdfoto2Plek(4/3, false, null), h43);
+  is('geen foto 6 zonder beeld', m.hoofdfoto2Plek(0, false, h43), null);
+  const zelfde = (a, b) => JSON.stringify({...a, y: 0}) === JSON.stringify({...b, y: 0});
+  is('staand, net te hoog en heel: precies als foto 1', [2/3, 3/4, 16/9].map(v => zelfde(m.hoofdfoto2Plek(v, false, h43), m.hoofdfotoPlek(v)))
+    .concat([zelfde(m.hoofdfoto2Plek(3/4, true, h43), m.hoofdfotoPlek(3/4, true))]), [true, true, true, true]);
+  is('foto 6 volgt een smallere foto 1 niet: eigen breedte, zelfde kolom', rand(m.hoofdfoto2Plek(4/3, false, staand)), volle);
+  /* Op hun grootst (twee keer hoofdMaxH) blijven 1 en 6 samen boven de voet van beide
+     bladen: foto 6 hoeft dus nooit te krimpen en hoofdfoto2Plek() doet dat ook niet. */
+  const laagste = F.boven + 2 * F.hoofdMaxH + F.goot;
+  is('1 en 6 op hun hoogst blijven boven de voet (DLC en Pragmalux)',
+    [laagste <= m.M.voetY - 20, laagste <= m.M_PRAGMALUX.voetY - 20], [true, true]);
+
+  /* onderzone: altijd onder de specificaties en onder de bovenzone (foto 1, of 6) */
   is('korte tabel: een goot onder foto 1', r1(m.onderzoneBoven(250, h43)), r1(hOnder + F.goot));
+  is('met foto 6: een goot onder foto 6', r1(m.onderzoneBoven(250, h6)), r1(h6.y + h6.h + F.goot));
   is('lange tabel: 24 pt onder de tabel', r1(m.onderzoneBoven(500, h43)), 524);
   is('zonder foto 1 (of op een volgende pagina): onder de tabel', m.onderzoneBoven(200, null), 224);
 

@@ -7,7 +7,7 @@
 ## How it works now
 
 **Purpose.** `dlc.html` makes a one-page **DLC product sheet** for a fixture that is *not* in the product data:
-inside sales pastes the supplier's specification text, adds up to five photos, names the fixture and downloads
+inside sales pastes the supplier's specification text, adds up to six photos, names the fixture and downloads
 the PDF. With **"Pragmalux-artikel"** ticked in the Kop card the same sheet comes out in the **Pragmalux house
 style** instead (`S.merk`, see below). The whole sheet is drawn by `bouwBlad()` with `PdfHuisstijl.tekenaar()`
 (from `pdf-huisstijl.js`, over `vendor/pdf-lib.min.js`) and shown as the real PDF in the `#voorbeeld` iframe
@@ -42,17 +42,24 @@ design, Sensoren, Afmetingen); `S.velden[id] = {l, w}` holds label and value. An
 sheet and a group with no filled field disappears with its heading. Within a group a field can be emptied,
 renamed or added; the groups themselves are fixed.
 
-**Photos: five slots on one grid.** `BEELDVAKKEN` lists the slots (`hoofdfoto` 1, `afmetingen` 2, `toepassing`
-3, `detail1` 4, `detail2` 5); the pair `PAAR = ['detail1','detail2']` is always laid out as twins. The sheet has
-two zones: `hoofdfotoPlek(v, heel)` puts photo 1 beside the specification table (top zone); `onderzoneBoven()`
-finds where the bottom zone starts (under the table and under photo 1, whichever is lower) and `onderzone(v,
-boven, onderGrens, moet, heel)` lays out 3 on the left under the table and 4|5 with 2 under them on the right,
-or returns nothing when the zone does not fit so that `bouwBlad()` moves it whole to a new page. The grid
-numbers (columns, gutter, maximum heights) sit in `FOTO`. `metUitsnede()` and `beeldVullend()` crop a photo to
-its slot; `plaatsBeeld(S, sleutel, uri)` sets a slot, `wisselBeelden(S, van, naar)` swaps two (drag one slot
-onto another in the panel), `beeldenNaarVakken(S)` moves an older special's loose image row into the empty slots
-and leaves the rest in `S.beelden` ("Nog niet geplaatst"). `werkMiniaturenBij()` renders the panel thumbnails
-the way the photos land on the sheet.
+**Photos: six slots on one grid.** `BEELDVAKKEN` lists the slots (`hoofdfoto` 1, `afmetingen` 2, `toepassing`
+3, `detail1` 4, `detail2` 5, and since December 2026 `hoofdfoto2` 6, a second main photo); the pair `PAAR =
+['detail1','detail2']` is always laid out as twins, and `HOOFDVAKKEN = ['hoofdfoto','hoofdfoto2']` are the two
+that an older special's loose row never fills. The sheet has two zones: `hoofdfotoPlek(v, heel)` puts photo 1
+beside the specification table (top zone) and `hoofdfoto2Plek(v, heel, hoofd)` puts photo 6 one gutter under it
+(or on photo 1's own place when there is no photo 1), by exactly the rules of photo 1 — full column width, too
+tall gets narrower and centred, only just too tall loses some background, `heel` shows all of it; at their
+tallest (twice `hoofdMaxH`) the two stay above the footer of both sheets, so photo 6 never shrinks for the page
+(a check proves it). `onderzoneBoven()` finds where the bottom zone starts (under the table and under the last
+photo of the top zone — 6, else 1 — whichever is lower) and `onderzone(v, boven, onderGrens, moet, heel)` lays
+out 3 on the left under the table and 4|5 with 2 under them on the right, or returns nothing when the zone does
+not fit so that `bouwBlad()` moves it whole to a new page. The grid numbers (columns, gutter, maximum heights)
+sit in `FOTO`. `metUitsnede()` and `beeldVullend()` crop a photo to its slot; `plaatsBeeld(S, sleutel, uri)`
+sets a slot, `wisselBeelden(S, van, naar)` swaps two (drag one slot onto another in the panel),
+`beeldenNaarVakken(S)` moves an older special's loose image row into the empty slots 2–5 and leaves the rest in
+`S.beelden` ("Nog niet geplaatst"). `werkMiniaturenBij()` renders the panel thumbnails the way the photos land
+on the sheet. On the Pragmalux sheet `sectieLijnRechts()` shortens a section rule on page 1 when photo 1 or 6
+stands in the right column.
 
 **Crop editor.** The user steers what is *in* a slot, never the grid. `S.uitsnede[id] = {x, y, zoom, heel}`
 exists only for slots the user adjusted; `uitsnedeNorm(u)` clamps x and y to 0–1 and zoom to 1–`UITSNEDE_ZOOM`
@@ -111,9 +118,9 @@ once. Ctrl+S is bound by `ProjectOpslag.koppel`. There is no separate open butto
 - `dlc.html` — `SCHEMA` (fields and groups), `VELDMAP`/`SECTIE`/`LEZER` (paste reader), `leesMaten`/`maatInMm`
   (dimensions), `MERKEN`/`bladMerk` (the two brands), `afmetingUitData`/`productgegevensUit`/`vulUitProductdata`/
   `tekenArtikelStand` (a Pragmalux article from the product data), `autoOmschrijving`/`werkOmschrijvingBij` (description),
-  `BEELDVAKKEN`/`PAAR`/`FOTO` (slots and grid), `uitsnedeNorm`/`uitsneden`/`uitsnedeMaat`/`uitsnedeBewerker`
+  `BEELDVAKKEN`/`HOOFDVAKKEN`/`PAAR`/`FOTO` (slots and grid), `uitsnedeNorm`/`uitsneden`/`uitsnedeMaat`/`uitsnedeBewerker`
   (crop), `leegBlad`/`herstelSpecial`/`slaSpecialOp` (state and saving), `tekenPaneel` (the panel),
-  `M`/`M_PRAGMALUX`/`sectieLijnRechts`/`hoofdfotoPlek`/`onderzoneBoven`/`onderzone`/`bouwBlad` (the sheet),
+  `M`/`M_PRAGMALUX`/`sectieLijnRechts`/`hoofdfotoPlek`/`hoofdfoto2Plek`/`onderzoneBoven`/`onderzone`/`bouwBlad` (the sheet),
   `plan`/`ververs` (preview).
 - `spec-lezer.js` — the shared paste parser (`SpecLezer.maak`).
 - `productdata.js` — `Productdata.variantVanCode`, `bereik`, `dimTekst` (shared with the presenters);
@@ -223,3 +230,26 @@ an unknown code, the omschrijving against `CATALOGUS`, and the DLC sheet untouch
 fail once on purpose: "IP 54", and filling over a typed value). `controleer-suite.mjs` now requires
 `productdata.js` where `Productdata.` is used, `armaturen-data.js` under `variantVanCode`, and
 `catalogus-data.js` + `armatuur-rij.js` under `catalogusNaam()`, and forbids a second `variantVanCode()`.
+
+**A second main photo under photo 1** (December 2026, the user with a screenshot of a special whose table runs
+the whole page: "ik wil dat het mogelijk is om ook een afbeelding in het groene vlak te kunnen plaatsen, dus dat
+er bijvoorbeeld 2 hoofdfotos zijn"). The green area was the white under photo 1: with a long table the bottom
+zone starts 24 pt under the table's last rule, so on that sheet the right column stood empty from the bottom of
+photo 1 down to where the table ended — a white gap about the size of photo 1 itself, beside the specifications.
+A sixth slot,
+`hoofdfoto2` (6 · Hoofdfoto 2), fills it: `hoofdfoto2Plek()` is `hoofdfotoPlek()` moved one gutter under photo
+1, so a second product view behaves exactly as the first (column width, narrower and centred when too tall, the
+8 % background rule, `heel`, the crop editor, the thumbnails, swapping by drag, the saved special). Photo 1 at
+its tallest ends at 436, photo 6 then at 743; the footer line of the Pragmalux sheet is the lower of the two at
+786, so the pair always stays 23 pt above the onderGrens of 766 and photo 6 never has to shrink — a check in
+`controleer-logica.mjs` guards that sum against `M.voetY` and `M_PRAGMALUX.voetY`, so lowering a footer or
+raising `hoofdMaxH` fails it before a sheet overflows. The bottom zone now starts a gutter under the last photo
+of the top zone (`onderzoneBoven()` gets photo 6 when it is there), so with a short table the right column is one
+even stack 1, 6, 4|5, 2, and with a long table nothing changes but the filled space. An older special's loose row
+still goes into 2–5 only (`HOOFDVAKKEN`): a second main photo is a choice, not a leftover. The panel shows the
+sixth slot under slot 1 in the same grid, the counter reads n/6, and the Pragmalux section rules stay short beside
+photo 6 as they are beside photo 1. Without a photo in slot 6 every sheet is byte-for-byte what it was: the PDF
+regression against the previous commit reports 8 equal, 0 different, and the logic check grew from 868 to 878
+(the legend, a leeg blad with six slots, the old row never landing in 6, 1 and 6 swapping like any pair, photo 6's
+place with and without photo 1, its shape rules against photo 1's, the footer sum, and the bottom zone under 6;
+the gutter check was made to fail once on purpose by dropping the gutter).
