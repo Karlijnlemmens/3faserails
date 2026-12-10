@@ -32,7 +32,7 @@ and `DAMWANDHAAK`, `BLINDPLATEN`, `NOOD_BLINDPLAAT` (blindplaat + Maximus, the e
 blind plate), `SENSOREN` (blindplaat + Esylux Basic / Esylux DUO DALI / Esylux Slave, and the BEG
 melders for 16 m: Master / Master DALI-2 / Slave; `dali` and `slave` drive the warnings), `TUSSENSTUKKEN` and `GROEPEN` (the order of the bill of materials).
 
-**Rooms.** `P.ruimtes` is the list of rooms (`{id, naam}`, `leegRuimte()`); a line
+**Rooms.** `P.ruimtes` is the list of rooms (`{id, naam, samen}`, `leegRuimte()`; `samen` is the tick "Samen geschakeld (één master in de ruimte)" in the room header, saved with the project, see the switching groups below); a line
 carries the `id` of its room in `ruimte`. `lijnenPerRuimte(lijnen, ruimtes)` gives the
 rooms in their order with their lines in project order (a line whose room is gone lands
 under "Zonder ruimte"), `lijnNummers()` numbers the lines that count (`lijnTelt()`) **continuously over the
@@ -132,7 +132,16 @@ guess), there is no scale, and the placement reports it. With a scale every sens
 mapped by linear interpolation between its neighbouring modules onto the blind plate
 that contains that mm (else the nearest one); `sensorenOpPlekken()` then puts the
 line's sensors on those plates in the order the import uses (slaves around the masters
-— the drawing does not say which is the master, open point 33). The drawn length of the
+— the drawing does not say which is the master, open point 33). Since 10-12-2026 a
+drawing with **more sensors than the line has** (a hand-made line, a list without
+sensors) no longer stops at "tekening 2 sensoren, lijn 0": `plaatsingUitLijn()` sets
+`erbij` to the difference, the placement goes ahead, and `sensorenOpPlekken()` appends
+that many standard sensors (`standaardSensor()`: the master while the switching group
+has none, then slaves) before ordering them; the report says "2 sensoren van de
+tekening erbij gezet als BEG Slave (16 m) en BEG Master (16 m) (de tekening zegt de
+soort niet; kies anders als het anders moet)" as a let-op, and `lijn.werktekening.erbij`
+keeps the count. Fewer sensors drawn than the line has stays a difference without
+placement: the drawing cannot say which one goes. The drawn length of the
 line, measured on that scale, becomes `lengteMm`; without a scale there is no drawn
 length (a symbol's length is not a measure). The line's sensor count is the one the
 bill of materials uses (`lijnSensorPlekken()`: a key beyond the end of the line after
@@ -255,6 +264,26 @@ lines 1, 2 and 3 and only 2 and 3 need the elektro feed-out (`DOORLUS`, 1006390)
 else — so `lijnArtikelen()` adds one per ticked line (× aantal) whatever the
 aansluiting, the aansluiting's own parts stay, and the PDF says "doorgelust". A group of
 identical lines that starts a chain is split: one line ×1 unticked, the rest ×n ticked.
+
+**Sensors and switching groups** (10-12-2026). `standaardSensor(lijn, master)` is the
+sensor the tool picks when it chooses itself: the BEG Master (`BM`), on a line whose
+module is DALI (`moduleVelden(lijnModule(lijn)).dali`) the BEG Master DALI-2 (`BD`); a
+slave is always the BEG Slave (`BS`). `schakelGroep(lijn, lijnen, ruimtes)` is what one
+master switches: the line itself by default, or every line of the room when the room's
+`samen` tick is on. `lijnMasters(lijn, ob)` counts a line's masters × `aantal`.
+`kiesSensor(lijn, i, lijnen, ruimtes)` gives the sensor for a plate: the master while
+the group has none (the plate `i` itself not counted, it is being replaced), then a
+slave — that is what the chip **"Sensor"** (`sensor:auto`, first in the palette) drops;
+the six typed chips stay beside it. `lijnMeldingen(lijn, ob, lijnen, ruimtes)` takes
+the project from its arguments or, without them, from the page's `P` (the harness
+defines an empty `P`): a slave without a master in its group is a let-op that names the
+BEG Master; more than one master in the group is a let-op ("2 masters op de lijn: …
+vink bij de ruimte 'samen geschakeld' aan als deze lijnen samen schakelen", or "… in de
+ruimte (samen geschakeld)") on the lines that carry a master — a line ×3 with one master
+is three lines with one each, no let-op; and an on/off master on a DALI line is a let-op
+now (it was an info) that states the rule: the master is a DALI sensor with the same
+slaves. The Excel import keeps the sensors the list names; only the chip, the drawing
+and (planned) the DXF choose.
 
 **A line** (`leegLijn()`): `naam`, `ruimte` (room id), `aantal` (identical lines), `lengte`,
 `aantalBU` (free pattern only: fewer or more BU than fit, after a blind plate went out or
@@ -845,6 +874,30 @@ each red (a thirteenth, the sensor type out of the positions part, stays green: 
 article list carries the type too — covered twice, by design). Measured on 10160 after the fixes: the discs 8 and 17 each 6,5e inward
 (16 units at e = 2,46), 41,8 apart against 9,7; the book 26 pages and 2,28 MB with
 Lijn 8 gespiegeld; `tekenWerktekening()` unchanged at 4,5 ms.
+
+**The sensor rules** (10-12-2026, the user, after the DXF of the opslaghal: "ga bij
+sensor automatisch uit van de normale BEG zonder dali. op dezelfde lijn mag er 1 master
+zijn en de rest moet slave zijn. als de lijnen aan elkaar gekoppeld worden is er 1
+master in de ruimte en de rest slave. maar ga er standaard van uit dat per lijn
+geschakeld wordt tenzij anders aangegeven. hetzelfde geld voor dali. standaard uit gaan
+van de normale beg sensor tenzij Dali wordt aangegeven. in dat geval is de dali sensor
+de master en ze hebben dezelfde slaves"). Until then the tool had no idea of a
+switching group: the palette offered six typed chips, two masters on one line passed
+without a word, a slave on line 2 with its master on line 1 got "slave zonder master",
+and a drawing with sensors on a line without any gave up ("tekening 2 sensoren, lijn
+0"). Now `standaardSensor()`, `schakelGroep()`, `kiesSensor()` and the room tick
+"Samen geschakeld" carry the rules (see "How it works now"), the chip "Sensor" drops
+the right one, the meldingen say the rule, and the drawing fills what the line misses
+with the standard — as the DXF reader will (`docs/OPDRACHT-tekening-zonder-lijst.md`).
+"Gekoppeld" is read as the room tick, not as doorlussen: doorlussen is the feed-out
+article of a chain, and a chain that switches per line stays possible. Measured in the
+browser: the chip on the demo line gives BM then BS; a third BM gives the let-op "2
+masters op de lijn"; the tick turns it into "2 masters in de ruimte" and the chip on a
+second line of that room gives BS. Nineteen proofs, eight breaks each made red on
+purpose (`standaardSensor` without DALI, `kiesSensor` always master, the group ignoring
+`samen`, the melding dropped, the DALI let-op back to info, the drawing not filling,
+`sensorenOpPlekken` ignoring `erbij`, the room count ignoring the neighbour's master).
+PDF regression equal.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the new system itself, which end

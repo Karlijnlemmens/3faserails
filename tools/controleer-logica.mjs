@@ -3306,7 +3306,8 @@ function is(wat, gekregen, verwacht){
      'WT_MIN_LIJN', 'WT_LIJN_AFSTAND', 'WT_SYMBOOL_GAT', 'WT_SYMBOOL_LANG', 'WT_OP_LIJN', 'WT_LABEL_AFSTAND', 'WT_OVERIG_MAX', 'WT_LABEL',
      'pdfOpdrachten', 'cmapTabel', 'tekeningUitOpdrachten', 'kleurKlasse', 'lijnenUitStukken', 'symbolenUitVormen', 'afstandTotLijn', 'werktekeningOntleden',
      'werktekeningLezen', 'tekstBreedte', 'WT_BREED', 'plaatsingUitLijn', 'mvTekst', 'lijnSensorPlekken', 'sensorenOpPlekken', 'werktekeningKoppelen', 'werktekeningToepassen', 'spiegelLijn', 'overzichtPrimitieven', 'overzichtSvg',
-     'actieveLijn', 'SELECTIE', 'geselecteerdeLijnen', 'selecteer', 'lijnHandtekening', 'selecteerZelfde'],
+     'actieveLijn', 'SELECTIE', 'geselecteerdeLijnen', 'selecteer', 'lijnHandtekening', 'selecteerZelfde',
+     'standaardSensor', 'schakelGroep', 'lijnMasters', 'kiesSensor'],
     /* de selectie werkt op het project P van de pagina: hier een leeg project, dat de proeven vullen */
     'const DATA = globalThis.__lichtlijnData;\nlet P = {lijnen:[], ruimtes:[], actief:null};', ['P']);
   delete globalThis.__lichtlijnData;
@@ -3698,6 +3699,56 @@ function is(wat, gekregen, verwacht){
     ops += '0 0.5 1 RG '; for(let k = 0; k < 50; k++) ops += '0 0 m 1 0 l 1 1 l 0 1 l h S ';
     const o = ont(ops); return [o.overig.length + o.vlakken.length <= m.WT_OVERIG_MAX / 2, o.overigWeg > 0, o.vlakken.length < 50]; })(), [true, true, true]);
   is('meervoud: 1 symbool, 2 symbolen', [m.mvTekst(1, 'symbool', 'symbolen'), m.mvTekst(2, 'symbool', 'symbolen')], ['1 symbool', '2 symbolen']);
+  /* ---- de sensorregels (de gebruiker, 10-12-2026): standaard de normale BEG zonder
+     DALI; per lijn één master en de rest slave, standaard per lijn geschakeld; samen
+     geschakeld (het vinkje bij de ruimte) één master in de ruimte; is DALI aangegeven,
+     dan is de DALI-sensor de master met dezelfde slaves ---- */
+  const sr_sl = (extra) => Object.assign(m.leegLijn(), {lengte:'12', patroon:'half', margeNegeren:true, ruimte:'r1'}, extra || {});
+  const sr_daliMod = {kelvin:'40', bundel:'120', opaal:false, dali:true, ho:false, uo:false, code:''};
+  is('de standaardsensor: BEG Master, op een DALI-lijn BEG Master DALI-2; een slave is de BEG Slave', [m.standaardSensor(sr_sl(), true), m.standaardSensor(sr_sl({module:sr_daliMod}), true), m.standaardSensor(sr_sl({module:{code:'4060-L-DA'}}), true), m.standaardSensor(sr_sl(), false), m.standaardSensor(sr_sl({module:sr_daliMod}), false)], ['BM', 'BD', 'BD', 'BS', 'BS']);
+  const sr_RS = [{id:'r1', naam:'Hal', samen:false}, {id:'r2', naam:'Hal 2', samen:true}];
+  const sr_s1 = sr_sl(), sr_s2 = sr_sl(), sr_s3 = sr_sl({ruimte:'r2'}), sr_s4 = sr_sl({ruimte:'r2'});
+  const sr_LS = [sr_s1, sr_s2, sr_s3, sr_s4];
+  is('de schakelgroep: standaard de lijn zelf; in een ruimte "samen geschakeld" alle lijnen van die ruimte', [m.schakelGroep(sr_s1, sr_LS, sr_RS).lijnen.length, m.schakelGroep(sr_s1, sr_LS, sr_RS).samen, m.schakelGroep(sr_s3, sr_LS, sr_RS).lijnen.map(l => sr_LS.indexOf(l)), m.schakelGroep(sr_s3, sr_LS, sr_RS).samen, m.schakelGroep(sr_sl({ruimte:'x'}), sr_LS, sr_RS).lijnen.length], [1, false, [2, 3], true, 1]);
+  is('de chip "Sensor" kiest: de master zolang de lijn er geen heeft, daarna een slave; de eigen plek telt niet mee', [m.kiesSensor(sr_s1, 1, sr_LS, sr_RS), (sr_s1.sensoren = {1:'BM'}, m.kiesSensor(sr_s1, 3, sr_LS, sr_RS)), m.kiesSensor(sr_s1, 1, sr_LS, sr_RS), (sr_s1.sensoren = {1:'BS'}, m.kiesSensor(sr_s1, 3, sr_LS, sr_RS))], ['BM', 'BS', 'BM', 'BM']);
+  is('samen geschakeld: de master van lijn 3 telt voor lijn 4, die dus een slave krijgt; lijn 2 (per lijn) niet', [(sr_s3.sensoren = {1:'BM'}, m.kiesSensor(sr_s4, 1, sr_LS, sr_RS)), m.kiesSensor(sr_s2, 1, sr_LS, sr_RS)], ['BS', 'BM']);
+  is('op een DALI-lijn kiest de chip de DALI-master, de slaves blijven de BEG Slave', [m.kiesSensor(sr_sl({module:sr_daliMod}), 1, sr_LS, sr_RS), m.kiesSensor(sr_sl({module:sr_daliMod, sensoren:{1:'BD'}}), 3, sr_LS, sr_RS)], ['BD', 'BS']);
+  const meldSens = (l, re) => m.lijnMeldingen(l, undefined, sr_LS, sr_RS).filter(x => re.test(x.tekst)).map(x => x.soort);
+  sr_s1.sensoren = {1:'BM', 3:'BM'};
+  is('twee masters op één lijn: een let-op die zegt dat er standaard één master is en de rest slave', [meldSens(sr_s1, /2 masters op de lijn/), meldSens(sr_s1, /samen geschakeld" aan/)], [['letop'], ['letop']]);
+  sr_s1.sensoren = {1:'BM', 3:'BS'}; sr_s1.aantal = 3;
+  is('één master en een slave per lijn, ook bij 3 identieke lijnen: geen let-op', meldSens(sr_s1, /masters|slave zonder/), []);
+  sr_s1.aantal = 1; sr_s1.sensoren = {1:'BS'};
+  is('een slave zonder master op de lijn: de let-op noemt de BEG Master', meldSens(sr_s1, /slave zonder master op de lijn.*BEG Master/), ['letop']);
+  sr_s3.sensoren = {1:'BM'}; sr_s4.sensoren = {1:'BS', 3:'BS'};
+  is('samen geschakeld: de slaves van lijn 4 hebben hun master op lijn 3, geen let-op; staat op lijn 4 ook een master, dan "2 masters in de ruimte" op beide lijnen, niet op een derde lijn met alleen slaves', [meldSens(sr_s4, /masters|slave zonder/), (sr_s4.sensoren = {1:'BM', 3:'BS'}, meldSens(sr_s4, /2 masters in de ruimte \(samen geschakeld\)/)), meldSens(sr_s3, /2 masters in de ruimte/), meldSens(sr_sl({ruimte:'r2', sensoren:{1:'BS'}}), /masters/)], [[], ['letop'], ['letop'], []]);
+  sr_s3.sensoren = {}; sr_s4.sensoren = {1:'BS'};
+  is('samen geschakeld zonder master in de ruimte: de let-op', meldSens(sr_s4, /slave zonder master in de ruimte/), ['letop']);
+  is('zonder lijnen en ruimtes erbij neemt lijnMeldingen het project van de pagina (hier leeg): per lijn', m.lijnMeldingen(sr_sl({sensoren:{1:'BM', 3:'BM'}})).filter(x => /masters/.test(x.tekst)).map(x => x.tekst.slice(0, 20)), ['2 masters op de lijn']);
+  is('DALI-modules met een aan/uit-master: een let-op (was info) die de DALI-master als regel noemt', m.lijnMeldingen(sr_sl({module:sr_daliMod, sensoren:{1:'BM'}}), undefined, sr_LS, sr_RS).filter(x => /DALI-modules: de master hoort een DALI-sensor/.test(x.tekst)).map(x => x.soort), ['letop']);
+  is('… en met de BEG Master DALI-2 niets', m.lijnMeldingen(sr_sl({module:sr_daliMod, sensoren:{1:'BD', 3:'BS'}}), undefined, sr_LS, sr_RS).filter(x => /DALI/.test(x.tekst)), []);
+  /* de werktekening vult aan: meer sensoren getekend dan de lijn heeft */
+  const sr_tekVan = ops => m.werktekeningOntleden(m.tekeningUitOpdrachten(m.pdfOpdrachten(ops), {fonts:{'/F1':{bytes:2, tabel:{0x2F:'L', 0x14:'1'}}}}));
+  const sr_geelLang = x => '1 0.83 0 RG ' + x + ' 99 m ' + (x + 10) + ' 99 l S ' + x + ' 101 m ' + (x + 10) + ' 101 l S ';
+  const sr_geelKort = x => '1 0.83 0 RG ' + x + ' 100 m ' + (x + 1) + ' 100 l S ' + (x + 0.6) + ' 100.5 m ' + (x + 1) + ' 100.5 l S ';
+  const sr_T5 = sr_tekVan('1 0 0 RG 10 100 m 110 100 l S ' + sr_geelLang(20) + sr_geelLang(50) + sr_geelLang(80) + sr_geelKort(40) + sr_geelKort(70) + 'BT /F1 8 Tf 1 0 0 1 8 92 Tm [<002F0014>] TJ ET');
+  is('de kunstmatige tekening: één lijn L1 met 3 armaturen en 2 sensoren ertussen', [sr_T5.aantallen, sr_T5.lijnen[0].symbolen.map(x => x.soort[0]).join('')], [{lijnen:1, labels:1, modules:3, sensoren:2}, 'msmsm']);
+  const sr_hand = () => ({ruimtes:[{id:'r1', naam:'Hal', samen:false}], lijnen:[Object.assign(m.leegLijn(), {lengte:'8,64', patroon:'half', ruimte:'r1'})], werktekening:null});
+  const sr_H1 = sr_hand();
+  const sr_pl5 = m.plaatsingUitLijn(sr_H1.lijnen[0], m.lijnOpbouw(sr_H1.lijnen[0]), sr_T5.lijnen[0]);
+  is('een handlijn van 5 posities zonder sensoren: 2 erbij, op de blindplaten 2 en 4, geen verschil', [sr_pl5.erbij, sr_pl5.sensorIdx, sr_pl5.verschillen], [2, [1, 3], []]);
+  const sr_vh = m.werktekeningToepassen(sr_H1, sr_T5, 'x.pdf');
+  is('toegepast: de twee sensoren van de tekening als BEG Slave en BEG Master (de master in het midden, zoals bij de lijst), het verslag zegt het en is een let-op', [sr_H1.lijnen[0].sensoren, sr_H1.lijnen[0].werktekening.erbij, sr_vh[0].soort, sr_vh[0].tekst.includes('2 sensoren van de tekening erbij gezet als BEG Slave (16 m) en BEG Master (16 m)')], [{1:'BS', 3:'BM'}, 2, 'letop', true]);
+  const sr_H2 = sr_hand(); sr_H2.lijnen[0].module = sr_daliMod;
+  m.werktekeningToepassen(sr_H2, sr_T5, 'x.pdf');
+  is('op een DALI-lijn wordt de master uit de tekening de BEG Master DALI-2', Object.values(sr_H2.lijnen[0].sensoren).sort(), ['BD', 'BS']);
+  const sr_H3 = sr_hand(); sr_H3.lijnen[0].sensoren = {1:'EB'};
+  m.werktekeningToepassen(sr_H3, sr_T5, 'x.pdf');
+  is('een lijn die al een master heeft (Esylux Basic) krijgt voor de tweede getekende sensor een slave', [Object.values(sr_H3.lijnen[0].sensoren).sort(), sr_H3.lijnen[0].werktekening.erbij], [['BS', 'EB'], 1]);
+  const sr_H4 = sr_hand(); sr_H4.lijnen[0].sensoren = {1:'EB', 3:'ES'}; sr_H4.lijnen[0].nood = [];
+  const sr_T4 = sr_tekVan('1 0 0 RG 10 100 m 110 100 l S ' + sr_geelLang(20) + sr_geelLang(50) + sr_geelLang(80) + sr_geelKort(40) + 'BT /F1 8 Tf 1 0 0 1 8 92 Tm [<002F0014>] TJ ET');
+  m.werktekeningToepassen(sr_H4, sr_T4, 'x.pdf');
+  is('minder sensoren getekend dan de lijn heeft blijft een verschil: niets verplaatst, niets erbij', [sr_H4.lijnen[0].werktekening.verschillen, sr_H4.lijnen[0].werktekening.verplaatst, sr_H4.lijnen[0].werktekening.erbij, sr_H4.lijnen[0].sensoren], [['tekening 1 sensor, lijn 2'], false, 0, {1:'EB', 3:'ES'}]);
   /* de PDF-kant: XObjects die één Resources delen (één keer lezen, anders N^8), een XObject zonder eigen Resources, een beveiligde PDF */
   const pdfMet = async opzet => { const doc = await PDFLIB.PDFDocument.create(); const page = doc.addPage([800, 600]); const ctx = doc.context; const font = await doc.embedFont(PDFLIB.StandardFonts.Helvetica); opzet(doc, page, ctx, font); return doc.save({useObjectStreams:false}); };
   const NM = v => PDFLIB.PDFName.of(v);

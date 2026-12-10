@@ -501,6 +501,43 @@ function patroon(id){ return PATRONEN.find(p => p.id === id) || PATRONEN[1]; }
 function aansluiting(id){ return AANSLUITINGEN.find(a => a.id === id) || AANSLUITINGEN[0]; }
 function montage(id){ return MONTAGES.find(m => m.id === id) || MONTAGES[0]; }
 function sensor(id){ return SENSOREN.find(s => s.id === id) || null; }
+/* De standaardsensor (de gebruiker, 10-12-2026: "ga bij sensor automatisch uit van de
+   normale BEG zonder dali … tenzij Dali wordt aangegeven, in dat geval is de dali sensor
+   de master en ze hebben dezelfde slaves"): de master is de BEG Master, op een lijn met
+   DALI-modules de BEG Master DALI-2; een slave is altijd de BEG Slave. */
+function standaardSensor(lijn, master){
+  if(!master) return 'BS';
+  return (moduleVelden(lijnModule(lijn) || '') || {}).dali ? 'BD' : 'BM';
+}
+/* De schakelgroep: wat samen door één master geschakeld wordt. Standaard elke lijn
+   apart ("ga er standaard van uit dat per lijn geschakeld wordt tenzij anders
+   aangegeven"); met het vinkje "samen geschakeld" bij de ruimte alle lijnen van die
+   ruimte samen ("als de lijnen aan elkaar gekoppeld worden is er 1 master in de ruimte
+   en de rest slave"). Geeft de lijnen van de groep en of het de ruimte is. */
+function schakelGroep(lijn, lijnen, ruimtes){
+  const r = (ruimtes || []).find(x => x.id === lijn.ruimte);
+  if(!r || !r.samen) return {samen:false, lijnen:[lijn]};
+  return {samen:true, lijnen:(lijnen || []).filter(l => l.ruimte === r.id)};
+}
+/* De masters van een lijn: de posities met een sensor die geen slave is, keer het
+   aantal identieke lijnen. */
+function lijnMasters(lijn, ob){
+  ob = ob || lijnOpbouw(lijn);
+  const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
+  return ob.posities.filter(p => p.sensor && !p.sensor.slave).length * keer;
+}
+/* Welke sensor op deze plek hoort als de tool zelf kiest (de chip "Sensor", de
+   tekening): de master zolang de schakelgroep er geen heeft, daarna een slave; de
+   eigen sensor op positie i telt niet mee (hij wordt vervangen). */
+function kiesSensor(lijn, i, lijnen, ruimtes){
+  const groep = schakelGroep(lijn, lijnen, ruimtes);
+  const masters = groep.lijnen.reduce((n, l) => {
+    const ob = lijnOpbouw(l);
+    const keer = Math.max(1, Math.round(Number(l.aantal) || 1));
+    return n + ob.posities.filter(p => p.sensor && !p.sensor.slave && !(l === lijn && p.i === i)).length * keer;
+  }, 0);
+  return standaardSensor(lijn, masters === 0);
+}
 function tussenstuk(id){ return TUSSENSTUKKEN.find(t => t.id === id) || null; }
 
 /* De modulecode uit zijn delen, en terug. De artikellijst bouwt hem zo op:
@@ -835,7 +872,7 @@ function projectArtikelen(lijnen, ruimtes){
 }
 
 /* Wat er aan een lijn opvalt. soort: 'fout' (de lijn telt niet mee), 'letop', 'info'. */
-function lijnMeldingen(lijn, ob){
+function lijnMeldingen(lijn, ob, lijnen, ruimtes){
   ob = ob || lijnOpbouw(lijn);
   const uit = [];
   if(ob.fout){ uit.push({soort:'fout', tekst:ob.fout}); return uit; }
@@ -869,13 +906,23 @@ function lijnMeldingen(lijn, ob){
   const masters = sensoren.filter(p => !p.sensor.slave).length;
   if(sensoren.length && masters && modules / masters > MODULES_PER_SENSOR)
     uit.push({soort:'letop', tekst:modules + ' modules op ' + masters + ' sensor' + (masters > 1 ? 'en' : '') + ': het sensorblad geeft max. ' + MODULES_PER_SENSOR + ' armaturen van 60 W per sensor (max. 600 W); bij meer een los relais.'});
-  if(sensoren.some(p => p.sensor.slave) && !masters)
-    uit.push({soort:'letop', tekst:'Een slave zonder master op de lijn: zet er ook een master bij (Esylux DUO of Basic, BEG Master).'});
+  /* de schakelgroep (10-12-2026): één master per lijn, of één per ruimte als de ruimte
+     "samen geschakeld" is; de rest slave. lijnen en ruimtes komen van het project van
+     de pagina (P) als de aanroeper ze niet meegeeft. */
+  const proj = (lijnen && ruimtes) ? {lijnen, ruimtes} : (typeof P === 'object' && P && P.lijnen ? P : {lijnen:[lijn], ruimtes:[]});
+  const groep = schakelGroep(lijn, proj.lijnen, proj.ruimtes);
+  const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
+  const mastersGroep = groep.samen ? groep.lijnen.reduce((n, l) => n + lijnMasters(l, l === lijn ? ob : undefined), 0) : masters * keer;
+  const waar = groep.samen ? 'in de ruimte (samen geschakeld)' : 'op de lijn';
+  if(sensoren.some(p => p.sensor.slave) && !mastersGroep)
+    uit.push({soort:'letop', tekst:'Een slave zonder master ' + waar + ': zet er ook een master bij (BEG Master, op een DALI-lijn BEG Master DALI-2).'});
+  if(mastersGroep > 1 && masters > 0 && (groep.samen || masters > 1))   /* in de ruimte: alleen op de lijnen die zelf een master dragen */
+    uit.push({soort:'letop', tekst:mastersGroep + ' masters ' + waar + (groep.samen ? '' : (keer > 1 ? ' (elk van de ' + keer + ' identieke lijnen apart)' : '')) + ': standaard is er één master, de rest slave. Zet de andere om naar slave' + (groep.samen ? '' : ', of vink bij de ruimte "samen geschakeld" aan als deze lijnen samen schakelen') + '.'});
   const dali = !!(moduleVelden(ob.module) || {}).dali;
   if(sensoren.some(p => p.sensor.dali) && !dali)
     uit.push({soort:'letop', tekst:'Een DALI-sensor (Esylux DUO, BEG Master DALI-2) op een lijn zonder DALI-modules: die sensor stuurt DALI, de modules luisteren er niet naar.'});
   if(sensoren.some(p => p.sensor.dali === false) && dali)
-    uit.push({soort:'info', tekst:'Een aan/uit-sensor op een DALI-lijn schakelt de hele lijn; voor dimmen en zones is een DALI-sensor (Esylux DUO, BEG Master DALI-2) de keuze.'});
+    uit.push({soort:'letop', tekst:'DALI-modules: de master hoort een DALI-sensor te zijn (BEG Master DALI-2, of Esylux DUO), met dezelfde slaves. De aan/uit-sensor hier schakelt de hele lijn alleen aan en uit.'});
   if(lengteM > 45) uit.push({soort:'info', tekst:'Kortsluitvast (kennisblad): 16AB tot 94,7 m, 16AC tot 68,8 m, 25AB tot 90 m, 25AC tot 45 m per lijn — kies de automaat erbij.'});
   if(ob.rest - 2 * ob.marge >= UNIT) uit.push({soort:'info', tekst:'Er blijft ' + mTekst(ob.rest - 2 * ob.marge) + ' m over na de marge: een BU past er alleen bij als het patroon dat toelaat (de uiteinden zijn altijd een armatuur).'});
   return uit;
@@ -1591,7 +1638,11 @@ function plaatsingUitLijn(lijn, ob, dl){
   }
   if(uit.schaal) uit.lengteMm = Math.round(dl.len * uit.schaal);
   const huidige = lijnSensorPlekken(lijn, ob).length;
-  if(tSens.length !== huidige) uit.verschillen.push('tekening ' + mvTekst(tSens.length, 'sensor', 'sensoren') + ', lijn ' + huidige);
+  /* meer sensoren getekend dan de lijn heeft (een lijn met de hand gemaakt, of een lijst
+     zonder sensoren): de tool vult aan met de standaardsensor (10-12-2026); minder
+     getekend blijft een verschil, want welke er weg moet zegt de tekening niet */
+  uit.erbij = tSens.length > huidige ? tSens.length - huidige : 0;
+  if(tSens.length < huidige) uit.verschillen.push('tekening ' + mvTekst(tSens.length, 'sensor', 'sensoren') + ', lijn ' + huidige);
   else if(tSens.length){
     const blind = ob.posities.filter(p => p.soort === 'blind');
     if(!mmVan){ if(!uit.verschillen.length) uit.verschillen.push('geen steek bij ' + mvTekst(cMod.length, 'armatuur', 'armaturen') + ', dus geen plek voor de sensoren'); }
@@ -1621,8 +1672,14 @@ function lijnSensorPlekken(lijn, ob){
 }
 /* De sensoren van een lijn op nieuwe blindplaten, in dezelfde volgorde als bij het
    inladen van de lijst: de slaves om de masters heen. */
-function sensorenOpPlekken(lijn, idx, ob){
+function sensorenOpPlekken(lijn, idx, ob, erbij, lijnen, ruimtes){
   const ids = lijnSensorPlekken(lijn, ob).map(i => lijn.sensoren[i]);
+  /* erbij: zoveel standaardsensoren extra — de master als de schakelgroep er nog geen
+     heeft, verder slaves (de tekening zegt de soort niet) */
+  for(let q = 0; q < (erbij || 0); q++){
+    const heeftMaster = ids.some(id => !(sensor(id) || {}).slave) || (schakelGroep(lijn, lijnen, ruimtes).lijnen.some(l => l !== lijn && lijnMasters(l) > 0));
+    ids.push(standaardSensor(lijn, !heeftMaster));
+  }
   const slaves = ids.filter(id => (sensor(id) || {}).slave), masters = ids.filter(id => !(sensor(id) || {}).slave);
   const volgorde = slaves.slice(0, Math.ceil(slaves.length / 2)).concat(masters, slaves.slice(Math.ceil(slaves.length / 2)));
   const uit = {};
@@ -1704,10 +1761,11 @@ function werktekeningToepassen(P, tek, naam){
         if(!vrij.length){ lukt = false; return; }
         nieuw[nieuw.indexOf(i)] = vrij[0]; noodWeg.push([i, vrij[0]]);
       });
-      if(lukt){ lijn.nood = nieuw; lijn.sensoren = sensorenOpPlekken(lijn, pl.sensorIdx, ob); }
+      if(lukt){ lijn.nood = nieuw; lijn.sensoren = sensorenOpPlekken(lijn, pl.sensorIdx, ob, pl.erbij, P.lijnen, P.ruimtes); }
       else { pl.verschillen.push('een sensor staat getekend op de blindplaat met nood en er is geen vrije blindplaat'); pl.sensorIdx = null; noodWeg.length = 0; }
     }
-    lijn.werktekening = {labels, lengteMm:pl.lengteMm, modules:pl.modules, sensoren:pl.sensoren, schaal:pl.schaal, verplaatst:!!pl.sensorIdx, verschillen:pl.verschillen, noodVerplaatst:noodWeg, gespiegeld:false};
+    lijn.werktekening = {labels, lengteMm:pl.lengteMm, modules:pl.modules, sensoren:pl.sensoren, schaal:pl.schaal, verplaatst:!!pl.sensorIdx, verschillen:pl.verschillen, noodVerplaatst:noodWeg, gespiegeld:false,
+                         erbij:pl.sensorIdx && pl.erbij ? pl.erbij : 0};
   };
   const ruimteTxt = lijn => { const ri = P.ruimtes.findIndex(r => r.id === lijn.ruimte); return ri >= 0 ? ' (' + ruimteNaam(P.ruimtes[ri], ri) + ')' : ''; };
   kop.lijnen.forEach(k => {
@@ -1747,6 +1805,7 @@ function werktekeningToepassen(P, tek, naam){
       if(w.lengteMm) delen.push('getekend ' + mTekst(w.lengteMm) + ' m' + (ob.lengteMm > w.lengteMm + 250 ? ' — de lijn is ' + mTekst(ob.lengteMm) + ' m, ' + mTekst(ob.lengteMm - w.lengteMm) + ' m langer dan getekend' : ''));
       if(w.modules != null) delen.push(mvTekst(w.modules, 'armatuur', 'armaturen') + ', ' + mvTekst(w.sensoren, 'sensor', 'sensoren'));
       if(w.verplaatst){ const pos = Object.keys(d.sensoren).map(Number).sort((a, b) => a - b).map(i => i + 1); delen.push((pos.length === 1 ? 'sensor op positie ' : 'sensoren op positie ') + pos.join(', ')); }
+      if(w.erbij){ const nieuw = Object.values(d.sensoren).map(id => sensor(id)).filter(Boolean); delen.push(mvTekst(w.erbij, 'sensor', 'sensoren') + ' van de tekening erbij gezet als ' + nieuw.slice(-w.erbij).map(x => x.naam).join(' en ') + ' (de tekening zegt de soort niet; kies anders als het anders moet)'); }
       if(w.noodVerplaatst && w.noodVerplaatst.length) delen.push('nood van positie ' + w.noodVerplaatst.map(([a, b]) => (a + 1) + ' naar ' + (b + 1)).join(' en ') + ' (de sensor staat er getekend)');
       if(w.verschillen.length) delen.push('wijkt af: ' + w.verschillen.join('; ') + (w.sensoren && !w.verplaatst ? ' (sensoren niet verplaatst)' : ''));
       /* twee labels op één getekende lijn: boven elkaar (de tekening zet ze op elkaar), of
@@ -1754,7 +1813,7 @@ function werktekeningToepassen(P, tek, naam){
       const samen = gevonden.filter(g => g.samen.length && !g.verlengde).map(g => 'L' + g.nummer + ' ligt op dezelfde getekende lijn als ' + g.samen.join(', ') + ' (boven elkaar)');
       if(samen.length) delen.push(samen.join('; '));
       if(ontbreekt.length && doelen.length === 1) delen.push('niet op de tekening: ' + ontbreekt.join(', '));
-      const letop = w.verschillen.length || (w.lengteMm && ob.lengteMm > w.lengteMm + 250) || (w.noodVerplaatst && w.noodVerplaatst.length);
+      const letop = w.verschillen.length || (w.lengteMm && ob.lengteMm > w.lengteMm + 250) || (w.noodVerplaatst && w.noodVerplaatst.length) || w.erbij;
       verslag.push({soort:letop ? 'letop' : 'goed', tekst:kopTxt + ' (' + w.labels.join(', ') + '): ' + delen.join('; ') + '.'});
     });
   });
@@ -1931,7 +1990,8 @@ function vandaag(){
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 let ruimteNummer = 1;
-function leegRuimte(naam){ return {id:'r' + (ruimteNummer++), naam:naam || ''}; }
+/* samen: de lijnen van de ruimte schakelen samen, één master voor de hele ruimte (10-12-2026); standaard per lijn */
+function leegRuimte(naam){ return {id:'r' + (ruimteNummer++), naam:naam || '', samen:false}; }
 
 /* =================== HET PROJECTBOEK ===================
    December 2026: de laatste stap van de railconfigurator, met dezelfde gedeelde
@@ -2025,7 +2085,7 @@ function herstelProject(bron){
   ARMATUREN.sort((a, b) => parseInt(a.id.slice(3), 10) - parseInt(b.id.slice(3), 10));
   ((bron && bron.ruimtes) || []).forEach(r => {
     if(!r || !r.id) return;
-    P.ruimtes.push({id:String(r.id), naam:String(r.naam || '')});
+    P.ruimtes.push({id:String(r.id), naam:String(r.naam || ''), samen:!!r.samen});
     const nr = parseInt(String(r.id).replace(/\D/g, ''), 10);
     if(nr >= ruimteNummer) ruimteNummer = nr + 1;
   });
@@ -2231,6 +2291,11 @@ function tekenLijnlijst(){
     } else kop.appendChild(el('strong', {text:r.naam}));
     kop.appendChild(el('span', {class:'nr', text:van == null ? 'nog geen lijn' : van === tot ? 'lijn ' + van : 'lijn ' + van + ' t/m ' + tot}));
     kop.appendChild(el('span', {class:'rek'}));
+    if(ruimte){
+      const v = vink('Samen geschakeld (één master in de ruimte)', ruimte.samen, w => { ruimte.samen = w; ververs(); tekenLijn(); if(startKlaar) ProjectOpslag.gewijzigd(); });
+      v.title = 'Standaard schakelt elke lijn apart: één master per lijn, de rest slave. Aangevinkt: de lijnen van deze ruimte schakelen samen, één master in de ruimte en de rest slave.';
+      kop.appendChild(v);
+    }
     if(ruimte) kop.appendChild(el('button', {class:'knop klein', type:'button', text:'+ Lijn', onclick:() => nieuweLijn(ruimte.id)}));
     if(ruimte && P.ruimtes.length > 1) kop.appendChild(el('button', {class:'knop klein', type:'button', text:'Ruimte verwijderen', onclick:() => verwijderRuimte(ruimte)}));
     const lijst = el('div', {class:'lijnlijst'});
@@ -2401,6 +2466,7 @@ function tekenSectie(lijn){
       return c;
     };
     palet.appendChild(chip('nood', 'N', 'Nood', 'nood', 'Op een armatuur: de module wordt de noodvariant. Op een blindplaat: blindplaat + Maximus noodarmatuur'));
+    palet.appendChild(chip('sensor', 'S', 'Sensor', 'sensor:auto', 'Op een blindplaat: de BEG Master zolang de lijn (of de samen geschakelde ruimte) er geen heeft, daarna de BEG Slave; op een lijn met DALI-modules de BEG Master DALI-2. Een andere soort: de chips hiernaast.'));
     SENSOREN.forEach(s => palet.appendChild(chip('sensor' + (s.dali ? ' dali' : ''), s.kort, s.naam, 'sensor:' + s.id, 'Op een blindplaat: blindplaat + ' + s.naam)));
     TUSSENSTUKKEN.forEach(t => palet.appendChild(chip(t.id, t.kort, t.naam, 'tussen:' + t.id, 'Op een naad tussen twee posities (54 cm extra)')));
     palet.appendChild(chip('blind', '+', 'Blindplaat', 'blind', 'Op een naad: een blindplaat erbij (als hij in de beschikbare lengte past). Weghalen: de x op de blindplaat.'));
@@ -2600,7 +2666,7 @@ function koppelSlepen(vak, lijn, ob){
         opAlle((l, obL) => {
           if(!mag(obL, doel, data)) return false;
           if(data === 'nood'){ if(!l.nood.includes(i)) l.nood.push(i); delete l.sensoren[i]; }
-          else { l.sensoren[i] = data.slice(7); l.nood = l.nood.filter(x => x !== i); }
+          else { l.sensoren[i] = data === 'sensor:auto' ? kiesSensor(l, i, P.lijnen, P.ruimtes) : data.slice(7); l.nood = l.nood.filter(x => x !== i); }
         });
       } else if(data === 'blind'){
         const vast = !patroon(lijn.patroon).vrij;

@@ -166,9 +166,12 @@ Installatieoverzicht met de pagina "Overzicht van de lichtlijnen"), vanaf de DXF
     de rij met de dichtstbijzijnde y, op de blindplaat waar het valt, of op de
     dichtstbijzijnde blindplaat als het op een module valt — met de melding
     "sensor van de tekening op blindplaat 16 gezet (stond op een module)". De soort
-    staat niet in de tekening: de tool zet de standaardsensor en zegt dat; de
-    lichtadviseur kiest de soort en sleept ze anders als het anders moet, alles
-    blijft met de hand aanpasbaar. Zonder `DLX_AUX` (de eerste export) geen
+    staat niet in de tekening: de tool kiest met `kiesSensor()` zoals de chip
+    "Sensor" en de PDF-lezer sinds 10-12-2026 — per lijn één master (de BEG Master,
+    op een DALI-lijn de BEG Master DALI-2), de rest BEG Slave; de master op de
+    cirkel het dichtst bij het midden van de lijn, zoals bij de lijst. Is de ruimte
+    "samen geschakeld" (het vinkje bij de ruimte), dan één master in de ruimte.
+    Alles blijft met de hand aanpasbaar. Zonder `DLX_AUX` (de eerste export) geen
     sensoren, en de lichtadviseur sleept ze erin, met "Zelfde lijnen erbij" één
     keer voor de gelijke lijnen van een ruimte.
 - **Wat de tekening niet zegt, vult de gebruiker één keer in:** montage, aansluiting,
@@ -254,10 +257,7 @@ enige bibliotheek.
    het helemaal niet. Wat is de regel: 24 modules, het vinkje "bewust toegestaan"
    (zelfbouw), of tekent DIALux voortaan met 1528 mm tussenruimte? — lichtadviseur /
    binnendienst.
-2. Welke sensorsoort zet de tool bij een cirkel uit de tekening (de cirkels dragen de
-   straal, 15,0 tot 15,9 m, maar geen type)? Nu de standaard met een melding. —
-   lichtadviseur.
-3. Komt er ook een DIALux-export van 10160 als tweede voorbeeld, in de tekenstijl van
+2. Komt er ook een DIALux-export van 10160 als tweede voorbeeld, in de tekenstijl van
    de installateur? — binnendienst.
 
 Beantwoord op 10-12-2026 (niet meer open): de vorm (DXF uit DIALux), muur tot muur
@@ -266,4 +266,6 @@ tegen armatuurlijn (de afstand van het armatuur tot de muur is de marge), de blo
 het zwaartepunt van de contour; de teksten in de vlakken zijn de berekeningsvlakken),
 de wand (loodrecht op de lijn, ook bij L5), de sensoren (uit de middelpunten van de
 cirkels van `DLX_AUX`, met een melding; het aantal en de plek blijven van de
-lichtadviseur, alles met de hand aanpasbaar).
+lichtadviseur, alles met de hand aanpasbaar), de sensorsoort (standaard de BEG zonder
+DALI, één master per lijn en de rest slave, op een DALI-lijn de DALI-master; samen
+geschakeld één master per ruimte — sinds 10-12-2026 in de tool), de marge (0,25 m).
