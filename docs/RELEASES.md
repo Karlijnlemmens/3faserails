@@ -24,6 +24,31 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-n — 10-12-2026 — `a2df93e`
+
+Alleen de **DLC specials** (ook het Pragmalux-blad), de foto's:
+
+- **Een tweede hoofdfoto.** Er is een zesde vak, "6 · Hoofdfoto 2", recht onder foto 1
+  in dezelfde kolom. Bij een lange tabel bleef daar wit over; nu kan daar een tweede
+  aanzicht van het product. Het gedraagt zich precies als foto 1 (kolombreedte, te hoog
+  wordt smaller en gecentreerd, uitsnede, slepen om te wisselen, gaat mee in de
+  opgeslagen special). Leeg blijft het weg en verandert er niets aan het blad. De foto's
+  onderaan (3, 4|5, 2) beginnen een goot onder de laatste foto rechtsboven.
+- **Uitzoomen in de uitsnede.** De zoomschuif loopt nu van 25 % tot 300 %; onder 100 %
+  staat de foto kleiner dan het vak en blijft er wit omheen. Slepen en de pijltjestoetsen
+  zetten hem dan in dat wit.
+- **De vorm van het vak kiezen.** Nieuwe schuif "Vorm van het vak" in de uitsnede, van
+  staand 2:5 via vierkant tot liggend 5:2, met de naam ernaast ("liggend 3:2") en
+  "Zoals de foto" om terug te gaan. Het vak krijgt die vorm op zijn gewone plek binnen
+  dezelfde randen (1 en 6 de kolombreedte, 3 de tabelbreedte, 4 en 5 samen één rij, de
+  afmetingen altijd heel); de foto staat erin met zoom en verschuiven, en "Hele foto
+  tonen" past hem er dan heel in met wit waar de vormen verschillen. Een vorm bij 4 of 5
+  maakt de rij; de ander gaat er heel in mee tenzij hij zelf een vorm heeft.
+
+PDF-regressie: alle acht gelijk aan release-2026-12-m (een special zonder foto in vak 6
+en zonder gekozen vorm of zoom tekent als voorheen). De tag `release-2026-12-n` zet je
+zelf op `a2df93e`'s releasecommit vanaf de laptop (zie boven).
+
 ## release-2026-12-m — 9-12-2026 — `0e79037`
 
 Alleen de **Lichtlijn**: de werktekening van de installateur inlezen, en lijnen in dat
