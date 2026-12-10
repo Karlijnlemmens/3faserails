@@ -2,7 +2,8 @@
 
 *Plan van 10-12-2026, op de vraag van de gebruiker: "ik wil voor de lichtlijnen dat
 hij ook het overzicht al kan maken zonder Excel, enkel gebaseerd op de screenshot of
-DWG". Uit te voeren met: "Voer docs/OPDRACHT-tekening-zonder-lijst.md uit." Zie
+DWG". Dezelfde dag aangevuld met de DXF van het project en de antwoorden van de
+gebruiker. Uit te voeren met: "Voer docs/OPDRACHT-tekening-zonder-lijst.md uit." Zie
 `docs/WERKWIJZE.md`, F; de huidige tekening-lezer staat in `docs/lichtlijn.md`.*
 
 ## Wat de binnendienst nu doet
@@ -13,163 +14,190 @@ sensoren. De werktekening (PDF) komt daarna en koppelt op de nummers L1, L2, …
 die lijnen. Zonder de lijst koppelt de tekening nergens aan: de nummers blijven grijs
 en er valt niets te kiezen (zoals de gebruiker zag op 9-12-2026).
 
-Bij een nieuw project is er vaak **alleen een tekening**: de installateur of de
-lichtontwerper tekent de lijnen in CAD, met de blindplaten (en de Maximus-nood erop)
-als blokjes. De lijst wordt dan pas gemaakt — met de hand, vanaf de tekening. Dat is
-het werk dat de tool over moet nemen: van de tekening naar de lijnen, de bestellijst
-en het overzicht, in één keer.
+Bij een nieuw project is er vaak **alleen de lichtberekening**: de lichtadviseur zet
+de lijnen in DIALux, met de modules en de Maximus-noodarmaturen; de lijst wordt dan
+pas gemaakt, met de hand, vanaf die tekening. Dat werk moet de tool overnemen: van de
+DIALux-tekening naar de lijnen, de bestellijst en het overzicht, in één keer.
 
-Het **echte voorbeeld** ligt in `docs/bronnen/lichtlijn/`:
-`reefman-opslaghal-tekening.png` (project LB12343KL, de schermafdruk van de DWG).
-Twee ruimtes: boven de montagehal (L1 t/m L4), onder de opslagruimte (L5 t/m L8).
-Elke ruimte vier lijnen; de lijnen zijn gestreept getekend; de blokjes zijn de
-blindplaten met de Maximus ertussen, om en om met de armaturen (patroon "half");
-sensoren staan niet op de tekening en moeten in de tool nog geplaatst worden. Het
-DWG zelf (`LB12343KL - Reefman - Opslaghal - lichtlijn.dwg`, AutoCAD 2018, AC1032)
-ligt niet in de repo: zie hieronder waarom de tool het niet leest.
+Het **echte voorbeeld** is de opslaghal van 10-12-2026: twee ruimtes, boven de
+montagehal (L1 t/m L4), onder de opslagruimte (L5 t/m L8). De schermafdruk staat in
+`docs/bronnen/lichtlijn/reefman-opslaghal-tekening.png`; de DXF zelf (de export van
+DIALux Evo 5.14, 5,0 MB, dezelfde tekening was er ook als DWG, AC1032) **ligt niet in
+de repo** — de repo is openbaar en het bestand draagt de naam van de klant; de
+gebruiker bewaart hem en geeft hem aan de sessie die dit plan uitvoert. Wat de
+gebruiker erbij zei: de streepjes zijn de armaturen (de modules, hier 4090-L-HO); de
+ruimte ertussen zijn de blindplaten; de blokjes zijn altijd blindplaten met een
+Maximus; de afstand tot de muur is die van het armatuurblokje tot de muur en staat
+niet apart in de tekening; de invoer zit links (in de tool om te draaien met
+"Spiegel"); het aantal sensoren bepaalt de lichtadviseur; de ruimtenamen staan als
+tekst in de tekening, naast teksten van de berekeningsvlakken.
+
+## Wat er in de DXF staat (gemeten op het voorbeeld)
+
+DIALux exporteert gestructureerd, en dat maakt het lezen eenvoudiger dan bij een
+PDF. Alles in millimeters (de hal is 75,5 × 75,5 m; `$INSUNITS` zegt 1 = inch, dat
+klopt niet en moet genegeerd worden). Alleen `POLYLINE` van twee punten, `TEXT` en
+één `ACAD_TABLE`; 690 000 regels, 8 004 entiteiten:
+
+| laag | wat | op het voorbeeld |
+|---|---|---|
+| `DLX_LUM 1` | de omtrek van elke module: een buitenlijn van 1528 × 65 mm (24 segmenten) en een binnenlijn van 1435 × 61 (16) | 179 modules in 8 rijen: 25, 25, 20, 20, 20, 25, 25, 19 |
+| `DLX_LUM 2` | de omtrek van elke Maximus, 320 × 170 mm | 20 stuks: 3, 1, 3, 3, 3, 3, 2, 2 per lijn |
+| `DLX_LUMKEY_IDX` | het indexnummer van elk armatuur als tekst in zijn midden ("1" of "2") | 179 × "1", 20 × "2" |
+| `DLX_LUMKEY` (`ACAD_TABLE`) | de armaturenlijst: index, fabrikant, artikelnaam, **artikelnummer**, aantal | 1 = PRX LED module HO 1528mm 75W 9150lm 4000K 90D, `4090-L-HO`, 179; 2 = Pragmalux MAXIMUS …, `1027791`, 20 |
+| `DLX_TXT` | de lijnnummers L1 t/m L8, hoogte 1812 mm, links van elke lijn | 8 |
+| `DLX_DESC` | de namen van ruimtes en berekeningsvlakken, met het vermogen per m² | "Montagehal (2.66 W/m²)", "Opslagruimte (2.76 W/m²)", en "Montage hal 1…5", nog zes "Opslagruimte" (de vlakken) |
+| `DLX_CONT` | de wanden als losse segmenten | 142 |
+
+Per rij (de modules met dezelfde y, gesorteerd op x): de tussenruimte tussen twee
+modules is overal 1488 mm — DIALux verdeelt de armaturen gelijkmatig over de lijn —
+dus "om en om" (patroon **half**), met een blindplaat van 1528 mm in het echte
+systeem. Dat verschil telt op: **L1 heeft 25 modules en 24 blindplaten = 49 BU =
+74,87 m, plus de koppen 0,5 m = 75,37 m; muur tot muur is 75,35 m** (de eerste module
+staat 535 mm van de linkerwand, de laatste 955 mm van de rechter). In het systeem
+past dat dus niet met 0,5 m vrij per kant: de tool zal 24 modules zeggen, of de
+gebruiker zet de marge bewust uit. Precies het verschil tussen tekening en
+materiaallijst dat de installateur in melding 1 op de bouw vond — nu vooraf te zien.
+De Maximus staat telkens in een tussenruimte (op een blindplaat); op L1 in de
+tussenruimtes 3, 31 en 45.
 
 ## In welke vorm de tekening binnenkomt
 
-Vier vormen zijn bekeken; de volgorde is de aanbeveling.
-
-1. **DXF (tekst, "AutoCAD 2000/2010 DXF") — de vorm om op te bouwen.** Elke CAD
-   slaat een tekening met één handeling als DXF op ("Opslaan als" → DXF). Het is een
-   tekstbestand met de echte coördinaten (in de eenheid van de tekening, `$INSUNITS`,
-   meestal mm), de lagen, de lijntypes (gestreept), de teksten (L1 t/m L8) en de
-   blokken (`INSERT` van een blok "blindplaat" of "Maximus"). Een lezer van een paar
-   honderd regels vanilla JS, geladen van schijf via het bestandsveld (zoals de PDF nu),
-   past binnen de regels van de suite: `file://`, geen bibliotheek, geen netwerk. De
-   lengtes zijn **echte maten**, dus de tool hoeft niet te schatten.
-2. **PDF (vector) — de tweede vorm, met de bestaande lezer.** De tool leest al een
-   werktekening als PDF, maar herkent lijnen op kleur (rood) en armaturen op geel, zoals
-   op 10160 getekend. Deze tekening is anders: zwarte gestreepte lijnen en blokjes. De
-   lezer kan daar breder in worden (gestreept lijntype aan de hand van de lengte en de
-   herhaling van de streepjes, de blokjes als kleine gesloten vierkanten, het label Lx
-   aan het begin). Nadeel: een PDF heeft **geen maat**; de schaal moet van een getekende
-   maatlijn komen of van één maat die de gebruiker intypt ("de hal is 48,0 m breed").
-3. **DWG — niet in de tool.** Het bestand van dit project is AC1032 (AutoCAD 2018):
-   een binair formaat met gecomprimeerde secties, waarvan de specificatie onvolledig
-   is. Er bestaat geen bruikbare lezer in pure JavaScript; de bibliotheken die het
-   kunnen (LibreDWG, de ODA-converter) zijn programma's op een laptop, geen
-   `<script src>`. Wie alleen een DWG heeft, laat hem door de tekenaar als DXF opslaan,
-   of zet hem zelf om met de gratis ODA File Converter — buiten de tool.
-4. **Schermafdruk (PNG) — als laatste redmiddel, later.** Rechte gestreepte lijnen zijn
-   in een canvas te vinden, maar de labels niet (geen tekstherkenning zonder netwerk),
-   de blokjes onzeker, en er is geen maat. Het zou een invoer worden waarbij de
-   gebruiker de nummers en één maat zelf toevoegt. Niet in deze opdracht; wel als de
-   DXF in de praktijk niet te krijgen blijkt.
-
-**Eerste vraag aan de installateur/tekenaar dus: kun je de tekening ook als DXF
-leveren?** Zo ja, dan is dit de weg; de PDF-weg blijft als tweede voor wie alleen een
-PDF heeft.
+1. **DXF uit DIALux — de vorm om op te bouwen.** De lichtadviseur exporteert hem
+   zelf (DIALux Evo: exporteren als DXF); de tekening draagt de maten, de modules,
+   de nood, het artikelnummer en de lijnnummers. Een lezer van een paar honderd
+   regels vanilla JS, geladen van schijf via het bestandsveld zoals de PDF nu, past
+   binnen de regels van de suite (`file://`, geen bibliotheek, geen netwerk). Groot
+   bestand maar simpel: 2-puntspolylines, tekst, één tabel; in de browser in een
+   fractie van een seconde te lezen.
+2. **DXF uit een ander CAD-programma** (de installateur tekent zelf): dezelfde lezer,
+   maar zonder de `DLX_`-lagen en de tabel. Dan herkent de tool op vorm en maat
+   (figuren van 1528 mm breed in een rij; kleine blokjes ertussen; teksten "L" + cijfer)
+   en vraagt de module aan de gebruiker. Tweede stap, als zo'n tekening zich aandient.
+3. **PDF (vector)** blijft de weg die er al is, voor een werktekening van de installateur
+   zoals 10160 (rode lijnen, gele symbolen). Niet verbreden voor DIALux: daar is de
+   DXF beter (maten) en direct te krijgen.
+4. **DWG — niet in de tool.** AC1032 (AutoCAD 2018) is binair met gecomprimeerde secties;
+   er is geen bruikbare lezer in pure JavaScript. DIALux exporteert net zo goed DXF; wie
+   alleen een DWG heeft, zet hem buiten de tool om (de gratis ODA File Converter). De
+   tool zegt dat bij een `.dwg`.
+5. **Schermafdruk (PNG)** — niet: geen maat, geen tekst, en de DXF is er.
 
 ## Wat de tool moet opleveren
 
 Dezelfde documenten als nu (de bestellijst, de onderdelen per lijn, het
-Installatieoverzicht met de pagina "Overzicht van de lichtlijnen"), maar dan **vanaf
-de tekening**:
+Installatieoverzicht met de pagina "Overzicht van de lichtlijnen"), vanaf de DXF:
 
-- **De lijnen uit de tekening.** Een knop "Lijnen uit de tekening maken" (alleen als
-  het project nog geen lijnen heeft, anders koppelt de tekening zoals nu): per getekende
-  lijn met een label een lijn in het project, met
-  - de **lengte** uit de coördinaten (DXF) of uit de schaal (PDF), als getekende lengte
-    muur tot muur — met de 0,5 m wandmarge van de tool erover, tenzij de tekenaar al
-    de armatuurlijn tekent (open vraag 1);
-  - het **nummer** = het label (L3 → Lijn 3), de **invoer** aan de kant van het label
-    (open punt 31 blijft; "Spiegel" draait hem om);
-  - de **ruimte**: de gesloten contour waar de lijn in ligt (de wanden op de
-    wandlaag) wordt "Ruimte 1, 2, …"; de gebruiker hernoemt (Montagehal, Opslag). Lukt
-    de contour niet, dan komt alles in één ruimte en verdeelt de gebruiker (dat kan al:
-    het veld Ruimte bij de lijn);
-  - het **patroon** uit de blokjes: de blokjes zijn de blindplaten; hun steek gedeeld
-    door 1528 mm (één BU) zegt of het "half" (om en om), "derde" of "kwart" is, en als
-    het niet uitkomt wordt het "zelf vormgeven" met de blokjes als blindplaten en de rest
-    armatuur;
-  - **nood** op elk blokje dat een Maximus-blok is (DXF: de bloknaam; PDF: het symbool),
-    anders op geen enkel, met een let-op "nood niet van de tekening gelezen";
-  - **sensoren**: niet van de tekening (ze staan er niet op). De lijn krijgt er geen; de
-    gebruiker sleept ze erin — met "Zelfde lijnen erbij" één keer voor de vier gelijke
-    lijnen van een ruimte.
-- **Wat de tekening niet zegt, vult de gebruiker één keer in:** de module (kelvin,
-  bundel, opaal, DALI, HO/UO), de montage, de aansluiting en de blindplaat. De tool
-  verzint die niet: een lijn zonder module telt niet mee, precies als nu, en het verslag
-  zegt "kies de module voor de 8 lijnen". De gebruiker kiest alle lijnen (Ctrl+klik of
-  "Zelfde lijnen erbij") en zet de module in de lijneditor voor allemaal tegelijk — dat
-  is wat "lijnen kiezen en samen bewerken" van 8-12-2026 hiervoor klaarzet.
-- **Het verslag** boven de ruimtes, per lijn: lengte, ruimte, patroon, aantal
-  blindplaten en nood zoals gelezen, en wat nog ontbreekt. Een tekening zonder labels
-  nummert van links naar rechts en van boven naar beneden, en zegt dat.
-- **Het overzicht** op het scherm en in de PDF: zoals nu, met de lijnen zoals ze in het
-  project staan; de tekening gaat mee in het projectbestand.
+- **"Tekening (DXF) inlezen"** naast de PDF-knop (of dezelfde knop, op de extensie).
+  Heeft het project nog geen lijnen, dan maakt de tool ze: per rij modules met een
+  label een lijn, met
+  - de **lengte** muur tot muur, langs de rij gemeten op de wanden van `DLX_CONT`
+    (links en rechts de dichtstbijzijnde wand die de hoogte van de rij kruist); lukt dat
+    aan een kant niet (L5: de linkerwand is een hoek), dan de armatuurlijn plus de
+    afstand van de andere kant, met een let-op;
+  - het **nummer** = het label (L3 → Lijn 3), gezocht links van de rij op haar hoogte;
+    zonder label de volgorde van boven naar beneden, en dat in het verslag;
+  - de **invoer links** (de kant van het label), met "Spiegel" om te draaien;
+  - de **module** uit de tabel: het artikelnummer van index 1 (`4090-L-HO`) als "code
+    uit de lijst" — bestaat hij niet in `lichtlijn-data.js`, dan blijft de module leeg
+    met de melding "kies de module", de tool verzint er geen;
+  - het **patroon** uit de tussenruimtes: overal ≈ 1 BU (binnen 0,25 BU) is "half",
+    ≈ 2 "derde", ≈ 3 "kwart"; anders "zelf vormgeven" met de modules op hun plek;
+  - het **aantal modules** zoals getekend; de tool rekent de lijn na met de echte
+    blindplaat van 1528 mm en de wandmarge, en zegt in het verslag of dat past
+    ("DIALux tekent 25 modules met 1488 mm ertussen; met blindplaten van 1528 mm en
+    0,5 m vrij per kant passen er 24"). De gebruiker beslist: minder modules, of de
+    marge bewust uit;
+  - **nood** op elke blindplaat waar een Maximus (index 2, of een figuur van
+    `DLX_LUM 2`) in de tussenruimte staat;
+  - de **ruimte**: de rij ligt in een gesloten contour van `DLX_CONT`; de naam is de
+    tekst van `DLX_DESC` in die contour zonder "hal 1…5"-nummer — en omdat de
+    berekeningsvlakken dezelfde naam dragen, toont de tool de gevonden namen als
+    keuze en laat hij de gebruiker bevestigen (Montagehal, Opslagruimte). Lukt de
+    contour niet, dan alles in één ruimte, te verdelen met het veld Ruimte;
+  - **sensoren**: geen (ze staan niet in de tekening); de lichtadviseur sleept ze erin,
+    met "Zelfde lijnen erbij" één keer voor de gelijke lijnen van een ruimte.
+- **Wat de tekening niet zegt, vult de gebruiker één keer in:** montage, aansluiting,
+  blindplaat (kunststof/aluminium), en de module als de code niet in de data staat —
+  voor alle lijnen tegelijk met "lijnen kiezen en samen bewerken" (8-12-2026).
+- **Het verslag** boven de ruimtes, per lijn: lengte muur tot muur, de afstanden van
+  de eerste en laatste module tot de wand, modules en blindplaten zoals getekend, nood,
+  de ruimte, en wat de tool anders rekent of nog mist.
+- **Het overzicht** op het scherm en in de PDF: zoals nu, de tekening gaat mee in het
+  projectbestand (de wanden als vlakken, de rijen als lijnen; niet de 7 782 segmenten).
+- Heeft het project al lijnen, dan koppelt de DXF zoals de PDF nu: op de nummers, met
+  het verslag van de verschillen.
 
-Niet in deze opdracht: de PNG-weg, het lezen van maatlijnen in een PDF, en het
-tekenen van de sensoren terug in de CAD-tekening.
+Niet in deze opdracht: DXF van een ander CAD-programma zonder `DLX_`-lagen (stap 2
+hierboven, als een voorbeeld er is), de PNG-weg, het terugschrijven van sensoren naar
+de tekening.
 
 ## Bronnen
 
-- De DXF van dit project (te vragen aan de tekenaar) → `docs/bronnen/lichtlijn/`,
-  naast de schermafdruk; en de DXF van 10160 als tweede voorbeeld, zodat de lezer
-  op twee tekenstijlen gemeten wordt.
-- De tekenconventie van de tekenaar: de naam van de laag van de lichtlijnen, van de
-  wanden, en van de blokken (blindplaat, Maximus). De lezer mag daar niet van
-  afhangen (een andere tekenaar kiest andere namen) — hij herkent op vorm en maat en
-  gebruikt een naam alleen als hij die vindt — maar het voorbeeld zegt waar hij op
-  moet letten.
+- De DXF van de opslaghal (bij de gebruiker; zie boven) en de DXF-export van 10160
+  uit DIALux als die te krijgen is (de tweede tekenstijl, met sensoren). Voor de
+  proeven in de repo: een kleine kunstmatige DXF in `tools/` met dezelfde lagen en
+  twee rijen, zonder klantgegevens — zoals de kunstmatige PDF-pagina nu.
+- De tabel `DLX_LUMKEY` in de DXF voor de artikelnummers; `lichtlijn-data.js` voor
+  wat de tool ervan kent.
 - De regels van de rekenkern (UNIT 1528 mm, KOP 250 mm, DOORVOER 540 mm, de wandmarge)
   blijven zoals ze zijn; de tekening levert alleen de invoer.
 
 ## Wat met de andere tools gedeeld wordt
 
-Alles blijft in `lichtlijn.html`: de DXF-lezer (`dxfLezen()`, `dxfOntleden()`) levert
-dezelfde structuur als de PDF-lezer (`werktekeningLezen()` → `werktekeningOntleden()`:
-lijnen, symbolen, labels, vlakken, vak), zodat `werktekeningToepassen()`, het overzicht
-en de PDF-pagina niets hoeven te weten van de bron. Nieuw is één stap ervoor:
-`lijnenUitTekening()` maakt de lijnen van het project uit die structuur; daarna loopt
-alles als bij een tekening op een project uit de lijst. Niets hiervan is gedeeld met de
-andere tools; `pdf-lib` blijft de enige bibliotheek.
+Alles blijft in `lichtlijn.html`: `dxfLezen()` (de groepscodes naar entiteiten),
+`dxfOntleden()` (rijen, Maximus, labels, wanden, ruimtes, de tabel) levert dezelfde
+structuur als de PDF-lezer (lijnen, symbolen, labels, vlakken, vak), zodat
+`werktekeningToepassen()`, het overzicht en de PDF-pagina niets van de bron hoeven te
+weten. Nieuw is één stap ervoor: `lijnenUitTekening()` maakt de lijnen van het
+project uit die structuur. Niets is gedeeld met de andere tools; `pdf-lib` blijft de
+enige bibliotheek.
 
 ## Stappen
 
-1. **De bron binnenhalen:** de DXF van LB12343KL (en van 10160) in
-   `docs/bronnen/lichtlijn/`, met de antwoorden op de open vragen hieronder.
-2. **De DXF-lezer:** de secties HEADER (`$INSUNITS`), TABLES (lagen) en ENTITIES
-   (LINE, LWPOLYLINE, POLYLINE, TEXT, MTEXT, INSERT, CIRCLE), naar de structuur van de
-   PDF-lezer; proeven op de echte DXF en op een kleine kunstmatige (zoals nu de
-   kunstmatige PDF-pagina). Meten: de lengte van L1 tegen de maat in CAD.
-3. **Lijnen uit de tekening:** `lijnenUitTekening()` met ruimte, lengte, patroon en
-   nood; het verslag; de knop. Meten op het voorbeeld: 8 lijnen, 2 ruimtes, patroon
-   half, het aantal blindplaten per lijn tegen de tekening geteld.
-4. **De PDF-weg verbreden:** gestreepte zwarte lijnen en blokjes herkennen, de schaal
-   uit één ingetypte maat; dezelfde proeven op de PDF-export van dezelfde tekening.
-5. **Docs en proeven:** `docs/lichtlijn.md` in beide lagen, elke regel één keer rood,
-   `controleer-alles --pdf` groen; de open punten bijgewerkt.
+1. **De DXF-lezer:** HEADER, TABLES (lagen), ENTITIES (`POLYLINE`/`VERTEX`,
+   `LWPOLYLINE`, `LINE`, `TEXT`, `MTEXT`, `INSERT`, `ACAD_TABLE`), met een proef op
+   de echte DXF (buiten de repo, 8 004 entiteiten) en de kunstmatige in `tools/`.
+2. **Ontleden:** de figuren uit de segmenten (gedeelde eindpunten), de rijen, de
+   tussenruimtes, de Maximus per tussenruimte, de labels, de wanden en de contouren,
+   de tabel. Meten: 179 modules, 20 Maximus, 8 labels, L1 muur tot muur 75 347 mm,
+   eerste module 535 mm van links.
+3. **Lijnen uit de tekening:** `lijnenUitTekening()` met het verslag en de knop;
+   de controle van het aantal modules tegen de echte blindplaat.
+4. **Docs en proeven:** `docs/lichtlijn.md` in beide lagen, elke regel één keer rood,
+   `controleer-alles --pdf` groen; open punt 34 bijgewerkt.
 
 ## Klaar als
 
-- het voorbeeld (`reefman-opslaghal-tekening.png`, straks de DXF) uit de tool komt als
-  8 lijnen in 2 ruimtes met de lengtes van de tekening, patroon half, nood op de
-  blokjes, en na het kiezen van de module en het slepen van de sensoren een
-  bestellijst en een boek — de verschillen met wat de binnendienst met de hand zou
+- het voorbeeld uit de tool komt als 8 lijnen in 2 ruimtes (Montagehal L1 t/m L4,
+  Opslagruimte L5 t/m L8), lengtes muur tot muur, patroon half, 25/25/20/20/20/25/25/19
+  modules zoals getekend met het verslag waar het niet past, 20 nood op de getekende
+  plekken, module 4090-L-HO; na het slepen van de sensoren en het kiezen van de montage
+  een bestellijst en een boek — de verschillen met wat de binnendienst met de hand zou
   maken opgesomd en goedgekeurd;
-- een DWG geeft de melding "Sla de tekening op als DXF (of PDF); een DWG kan de tool
-  niet lezen" in plaats van een fout;
-- de rekenregels (lengte uit coördinaten, patroon uit de steek van de blokjes, de
-  ruimte uit de contour) staan als proef in `tools/controleer-logica.mjs`, elk één keer
-  bewust rood geweest;
+- een `.dwg` geeft "Exporteer de tekening uit DIALux als DXF; een DWG kan de tool niet
+  lezen" in plaats van een fout;
+- de rekenregels (rijen uit figuren, patroon uit de tussenruimte, nood uit de Maximus,
+  lengte uit de wanden, de ruimte uit de contour) staan als proef in
+  `tools/controleer-logica.mjs` op de kunstmatige DXF, elk één keer bewust rood
+  geweest;
 - `docs/lichtlijn.md` in de twee lagen bijgewerkt; `node tools/controleer-alles.mjs
   --pdf` groen.
 
 ## Open vragen
 
-1. Is de getekende lijn de maat **muur tot muur** of al de **armatuurlijn** (waar de
-   0,5 m per kant al vanaf is)? — installateur / tekenaar.
-2. Kan de tekenaar **DXF** leveren (en in welke eenheid: mm?), of alleen DWG/PDF? —
-   installateur / tekenaar.
-3. Zijn de blokjes **altijd** blindplaten met een Maximus, of soms een kale blindplaat?
-   Staat dat als apart blok in de tekening? — tekenaar.
-4. Aan welk eind zit de **invoer** (open punt 31)? — binnendienst / installateur.
-5. Hoeveel **sensoren** per lijn en waar: komt dat van de lichtberekening, of kiest de
-   binnendienst dat (de regel "hoogstens 10 modules per sensor" van de tool)? —
-   binnendienst.
-6. Hoe heten de **ruimtes** in de tekening (staat de naam als tekst in de contour, zoals
-   "Montagehal")? Dan kan de tool hem overnemen. — tekenaar.
+1. Welke tekst van `DLX_DESC` is de ruimtenaam en welke het berekeningsvlak? Ze dragen
+   dezelfde naam en hoogte; de tool laat kiezen. Zet DIALux de ruimtenaam altijd als
+   eerste? — lichtadviseur, aan twee exports te zien.
+2. L1: 25 modules passen niet met blindplaten van 1528 mm en 0,5 m per kant (75,37 m
+   tegen 75,35 m muur tot muur). Wat is de regel: minder modules, de marge opgeven, of
+   tekent DIALux voortaan met 1528 mm tussenruimte? — lichtadviseur / binnendienst.
+3. De linkerwand van L5 ligt in een hoek van de contour: welke wand telt daar? —
+   lichtadviseur.
+4. Komt er ook een DIALux-export van 10160, met sensoren erin, als tweede voorbeeld?
+   — binnendienst.
+
+Beantwoord op 10-12-2026 (niet meer open): de vorm (DXF uit DIALux), muur tot muur
+tegen armatuurlijn (de afstand van het armatuur tot de muur is de marge), de blokjes
+(altijd Maximus op een blindplaat), de invoer (links), de sensoren (de lichtadviseur),
+de ruimtenamen (als tekst, naast de vlakken).
