@@ -23,8 +23,8 @@ blindplaten, sensoren_nood); `controleer-suite.mjs` checks the fingerprint. `art
 is the one lookup; a code that is not in it does not exist for the tool. The product
 rules sit as constants at the top of the script: `UNIT`, `KOP` (25 cm of profile that
 the invoer and the afdekking bring), `DOORVOER` (54 cm for a doorvoerstuk or
-middenvoeding), `MARGE_WAND` (0,5 m free from the wall at both ends; the available length is wall to
-wall), `UO_MM` and `HALVE_BLINDPLAAT` (a UO module of 2039 mm always carries a half
+middenvoeding), `MARGE_WAND` (0,25 m free from the wall at both ends since 10-12-2026, 0,5 m before; the available length is wall to
+wall; every screen and PDF text takes the figure from the constant through `mTekst(MARGE_WAND)`), `UO_MM` and `HALVE_BLINDPLAAT` (a UO module of 2039 mm always carries a half
 blind plate of 1015 mm behind it: one position of 2 BU), `DAMWANDHAKEN` (Ø 4,0 and
 Ø 3,0 mm, per line), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
 or zelfbouw), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERSTELBAAR`
@@ -59,7 +59,7 @@ between modules ((BU − m·modBU)/(m−1): 1 vol, 2 om en om, 3, 4; anything el
 free pattern with the armatures spread evenly), the sensors and nood spread evenly over
 the blind plates with the masters in the middle (`verdeel()`), tussenstukken evenly over
 the seams, the montage set, verstelbaar and the damwandhaak type, and a wall-to-wall
-length that fits the line with 0,5 m per side. `materialenUitRijen(rijen)` does the
+length that fits the line with `MARGE_WAND` per side. `materialenUitRijen(rijen)` does the
 whole sheet: identical consecutive columns in one room become one line with an
 `aantal`, every line is recalculated with `lijnArtikelen()` and compared with its
 column, and the result carries `meldingen` (unknown codes), per line `meld` (what the
@@ -280,7 +280,7 @@ said about this line, `null` without one — see above).
   The line sits in the middle: `rest` is what is left wall to wall,
   `speling` (= `begin`) half of it, the distance from the wall to the invoer. Only a
   blind plate dragged in on purpose (`aantalBU`, free pattern) may go beyond the margin,
-  up to what fits without it — and then the line gets the fout "minder dan 0,5 m vanaf
+  up to what fits without it — and then the line gets the fout "minder dan 0,25 m vanaf
   de muur" until "bewust toegestaan" is ticked (a let-op then). The **free pattern** (`vrij`) takes everything that fits and fills it with
   blind plates; `vrijeArmaturen(lijn, n)` says which positions are an armature: the ones
   in `lijn.armaturen`, or the two ends while that is still `null`. A tussenstuk whose
@@ -539,6 +539,23 @@ which turns it into a let-op that the PDF prints with the line. The demo and the
 workbook proofs: the demo lines are 39,7 and 25,95 m now (the same 25 and 16 BU, with
 exactly 0,5 m per side), the proofs from before the margin run with the tick on, as
 the workbook did. Eight proofs, one made red on purpose.
+
+**The wall margin to 0,25 m** (10-12-2026, the user, with the DIALux drawing of the
+opslaghal on the table: "de afstand bij lijn 1 van muur tot muur is 75170mm. hij heeft
+25 led modules van 1528mm. er zitten 24 blindplaten in die lijn … dat komt uit op
+74872mm. ik wil dat ipv een marge van 500mm je er 250 mm van maakt"). `MARGE_WAND` is
+250 now; the eight texts that said "0,5 m" (the fout, the let-op, the "te kort"
+message, the field note, the tick, the note under the Excel import) take the figure
+from the constant through `mTekst(MARGE_WAND)`, so the next change is one number. The
+demo lines (39,7 and 25,95 m) keep their 25 and 16 BU with 0,5 m of speling, so the
+PDF regression stays equal. What the margin does on the user's line 1, measured:
+49 BU is 74 872 mm; with zelfbouw ends the tool fits 47 BU (24 modules, 1,677 m per
+side) in 75,17 m, because 49 BU leaves 149 mm per side, under 0,25 m; with the tick
+"bewust toegestaan" it takes the 49 BU of the drawing with a let-op; with plug & play
+ends (2 × 25 cm of profile) 49 BU does not fit even with the tick — 75,372 m needed.
+The Excel import derives shorter wall-to-wall lengths (10160's L1 49,896 m instead of
+50,396). Five proofs added, the two older ones on the texts updated; with the constant
+back at 500 five go red.
 
 **Dimensions from the wall** (7-12-2026, the installer: "een projectietekening met de
 maatvoering die jullie hebben gehanteerd bij intekenen vanaf de wand"). The drawings

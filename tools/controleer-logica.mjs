@@ -3311,8 +3311,8 @@ function is(wat, gekregen, verwacht){
     'const DATA = globalThis.__lichtlijnData;\nlet P = {lijnen:[], ruimtes:[], actief:null};', ['P']);
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
-  /* Sinds 7-12-2026 houdt de tool 0,5 m vrij van de muur aan beide kanten. Het werkboek
-     en de proeven van daarvoor rekenen zonder die marge: zij zetten het vinkje "bewust
+  /* Sinds 7-12-2026 houdt de tool een marge vrij van de muur aan beide kanten (0,5 m,
+     sinds 10-12-2026 0,25 m). Het werkboek en de proeven van daarvoor rekenen zonder die marge: zij zetten het vinkje "bewust
      toegestaan"; de marge zelf heeft eigen proeven onderaan dit blok. */
   const ZONDER_MARGE = {margeNegeren:true};
   /* de draagprofielen in de schermtekening heten naar hun lengte in units (de gebruiker, 2 december 2026) */
@@ -3477,7 +3477,9 @@ function is(wat, gekregen, verwacht){
   is('weer alles wat past: aantalBU los', (ruim.aantalBU = null, m.lijnOpbouw(ruim).n), 26);
   is('een lijn die korter wordt neemt niet meer dan er past', (ruim.aantalBU = 26, ruim.lengte = '30', m.lijnOpbouw(ruim).n), 19);
 
-  /* ---- de wandmarge (de gebruiker, 7-12-2026): 0,5 m aan beide kanten ---- */
+  /* ---- de wandmarge (de gebruiker, 7-12-2026): 0,5 m aan beide kanten; sinds
+     10-12-2026 0,25 m (de proeven hieronder rekenen met de maten van 7-12, die ook met
+     0,25 m dezelfde uitkomst geven; de 0,25 m zelf heeft proeven daaronder) ---- */
   const met = (l) => Object.assign(m.leegLijn(), l);
   const A2 = m.lijnOpbouw(met({lengte:'39,7', patroon:'half'}));
   is('39,7 m muur tot muur: 25 BU, speling precies 0,5 m aan elke kant, geen fout', [A2.n, A2.speling, A2.begin, m.lijnMeldingen(met({lengte:'39,7', patroon:'half'})).some(x => x.soort === 'fout')], [25, 500, 500, false]);
@@ -3490,10 +3492,23 @@ function is(wat, gekregen, verwacht){
   const krapOb = m.lijnOpbouw(krap);
   is('40,3 m: 25 BU met 0,8 m speling; een blindplaat erbij past in de ruimte', [krapOb.n, krapOb.speling, m.voegBlindToe(krap, krapOb, 0)], [25, 800, true]);
   const krap2 = m.lijnOpbouw(krap);
-  is('daarna 26 BU en 0,036 m speling: de fout "minder dan 0,5 m", de lijn telt niet', [krap2.n, krap2.speling, m.lijnMeldingen(krap, krap2).some(x => x.soort === 'fout' && /Minder dan 0,5 m/.test(x.tekst)), m.lijnTelt(krap)], [26, 36, true, false]);
+  is('daarna 26 BU en 0,036 m speling: de fout "minder dan 0,5 m", de lijn telt niet', [krap2.n, krap2.speling, m.lijnMeldingen(krap, krap2).some(x => x.soort === 'fout' && /Minder dan 0,25 m/.test(x.tekst)), m.lijnTelt(krap)], [26, 36, true, false]);
   krap.margeNegeren = true;
   is('het vinkje: geen fout meer, wel een let-op, en de lijn telt weer', [m.lijnMeldingen(krap).some(x => x.soort === 'fout'), m.lijnMeldingen(krap).some(x => /Bewust toegestaan/.test(x.tekst)), m.lijnTelt(krap)], [false, true, true]);
-  is('te kort: de fout noemt de maat muur tot muur, met de marge', [m.lijnOpbouw(met({lengte:'3'})).fout, m.lijnOpbouw(met({lengte:'3', margeNegeren:true})).n], ['Te kort voor een armatuur: minstens 3,028 m muur tot muur (met 0,5 m vrij aan beide kanten).', 1]);
+  is('te kort: de fout noemt de maat muur tot muur, met de marge', [m.lijnOpbouw(met({lengte:'2,5'})).fout, m.lijnOpbouw(met({lengte:'2,5', margeNegeren:true})).n], ['Te kort voor een armatuur: minstens 2,528 m muur tot muur (met 0,25 m vrij aan beide kanten).', 1]);
+  /* ---- de wandmarge naar 0,25 m (de gebruiker, 10-12-2026, bij de DIALux-tekening:
+     "ipv een marge van 500mm maak er 250 mm van"). Zijn lijn 1: 75,17 m muur tot muur,
+     25 modules en 24 blindplaten = 49 BU = 74,872 m. ---- */
+  const B25 = m.lijnOpbouw(met({lengte:'39,2', patroon:'half'}));
+  is('39,2 m muur tot muur: 25 BU met precies 0,25 m speling, geen fout (met 0,5 m waren het er 23)', [B25.n, B25.speling, m.lijnMeldingen(met({lengte:'39,2', patroon:'half'})).some(x => x.soort === 'fout')], [25, 250, false]);
+  is('38,9 m: 23 BU, de 25 passen niet meer binnen 0,25 m', m.lijnOpbouw(met({lengte:'38,9', patroon:'half'})).n, 23);
+  const L1z = met({lengte:'75,17', patroon:'half', aansluiting:'zelfbouw'});
+  is('lijn 1 van de tekening (75,17 m, zelfbouw): 47 BU = 24 modules, 1,677 m speling; 49 BU laat 0,149 m over, minder dan 0,25', [m.lijnOpbouw(L1z).n, m.lijnOpbouw(L1z).speling], [47, 1677]);
+  L1z.margeNegeren = true;
+  is('met het vinkje: 49 BU, 25 modules, 0,149 m aan elke kant, een let-op in plaats van een fout', [m.lijnOpbouw(L1z).n, m.lijnOpbouw(L1z).speling, m.lijnOpbouw(L1z).posities.filter(p => p.soort === 'module').length, m.lijnMeldingen(L1z).filter(x => /toegestaan|Minder dan/.test(x.tekst)).map(x => x.soort + ':' + x.tekst.slice(0, 18))], [49, 149, 25, ['letop:Bewust toegestaan:']]);
+  is('plug & play (2 x 25 cm profiel): 49 BU past ook met het vinkje niet in 75,17 m', m.lijnOpbouw(met({lengte:'75,17', patroon:'half', margeNegeren:true})).n, 47);
+  is('de teksten noemen de maat uit MARGE_WAND: de fout en de let-op zeggen 0,25 m', [m.lijnMeldingen(krap).find(x => /Bewust toegestaan/.test(x.tekst)).tekst.indexOf('minder dan 0,25 m') > 0,
+    m.lijnMeldingen(met({lengte:'40,3', patroon:'vrij', aantalBU:26, armaturen:[0, 25]})).some(x => /^Minder dan 0,25 m vanaf de muur/.test(x.tekst))], [true, true]);
   /* de maten vanaf de muur onder de tekening (de installateur, 7-12-2026) */
   const mp = m.maatpunten(A2, 1);
   is('maatpunten: begin op 0,5 m, positie 1 op 0,75 m (de invoer van 25 cm), positie 2 op 2,278 m, het einde op 39,2 m',
@@ -3542,9 +3557,9 @@ function is(wat, gekregen, verwacht){
   is('zeventien kolommen worden zes lijnen: identieke kolommen in een ruimte tellen als een lijn met een aantal',
     M.lijnen.map(r => r.labels[0] + (r.labels.length > 1 ? '-' + r.labels[r.labels.length - 1] : '') + ' x' + r.lijn.aantal), ['L1-L6 x6', 'L7 x1', 'L8 x1', 'L9 x1', 'L10-L15 x6', 'L16-L17 x2']);
   const l1 = M.lijnen[0].lijn, l7 = M.lijnen[1].lijn, l9 = M.lijnen[3].lijn;
-  is('L1: 32 BU, 1 op 3, UO 4060-UO-L-DA, 50,396 m, ketting met damwandhaak 3,0 mm, ED en 2 x ES',
+  is('L1: 32 BU, 1 op 3, UO 4060-UO-L-DA, 49,896 m (de lijn plus 0,25 m per kant), ketting met damwandhaak 3,0 mm, ED en 2 x ES',
     [M.lijnen[0].bu, l1.patroon, m.lijnModule(l1), l1.lengte, l1.montage, l1.damwand, l1.damwandType, l1.verstelbaar, Object.values(l1.sensoren).sort()],
-    [32, 'kwart', '4060-UO-L-DA', '50,396', 'ketting2', true, '3.0', false, ['ED', 'ES', 'ES']]);
+    [32, 'kwart', '4060-UO-L-DA', '49,896', 'ketting2', true, '3.0', false, ['ED', 'ES', 'ES']]);
   is('L1: de sensoren gelijk verdeeld over de blindplaten, de master in het midden', Object.entries(l1.sensoren).map(([i, id]) => i + ':' + id), ['5:ES', '13:ED', '21:ES']);
   is('L7: 22 BU, 1 op 2; L9 (Hal 3 Laden) zonder damwandhaak en met 40120-UO-L-DA', [M.lijnen[1].bu, l7.patroon, l9.damwand, m.lijnModule(l9)], [22, 'derde', false, '40120-UO-L-DA']);
   is('nagerekend: de 32 BU-lijnen kloppen met de lijst, de 22 BU-lijnen alleen in de montagepunten (19 tegen 18)',

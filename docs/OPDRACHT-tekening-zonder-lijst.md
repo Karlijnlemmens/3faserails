@@ -67,11 +67,14 @@ Per rij (de modules met dezelfde y, gesorteerd op x): de tussenruimte tussen twe
 modules is overal 1488 mm — DIALux verdeelt de armaturen gelijkmatig over de lijn —
 dus "om en om" (patroon **half**), met een blindplaat van 1528 mm in het echte
 systeem. Dat verschil telt op: **L1 heeft 25 modules en 24 blindplaten = 49 BU =
-74,87 m, plus de koppen 0,5 m = 75,37 m; muur tot muur is 75,35 m** (de eerste module
-staat 535 mm van de linkerwand, de laatste 955 mm van de rechter). In het systeem
-past dat dus niet met 0,5 m vrij per kant: de tool zal 24 modules zeggen, of de
-gebruiker zet de marge bewust uit. Precies het verschil tussen tekening en
-materiaallijst dat de installateur in melding 1 op de bouw vond — nu vooraf te zien.
+74,872 m**; muur tot muur is volgens de gebruiker 75,17 m (in de DXF 75,35 m op de
+binnenkant van de wanden; de eerste module staat 535 mm van de linkerwand, de laatste
+955 mm van de rechter). Sinds 10-12-2026 houdt de tool 0,25 m vrij per kant (was
+0,5 m): 49 BU laat in 75,17 m 149 mm per kant over, dus de tool zegt 47 BU (24
+modules), of met het vinkje "bewust toegestaan" de 49 BU van de tekening met een
+let-op — en met plug & play (2 × 25 cm profiel aan de koppen) past 49 BU ook met het
+vinkje niet (75,372 m nodig). Precies het verschil tussen tekening en materiaallijst
+dat de installateur in melding 1 op de bouw vond — nu vooraf te zien.
 De Maximus staat telkens in een tussenruimte (op een blindplaat); op L1 in de
 tussenruimtes 3, 31 en 45.
 
@@ -148,7 +151,7 @@ Installatieoverzicht met de pagina "Overzicht van de lichtlijnen"), vanaf de DXF
   - het **aantal modules** zoals getekend; de tool rekent de lijn na met de echte
     blindplaat van 1528 mm en de wandmarge, en zegt in het verslag of dat past
     ("DIALux tekent 25 modules met 1488 mm ertussen; met blindplaten van 1528 mm en
-    0,5 m vrij per kant passen er 24"). De gebruiker beslist: minder modules, of de
+    0,25 m vrij per kant passen er 24"). De gebruiker beslist: minder modules, of de
     marge bewust uit;
   - **nood** op elke blindplaat waar een Maximus (index 2, of een figuur van
     `DLX_LUM 2`) in de tussenruimte staat;
@@ -246,9 +249,11 @@ enige bibliotheek.
 
 ## Open vragen
 
-1. L1: 25 modules passen niet met blindplaten van 1528 mm en 0,5 m per kant (75,37 m
-   tegen 75,35 m muur tot muur). Wat is de regel: minder modules, de marge opgeven, of
-   tekent DIALux voortaan met 1528 mm tussenruimte? — lichtadviseur / binnendienst.
+1. L1: 49 BU (74,872 m) in 75,17 m muur tot muur laat 149 mm per kant over, minder
+   dan de 0,25 m van 10-12-2026, en met plug & play-koppen (2 × 25 cm profiel) past
+   het helemaal niet. Wat is de regel: 24 modules, het vinkje "bewust toegestaan"
+   (zelfbouw), of tekent DIALux voortaan met 1528 mm tussenruimte? — lichtadviseur /
+   binnendienst.
 2. Welke sensorsoort zet de tool bij een cirkel uit de tekening (de cirkels dragen de
    straal, 15,0 tot 15,9 m, maar geen type)? Nu de standaard met een melding. —
    lichtadviseur.
