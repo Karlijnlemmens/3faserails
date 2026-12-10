@@ -119,10 +119,11 @@
   .beeldvak.erboven{border-color:var(--blue); border-style:dashed; background:#EEF5FC;}
   .beeldvak img{width:100%; height:100%; object-fit:contain; display:block;}
   .beeldvak .leeg{font-size:11px; color:var(--slate); text-align:center; padding:6px; line-height:1.3;}
-  /* De vijf vakken in de schikking van het blad: links de gegevens met daaronder de
-     toepassing, rechts de hoofdfoto, twee details en de afmetingen. */
+  /* De zes vakken in de schikking van het blad: links de gegevens met daaronder de
+     toepassing, rechts de hoofdfoto met de tweede hoofdfoto eronder, dan twee details
+     en de afmetingen. */
   .beeldblad{display:grid; gap:8px; grid-template-columns:1fr 1fr 1fr 1fr;
-    grid-template-areas:"tabel tabel hoofd hoofd" "tabel tabel hoofd hoofd"
+    grid-template-areas:"tabel tabel hoofd hoofd" "tabel tabel hoofd hoofd" "tabel tabel hoofd2 hoofd2"
                         "toep toep det1 det2" "toep toep afm afm";}
   .beeldblad-tabel{grid-area:tabel; border:1.5px dashed var(--border); border-radius:10px; min-height:84px;
     display:grid; place-items:center; font-size:11px; color:var(--slate);}
@@ -130,6 +131,7 @@
   .beeldblad-label{font-size:10.5px; font-weight:700; color:var(--slate);}
   .beeldblad .beeldvak{flex:1 1 auto; aspect-ratio:auto; min-height:70px;}
   .vak-hoofdfoto{grid-area:hoofd;} .vak-hoofdfoto .beeldvak{min-height:150px;}
+  .vak-hoofdfoto2{grid-area:hoofd2;}
   .vak-toepassing{grid-area:toep;} .vak-toepassing .beeldvak{min-height:150px;}
   .vak-detail1{grid-area:det1;} .vak-detail2{grid-area:det2;}
   .vak-afmetingen{grid-area:afm;}
@@ -155,8 +157,9 @@
   .uitsnede-raam{position:absolute; inset:0; outline:2px solid var(--blue);
     box-shadow:0 0 0 999px rgba(233,237,242,.8); pointer-events:none;}
   .uitsnede-rij{display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; margin-top:10px; font-size:12px;}
-  .uitsnede-zoom{display:flex; align-items:center; gap:6px;}
-  .uitsnede-zoom input{width:100px;}
+  .uitsnede-zoom, .uitsnede-vorm{display:flex; align-items:center; gap:6px;}
+  .uitsnede-zoom input, .uitsnede-vorm input[type=range]{width:100px;}
+  .uitsnede-vorm .mini{padding:1px 6px;}
   .uitsnede-pct{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--slate); min-width:3.2em;}
   .uitsnede-heel{display:flex; align-items:center; gap:5px; cursor:pointer;}
   .uitsnede-heel.uit{color:var(--slate-light); cursor:default;}
@@ -747,33 +750,40 @@ function leegBlad(){
     velden,                 /* id -> {l:label, w:waarde} */
     extra:[],               /* [{kop, l, w}] handmatig bijgezette regels */
     uitData:null,           /* wat vulUitProductdata() bij welke code invulde, om het bij een andere code weer weg te halen */
-    /* de vijf fotovakken van het blad, zie BEELDVAKKEN */
-    hoofdfoto:'', afmetingen:'', toepassing:'', detail1:'', detail2:'',
+    /* de zes fotovakken van het blad, zie BEELDVAKKEN */
+    hoofdfoto:'', afmetingen:'', toepassing:'', detail1:'', detail2:'', hoofdfoto2:'',
     uitsnede:{},            /* vak -> {x, y, zoom, heel}, alleen waar de gebruiker zelf koos (zie uitsnedeNorm) */
     beelden:[],             /* alleen nog beelden uit een oude special die niet in een vak pasten */
     plaktekst:'',
     uitslag:null,
   };
 }
-/* De vijf fotovakken, met de nummers uit de schets van de gebruiker (september 2026):
+/* De zes fotovakken, met de nummers uit de schets van de gebruiker (september 2026):
    1 hoofdfoto rechtsboven, 2 afmetingen rechtsonder, 3 toepassing links onder de
-   tabel, 4 en 5 twee details naast elkaar tussen hoofdfoto en afmetingen. Waar ze op
-   het blad staan rekenen hoofdfotoPlek() en onderzone() uit (zie FOTO). */
+   tabel, 4 en 5 twee details naast elkaar tussen hoofdfoto en afmetingen. 6 is er
+   sinds december 2026: een tweede hoofdfoto, recht onder 1 naast de tabel (een ander
+   aanzicht van het product), zodat het wit onder foto 1 bij een lange tabel gevuld
+   kan worden. Waar ze op het blad staan rekenen hoofdfotoPlek(), hoofdfoto2Plek() en
+   onderzone() uit (zie FOTO). */
 const BEELDVAKKEN = [
   {id:'hoofdfoto',  nr:1, label:'Hoofdfoto'},
   {id:'afmetingen', nr:2, label:'Afmetingen'},
   {id:'toepassing', nr:3, label:'Toepassing'},
   {id:'detail1',    nr:4, label:'Detail 1'},
   {id:'detail2',    nr:5, label:'Detail 2'},
+  {id:'hoofdfoto2', nr:6, label:'Hoofdfoto 2'},
 ];
+/* De twee hoofdfoto's: in de bovenzone naast de tabel, nooit gevuld uit een oude rij */
+const HOOFDVAKKEN = ['hoofdfoto', 'hoofdfoto2'];
 /* Een special van vóór de vijf vakken had een hoofdfoto en een rij beelden onderaan.
    Die beelden gaan in de volgorde van de legenda in de lege vakken (2, 3, 4, 5), zodat
    er niets verloren gaat; wat daarna nog over is blijft in S.beelden staan en het
-   paneel laat het zien, om weg te halen of naar een vak te slepen. */
+   paneel laat het zien, om weg te halen of naar een vak te slepen. Een hoofdfotovak
+   (1 en 6) wordt nooit zo gevuld: een tweede hoofdfoto is een keuze. */
 function beeldenNaarVakken(S){
   const rest = [];
   (S.beelden||[]).forEach(uri=>{
-    const vak = BEELDVAKKEN.find(v=>v.id!=='hoofdfoto' && !S[v.id]);
+    const vak = BEELDVAKKEN.find(v=>!HOOFDVAKKEN.includes(v.id) && !S[v.id]);
     if(vak) S[vak.id] = uri; else rest.push(uri);
   });
   S.beelden = rest;
@@ -826,21 +836,34 @@ function wisselBeelden(S, van, naar){
    - x, y: welk deel van de foto in het vak blijft als hij groter is dan het vak, van 0
      (links, boven) via ½ (het midden, wat de tool zelf doet) tot 1 (rechts, onder),
      zoals object-position in CSS: punt x van de foto valt op punt x van het vak;
-   - zoom: van 1 (de foto vult het vak precies) tot UITSNEDE_ZOOM;
+   - zoom: van UITSNEDE_ZOOM_MIN tot UITSNEDE_ZOOM, met 1 als de foto het vak precies
+     vult; onder 1 (sinds december 2026) staat de foto kleiner dan het vak en blijft er
+     wit omheen, x en y zeggen dan waar in het vak hij staat;
    - heel: de hele foto tonen, er valt niets af. Dan neemt het vak de vorm van de foto
-     aan (zie hoofdfotoPlek en onderzone), en doen x, y en zoom niet mee.
+     aan (zie hoofdfotoPlek en onderzone), en doen x, y en zoom niet mee;
+   - vorm (sinds december 2026, alleen aanwezig als de gebruiker hem koos): de vorm van
+     het vak zelf als breedte/hoogte, tussen UITSNEDE_VORM[0] (staand) en [1] (liggend).
+     Het raster geeft het vak dan precies die vorm op de plek en binnen de randen die het
+     anders ook had (als bij heel, maar met deze vorm in plaats van die van de foto), en
+     de foto staat erin met zoom en verschuiven; heel laat dan de hele foto in het vak
+     passen, met wit waar de vormen verschillen.
    Een vak zonder eigen keuze staat er niet in: een special die het niet gebruikt blijft
    precies wat hij was. */
 const UITSNEDE_ZOOM = 3;
+const UITSNEDE_ZOOM_MIN = 0.25;      /* uitgezoomd tot een kwart: daaronder is een foto een postzegel */
+const UITSNEDE_VORM = [0.4, 2.5];      /* staand 2:5 tot liggend 5:2 */
 function uitsnedeNorm(u){
   u = u || {};
-  if(u.heel === true) return {x:.5, y:.5, zoom:1, heel:true};
   /* op 1/10000: fijner dan een twintigste pt op het blad, en geen 1.2000000000000002 in het bestand */
   const getal = (w, min, max, std) => typeof w === 'number' && isFinite(w)
     ? Math.round(Math.min(max, Math.max(min, w)) * 1e4) / 1e4 : std;
-  return {x:getal(u.x, 0, 1, .5), y:getal(u.y, 0, 1, .5), zoom:getal(u.zoom, 1, UITSNEDE_ZOOM, 1), heel:false};
+  const vorm = typeof u.vorm === 'number' && u.vorm > 0 ? getal(u.vorm, UITSNEDE_VORM[0], UITSNEDE_VORM[1], 0) : 0;
+  const n = u.heel === true ? {x:.5, y:.5, zoom:1, heel:true}
+    : {x:getal(u.x, 0, 1, .5), y:getal(u.y, 0, 1, .5), zoom:getal(u.zoom, UITSNEDE_ZOOM_MIN, UITSNEDE_ZOOM, 1), heel:false};
+  if(vorm) n.vorm = vorm;
+  return n;
 }
-function uitsnedeAutomatisch(u){ return !u.heel && u.zoom === 1 && u.x === .5 && u.y === .5; }
+function uitsnedeAutomatisch(u){ return !u.heel && !u.vorm && u.zoom === 1 && u.x === .5 && u.y === .5; }
 function uitsnedeVan(S, id){
   const alle = S.uitsnede && typeof S.uitsnede === 'object' ? S.uitsnede : {};
   return uitsnedeNorm(Object.prototype.hasOwnProperty.call(alle, id) ? alle[id] : null);
@@ -851,24 +874,51 @@ function zetUitsnede(S, id, u){
   if(uitsnedeAutomatisch(n)) delete S.uitsnede[id]; else S.uitsnede[id] = n;
 }
 /* De uitsneden zoals het blad ze gebruikt, voor elk vak met een foto. 4 en 5 staan als
-   paar in één rij: de hele foto bij de een geldt dan ook voor de ander (zie onderzone). */
+   paar in één rij: de hele foto of een eigen vorm bij de een maakt die rij, en de ander
+   gaat er heel in mee als hij zelf geen vorm heeft (zie onderzone). */
 const PAAR = ['detail1', 'detail2'];
 function uitsneden(S){
   const u = {};
   BEELDVAKKEN.forEach(v=>{ if(S[v.id]) u[v.id] = uitsnedeVan(S, v.id); });
   const paar = PAAR.filter(id=>u[id]);
-  if(paar.some(id=>u[id].heel)) paar.forEach(id=>{ u[id] = uitsnedeNorm({heel:true}); });
+  if(paar.some(id=>u[id].heel || u[id].vorm))
+    paar.forEach(id=>{ if(!u[id].vorm) u[id] = uitsnedeNorm({heel:true}); });
   return u;
+}
+/* Wat het raster per vak krijgt: de vorm van de foto (fotoVorm: vak -> breedte/hoogte, 0
+   zonder foto), of de eigen vorm van de gebruiker - dan telt het vak voor het raster als
+   heel: het snijdt niets af en geeft het vak precies die vorm. */
+function rasterVormen(fotoVorm, snede){
+  const vorm = Object.assign({}, fotoVorm), heel = {};
+  Object.keys(snede).forEach(id=>{
+    const u = snede[id];
+    if(u.vorm && vorm[id]) vorm[id] = u.vorm;
+    heel[id] = u.heel || !!u.vorm;
+  });
+  return {vorm, heel};
 }
 /* Waar een foto van iw x ih beeldpunten komt in een vak van b x h bij uitsnede u: zo
    groot dat hij het vak vult, maal de zoom, en zo verschoven dat punt (x, y) van de foto
    op punt (x, y) van het vak valt. x en y zijn hier de plek van de linkerbovenhoek van
-   de foto ten opzichte van die van het vak (dus 0 of negatief), s de schaal in pt per
-   beeldpunt. Het vak is altijd helemaal bedekt: de foto is minstens zo groot als het vak
-   en x, y van de uitsnede blijven tussen 0 en 1. */
+   de foto ten opzichte van die van het vak (negatief als de foto groter is dan het vak,
+   positief als hij kleiner is: dan blijft er wit omheen), s de schaal in pt per
+   beeldpunt. Vanaf zoom 1 is het vak altijd helemaal bedekt; onder 1 valt de foto
+   helemaal binnen het vak. Heel met een eigen vorm: de hele foto passend in het vak,
+   in het midden. */
 function uitsnedeMaat(iw, ih, b, h, u){
-  const s = Math.max(b / iw, h / ih) * (u.heel ? 1 : u.zoom), fb = iw * s, fh = ih * s;
+  const dekkend = Math.max(b / iw, h / ih), passend = Math.min(b / iw, h / ih);
+  const s = u.heel ? (u.vorm ? passend : dekkend) : dekkend * u.zoom, fb = iw * s, fh = ih * s;
   return {x: -(fb - b) * u.x, y: -(fh - h) * u.y, b: fb, h: fh, s};
+}
+/* De vorm van een vak in woorden: 'liggend 3:2', 'vierkant', 'staand 1:1,4'. */
+const VORM_NAMEN = [[1, '1:1'], [5/4, '5:4'], [4/3, '4:3'], [3/2, '3:2'], [16/9, '16:9'], [2, '2:1'], [5/2, '5:2']];
+function vormTekst(v){
+  if(!v) return '';
+  const liggend = v >= 1, r = liggend ? v : 1 / v;
+  const bekend = VORM_NAMEN.find(([w]) => Math.abs(r / w - 1) < .02);
+  const naam = bekend ? bekend[1] : (Math.round(r * 10) / 10).toLocaleString('nl-NL') + ':1';
+  if(Math.abs(v - 1) < .02) return 'vierkant';
+  return (liggend ? 'liggend ' : 'staand ') + (liggend ? naam : naam.split(':').reverse().join(':'));
 }
 
 /* Wordt bij "Special opslaan" (zie slaSpecialOp()) volgeschreven met de huidige
@@ -1102,11 +1152,13 @@ function tekenPaneel(){
   p.append(kProd);
 
   /* --- beeld: de vijf vakken, gerangschikt zoals ze op het blad staan --- */
-  const kBeeld=kaart('Beeld', aantalBeelden()+'/5');
+  const kBeeld=kaart('Beeld', aantalBeelden()+'/'+BEELDVAKKEN.length);
   kBeeld.append(el('p','hint',
-    'Vijf vakken, op de plek waar ze op het blad komen. Klik een vak om een bestand te '+
+    'Zes vakken, op de plek waar ze op het blad komen. Klik een vak om een bestand te '+
     'kiezen, klik en plak met Ctrl+V, of sleep een bestand erop. Sleep een beeld naar een '+
-    'ander vak om de twee te wisselen. Een leeg vak blijft op het blad gewoon wit. '+
+    'ander vak om de twee te wisselen. Een leeg vak blijft op het blad gewoon wit; vak 6 is '+
+    'een tweede hoofdfoto (een ander aanzicht) recht onder foto 1, voor als daar bij een '+
+    'lange tabel wit overblijft. '+
     'Valt er iets van een foto af dat je wilt laten zien? Klik op \u2702\uFE0E in het vak.'));
   const blad=el('div','beeldblad');
   blad.append(el('div','beeldblad-tabel','gegevens'));
@@ -1252,13 +1304,14 @@ const DPI_LAAG = 150;          /* daaronder wordt de foto in print zichtbaar ons
 const UITSNEDE_UITLEG = {
   hoofdfoto: 'Met hele foto tonen wordt een foto die hoger is dan het vak smaller, midden in de kolom.',
   afmetingen: 'Een maattekening staat altijd heel op het blad. Met inzoomen haal je een witte '+
-              'rand of een aanzicht weg dat je niet nodig hebt.',
+              'rand of een aanzicht weg dat je niet nodig hebt; uitzoomen geeft juist wit eromheen.',
   toepassing: 'Met hele foto tonen wordt een staande foto smaller, links onder de tabel; zijn '+
               'onderkant valt dan op die van de foto\'s rechts als dat kan.',
-  detail1: 'Hele foto tonen geldt voor 4 en 5 samen: ze komen in één rij, even hoog en samen '+
-           'precies zo breed als de kolom.',
+  detail1: 'Hele foto tonen of een eigen vorm geldt voor 4 en 5 samen: ze komen in één rij, even '+
+           'hoog en samen precies zo breed als de kolom.',
 };
 UITSNEDE_UITLEG.detail2 = UITSNEDE_UITLEG.detail1;
+UITSNEDE_UITLEG.hoofdfoto2 = UITSNEDE_UITLEG.hoofdfoto;
 
 function uitsnedeBewerker(id){
   const vak = BEELDVAKKEN.find(v=>v.id===id), uri = S[id];
@@ -1281,20 +1334,34 @@ function uitsnedeBewerker(id){
   const rij = el('div','uitsnede-rij');
   const zoomLab = el('label','uitsnede-zoom');
   const zoom = document.createElement('input');
-  zoom.type='range'; zoom.min=100; zoom.max=UITSNEDE_ZOOM*100; zoom.step=5;
+  zoom.type='range'; zoom.min=UITSNEDE_ZOOM_MIN*100; zoom.max=UITSNEDE_ZOOM*100; zoom.step=5;
   const pct = el('span','uitsnede-pct');
   zoomLab.append(el('span',null,'Inzoomen'), zoom, pct);
   const heelLab = el('label','uitsnede-heel');
   const heelBox = document.createElement('input'); heelBox.type='checkbox';
   heelLab.append(heelBox, document.createTextNode('Hele foto tonen'));
   const auto = el('button','mini','Automatisch'); auto.type='button';
-  auto.title = 'Terug naar wat de tool zelf doet: het vak gevuld, de foto in het midden';
+  auto.title = 'Terug naar wat de tool zelf doet: het vak in de vorm van de foto, gevuld, de foto in het midden';
   rij.append(zoomLab);
   if(id !== 'afmetingen') rij.append(heelLab);
   rij.append(auto);
+  /* de vorm van het vak: staand ... vierkant ... liggend, op een logaritmische schuif
+     (even ver naar links als naar rechts is even veel smaller als breder) */
+  const vormRij = el('div','uitsnede-rij');
+  const vormLab = el('label','uitsnede-vorm');
+  const vormSchuif = document.createElement('input');
+  vormSchuif.type='range'; vormSchuif.min=-100; vormSchuif.max=100; vormSchuif.step=1;
+  vormSchuif.title = 'De vorm van het vak: naar links hoger (staand), naar rechts breder (liggend)';
+  const vormUit = el('span','uitsnede-pct');
+  vormLab.append(el('span',null,'Vorm van het vak'), vormSchuif, vormUit);
+  const vormAuto = el('button','mini','Zoals de foto'); vormAuto.type='button';
+  vormAuto.title = 'Het vak weer in de vorm van de foto zelf';
+  vormRij.append(vormLab, vormAuto);
+  const vormVan = stand => Math.round(Math.pow(UITSNEDE_VORM[1], stand / 100) * 1e4) / 1e4;
+  const standVan = vorm => Math.round(100 * Math.log(vorm) / Math.log(UITSNEDE_VORM[1]));
   const scherp = el('div','uitsnede-dpi');
   const uitleg = el('p','hint');
-  doos.append(kop, buiten, rij, scherp, uitleg);
+  doos.append(kop, buiten, vormRij, rij, scherp, uitleg);
 
   /* iw x ih: de foto in beeldpunten; k: px op het scherm per pt op het blad */
   let iw = 0, ih = 0, kader = null, k = 1, sleep = null;
@@ -1306,28 +1373,36 @@ function uitsnedeBewerker(id){
     veld.style.width = (kader.b*k)+'px'; veld.style.height = (kader.h*k)+'px';
     foto.style.left = (m.x*k)+'px'; foto.style.top = (m.y*k)+'px';
     foto.style.width = (m.b*k)+'px'; foto.style.height = (m.h*k)+'px';
-    const beweegt = !u.heel && (m.b - kader.b > .01 || m.h - kader.h > .01);
+    const beweegt = !u.heel && (Math.abs(m.b - kader.b) > .01 || Math.abs(m.h - kader.h) > .01);
     buiten.classList.toggle('beweegt', beweegt);
     zoom.value = Math.round(u.zoom*100); zoom.disabled = u.heel;
     pct.textContent = Math.round(u.zoom*100)+'%';
     heelBox.checked = u.heel;
     auto.disabled = uitsnedeAutomatisch(u);
-    uitleg.textContent = (u.heel ? 'Er valt niets af: het vak heeft de vorm van de foto. '
+    const eigenVorm = u.vorm || Math.min(UITSNEDE_VORM[1], Math.max(UITSNEDE_VORM[0], iw/ih));
+    vormSchuif.value = standVan(eigenVorm);
+    vormUit.textContent = (u.vorm ? '' : 'zoals de foto: ') + vormTekst(eigenVorm);
+    vormAuto.disabled = !u.vorm;
+    uitleg.textContent = (u.heel ? (u.vorm ? 'Er valt niets af: de hele foto past in het vak, met wit waar de vormen verschillen. '
+                                           : 'Er valt niets af: het vak heeft de vorm van de foto. ')
+      : u.zoom < 1 ? 'De foto staat kleiner dan het vak, met wit eromheen; sleep hem of schuif hem met de pijltjestoetsen. '
       : beweegt ? 'Sleep de foto of schuif hem met de pijltjestoetsen; wat grijs is valt weg. '
-      : id === 'afmetingen' ? '' : 'De hele foto past in het vak; zoom in om een deel te kiezen. ') + UITSNEDE_UITLEG[id];
+      : id === 'afmetingen' ? '' : 'De hele foto past in het vak; zoom in om een deel te kiezen, of uit voor wit eromheen. ') + UITSNEDE_UITLEG[id];
     const dpi = 72 / m.s;
     scherp.className = 'uitsnede-dpi'+(dpi < DPI_LAAG ? ' laag' : '');
     scherp.textContent = 'Scherpte op het blad: ongeveer '+Math.round(dpi)+' dpi'+
       (dpi >= DPI_LAAG ? '' : u.zoom > 1 ? ' - onscherp bij afdrukken, zoom minder ver in'
                                           : ' - onscherp bij afdrukken, zoek een grotere foto');
   }
-  /* Het vak van de laatste tekening. Zonder tekening, of na "hele foto" (het vak krijgt
-     dan de vorm van de foto), alvast de vorm van de foto zelf. */
+  /* Het vak van de laatste tekening. Zonder tekening, of zolang het blad de nieuwe vorm
+     nog niet getekend heeft (na "hele foto" die van de foto, na de vormschuif de
+     gekozen), alvast een vak in die vorm. */
   function ververs(){
     if(!iw) return;
     const u = nu(), getekend = kaders[id];
-    kader = getekend && (!u.heel || Math.abs(getekend.b/getekend.h - iw/ih) < .01)
-      ? getekend : {b:FOTO.rechtsB, h:FOTO.rechtsB*ih/iw, snijden:false};
+    const verwacht = u.vorm || (u.heel ? iw/ih : 0);
+    kader = getekend && (!verwacht || Math.abs(getekend.b/getekend.h - verwacht) < .01)
+      ? getekend : {b:FOTO.rechtsB, h:FOTO.rechtsB/(verwacht || iw/ih), snijden:false};
     const ruimte = Math.max(120, buiten.clientWidth - 2*UITSNEDE_RAND);
     k = Math.min(ruimte/kader.b, 260/kader.h);
     zet(u);
@@ -1335,17 +1410,21 @@ function uitsnedeBewerker(id){
   foto.onload = ()=>{ iw = foto.naturalWidth; ih = foto.naturalHeight; ververs(); };
   foto.src = uri;
 
-  /* bewaren gaat altijd via zetUitsnede (binnen de grenzen); 4 en 5 delen "hele foto" */
+  /* bewaren gaat altijd via zetUitsnede (binnen de grenzen); 4 en 5 delen "hele foto",
+     de ander houdt daarbij zijn eigen vorm */
   function bewaar(u, ookPaar){
     zetUitsnede(S, id, u);
-    if(ookPaar && PAAR.includes(id)) PAAR.filter(p=>p!==id && S[p]).forEach(p=>zetUitsnede(S, p, u.heel ? {heel:true} : {}));
+    if(ookPaar && PAAR.includes(id)) PAAR.filter(p=>p!==id && S[p]).forEach(p=>zetUitsnede(S, p, Object.assign({}, uitsnedeVan(S, p), {heel: !!u.heel})));
     zet(nu()); werkKnipBij(); plan();
   }
+  /* Slepen: de foto volgt de muis. Groter dan het vak schuift x omlaag als de foto naar
+     rechts gaat (punt x van de foto op punt x van het vak), kleiner dan het vak juist
+     omhoog - de speling is dan het wit, niet de foto. */
   function schuif(dx, dy, u){
     const m = maat(u), vrijB = (m.b - kader.b)*k, vrijH = (m.h - kader.h)*k;
     return Object.assign({}, u, {
-      x: vrijB > .5 ? u.x - dx/vrijB : u.x,
-      y: vrijH > .5 ? u.y - dy/vrijH : u.y,
+      x: Math.abs(vrijB) > .5 ? u.x - dx/vrijB : u.x,
+      y: Math.abs(vrijH) > .5 ? u.y - dy/vrijH : u.y,
     });
   }
   buiten.onpointerdown = e=>{
@@ -1376,6 +1455,13 @@ function uitsnedeBewerker(id){
   };
   zoom.oninput = ()=>{ zetUitsnede(S, id, Object.assign({}, nu(), {zoom:zoom.value/100})); zet(nu()); };
   zoom.onchange = ()=>{ werkKnipBij(); plan(); };
+  /* de vorm: het vak verandert, dus het hele kader opnieuw (ververs), niet alleen de foto */
+  vormSchuif.oninput = ()=>{ zetUitsnede(S, id, Object.assign({}, uitsnedeVan(S, id), {vorm: vormVan(+vormSchuif.value)})); ververs(); };
+  vormSchuif.onchange = ()=>{ werkKnipBij(); plan(); };
+  vormAuto.onclick = ()=>{
+    const u = Object.assign({}, uitsnedeVan(S, id)); delete u.vorm;
+    zetUitsnede(S, id, u); ververs(); werkKnipBij(); plan(); vormSchuif.focus();
+  };
   heelBox.onchange = ()=>{ bewaar(heelBox.checked ? {heel:true} : {}, true); ververs(); };
   auto.onclick = ()=>{
     /* bij 4 of 5 ook de hele foto van de ander, anders blijft het paar heel staan */
@@ -1413,7 +1499,7 @@ function laadFoto(uri){
 }
 function miniSleutel(id){
   const k = kaders[id], u = uitsneden(S)[id];
-  return k && u ? [k.b, k.h, u.x, u.y, u.zoom, u.heel].join('|') : '';
+  return k && u ? [k.b, k.h, u.x, u.y, u.zoom, u.heel, u.vorm || ''].join('|') : '';
 }
 function miniatuurVan(id){
   const m = miniaturen[id];
@@ -1568,10 +1654,13 @@ const M_PRAGMALUX = {
    van de fotokolom), of tot de rechterrand van de tabel als foto 1 ernaast staat. */
 function sectieLijnRechts(fotoErnaast){ return fotoErnaast ? FOTO.links + FOTO.linksB : FOTO.rechts + FOTO.rechtsB; }
 
-/* De vijf foto's (BEELDVAKKEN), naar de schets van de gebruiker van september 2026, in
+/* De zes foto's (BEELDVAKKEN), naar de schets van de gebruiker van september 2026, in
    twee zones op één raster:
-   - Boven: de specificaties links, foto 1 (hoofdfoto) rechts ernaast.
-   - Onder: alles wat verder is, altijd ONDER de specificaties en onder foto 1: links 3
+   - Boven: de specificaties links, foto 1 (hoofdfoto) rechts ernaast, en sinds december
+     2026 zo nodig foto 6 (een tweede hoofdfoto) een goot onder foto 1, naar dezelfde
+     regels als foto 1. Op hun grootst (twee keer hoofdMaxH) blijven de twee samen boven
+     de voet, dus foto 6 hoeft nooit te krimpen (controleer-logica.mjs bewijst dat).
+   - Onder: alles wat verder is, altijd ONDER de specificaties en onder foto 1 (en 6): links 3
      (toepassing), rechts 4 en 5 naast elkaar met 2 (afmetingen) daaronder. De zone
      begint op één lijn over het hele blad: 3 en 4|5 beginnen dus altijd samen.
    Het raster, gemeten op het blad (pt, y van boven):
@@ -1581,8 +1670,9 @@ function sectieLijnRechts(fotoErnaast){ return fotoErnaast ? FOTO.links + FOTO.l
      Foto 3 staat precies onder de tabel, 1, 4|5 en 2 precies onder elkaar.
    - Foto 1 begint op de kapitaalhoogte van BESTELGEGEVENS: beeld en gegevens op één lijn.
    - Tussen foto's één goot (12 pt), ook tussen 4 en 5. De onderzone begint een goot
-     onder foto 1 - rechts loopt dan één gelijkmatige stapel 1, 4|5, 2 - of 24 pt onder
-     de laatste regel van de tabel, wat van de twee lager ligt.
+     onder de laatste foto van de bovenzone (1, of 6 als die er is) - rechts loopt dan
+     één gelijkmatige stapel 1, (6,) 4|5, 2 - of 24 pt onder de laatste regel van de
+     tabel, wat van de twee lager ligt.
    - Een foto krijgt de volle kolombreedte en de hoogte die bij zijn vorm hoort. Te
      hoog: de hoofdfoto en de afmetingen worden smaller en gecentreerd (van een product
      of een maattekening gaat niets af); een hoofdfoto die maar net te hoog is (een
@@ -1630,9 +1720,17 @@ function hoofdfotoPlek(v, heel, boven){
   /* boven: waar de foto begint - het Pragmalux-blad geeft zijn eigen kapitaalhoogte mee */
   return {x: F.rechts + (F.rechtsB - b) / 2, y: boven || F.boven, b, h, snijden};
 }
-/* Waar de onderzone begint: onder de tabel en onder foto 1, wat lager ligt. tabelOnder
-   is de haarlijn onder de laatste regel; hoofd de plek van foto 1 als die op dezelfde
-   pagina staat. */
+/* Foto 6, de tweede hoofdfoto: een goot onder foto 1 (of op diens plek als er geen foto 1
+   is), verder precies als foto 1 - de kolombreedte, te hoog wordt smaller en gecentreerd,
+   net te hoog verliest wat achtergrond, heel toont alles. hoofd is de plek van foto 1. */
+function hoofdfoto2Plek(v, heel, hoofd, boven){
+  const p = hoofdfotoPlek(v, heel, boven);
+  if(p && hoofd) p.y = hoofd.y + hoofd.h + FOTO.goot;
+  return p;
+}
+/* Waar de onderzone begint: onder de tabel en onder de bovenzone, wat lager ligt.
+   tabelOnder is de haarlijn onder de laatste regel; hoofd de plek van de laatste foto van
+   de bovenzone (6, anders 1) als die op dezelfde pagina staat. */
 function onderzoneBoven(tabelOnder, hoofd){
   return Math.max(tabelOnder + FOTO.naTabel, hoofd ? hoofd.y + hoofd.h + FOTO.goot : 0);
 }
@@ -1794,7 +1892,7 @@ async function bouwBlad(){
     ruimte(m.naSectiekop+m.rij);
     tekst(m.x, y, m.sectiePt, String(t).toUpperCase(), {bold:true, cond:true, color:m.tekst});
     /* Pragmalux: de grijze lijn onder de kop, tot de tabelrand als foto 1 ernaast staat */
-    if(PM) line(m.lijnX, y+m.sectieLijn, sectieLijnRechts(hoofd && pg===paginas[0]), y+m.sectieLijn, m.sectieLijnDikte, m.lijn);
+    if(PM) line(m.lijnX, y+m.sectieLijn, sectieLijnRechts((hoofd || hoofd2) && pg===paginas[0]), y+m.sectieLijn, m.sectieLijnDikte, m.lijn);
     y += m.naSectiekop;
   }
   /* Groeps- en kolomkoppen: op het DLC-blad in Poppins (cond), op het Pragmalux-blad in
@@ -1826,30 +1924,33 @@ async function bouwBlad(){
      gestaan zou hebben. */
   function slotlijn(){ haarlijn(m.lijnLabelB, m.lijnWaardeX, m.lijnWaardeB); }
 
-  /* --- beeld: het raster van FOTO (zie hoofdfotoPlek en onderzone) ---
-     Foto 1 staat op pagina 1 naast de specificaties. De onderzone komt onder de tabel
-     - op de pagina waar die eindigt - en onder foto 1; past hij daar niet meer, dan
-     in zijn geheel bovenaan een nieuwe pagina. De plek van foto 1 wordt hier al
-     bepaald: de sectiekoppen van het Pragmalux-blad houden er rekening mee. */
+  /* --- beeld: het raster van FOTO (zie hoofdfotoPlek, hoofdfoto2Plek en onderzone) ---
+     Foto 1 staat op pagina 1 naast de specificaties, foto 6 (als die er is) eronder. De
+     onderzone komt onder de tabel - op de pagina waar die eindigt - en onder foto 1 en
+     6; past hij daar niet meer, dan in zijn geheel bovenaan een nieuwe pagina. De plek
+     van foto 1 en 6 wordt hier al bepaald: de sectiekoppen van het Pragmalux-blad
+     houden er rekening mee. */
   const onderGrens = m.voetY - 20;
-  const vorm = {};
-  BEELDVAKKEN.forEach(b=>{ vorm[b.id] = beeld[b.id] ? beeld[b.id].width / beeld[b.id].height : 0; });
-  /* De uitsnede per vak (zie uitsneden): de hele foto verandert het vak, verschuiven en
-     inzoomen alleen wat erin valt. Zonder eigen keuze precies de oude weg. */
-  const snede = uitsneden(S), heel = {};
-  Object.keys(snede).forEach(id=>{ heel[id] = snede[id].heel; });
+  const fotoVorm = {};
+  BEELDVAKKEN.forEach(b=>{ fotoVorm[b.id] = beeld[b.id] ? beeld[b.id].width / beeld[b.id].height : 0; });
+  /* De uitsnede per vak (zie uitsneden): de hele foto of een eigen vorm verandert het vak
+     (rasterVormen), verschuiven en zoomen alleen wat erin valt. Zonder eigen keuze
+     precies de oude weg. */
+  const snede = uitsneden(S), {vorm, heel} = rasterVormen(fotoVorm, snede);
   Object.keys(kaders).forEach(id=>{ delete kaders[id]; });
   const hoeken = p => [[p.x,p.y],[p.x+p.b,p.y],[p.x+p.b,p.y+p.h],[p.x,p.y+p.h]];
   const teken = (img, p, id) => {
     const u = snede[id];
     kaders[id] = {b:p.b, h:p.h, snijden:p.snijden};
-    if(!u || u.zoom === 1 && (!p.snijden || u.x === .5 && u.y === .5))
+    if(!u || !u.vorm && u.zoom === 1 && (!p.snijden || u.x === .5 && u.y === .5))
       return p.snijden ? metUitsnede(hoeken(p), ()=>beeldVullend(img, p.x, p.y, p.b, p.h))
                        : beeldPassend(img, p.x, p.y, p.b, p.h);
     const maat = uitsnedeMaat(img.width, img.height, p.b, p.h, u);
     metUitsnede(hoeken(p), ()=>pg.drawImage(img, {x:p.x+maat.x, y:H-p.y-maat.y-maat.h, width:maat.b, height:maat.h}));
   };
   const hoofd = hoofdfotoPlek(vorm.hoofdfoto, heel.hoofdfoto, m.fotoBoven);
+  const hoofd2 = hoofdfoto2Plek(vorm.hoofdfoto2, heel.hoofdfoto2, hoofd, m.fotoBoven);
+  const bovenzoneLaatste = hoofd2 || hoofd;
 
   /* --- pagina 1 --- */
   nieuwePagina(true);
@@ -1894,11 +1995,12 @@ async function bouwBlad(){
 
   /* --- de foto's tekenen: de onderzone, dan foto 1 op pagina 1 --- */
   if(['toepassing','detail1','detail2','afmetingen'].some(id=>vorm[id])){
-    let zone = onderzone(vorm, onderzoneBoven(y - m.lijnBoven, paginas.length===1 ? hoofd : null), onderGrens, false, heel);
+    let zone = onderzone(vorm, onderzoneBoven(y - m.lijnBoven, paginas.length===1 ? bovenzoneLaatste : null), onderGrens, false, heel);
     if(!zone){ nieuwePagina(false); zone = onderzone(vorm, y, onderGrens, true, heel); }
     Object.entries(zone.plek).forEach(([id, p])=>teken(beeld[id], p, id));
   }
   if(hoofd){ pg = paginas[0]; teken(beeld.hoofdfoto, hoofd, 'hoofdfoto'); }
+  if(hoofd2){ pg = paginas[0]; teken(beeld.hoofdfoto2, hoofd2, 'hoofdfoto2'); }
   pg = paginas[paginas.length-1];
 
   return {bytes: await doc.save(), paginas: paginas.length};

@@ -7,7 +7,7 @@
 ## How it works now
 
 **Purpose.** `dlc.html` makes a one-page **DLC product sheet** for a fixture that is *not* in the product data:
-inside sales pastes the supplier's specification text, adds up to five photos, names the fixture and downloads
+inside sales pastes the supplier's specification text, adds up to six photos, names the fixture and downloads
 the PDF. With **"Pragmalux-artikel"** ticked in the Kop card the same sheet comes out in the **Pragmalux house
 style** instead (`S.merk`, see below). The whole sheet is drawn by `bouwBlad()` with `PdfHuisstijl.tekenaar()`
 (from `pdf-huisstijl.js`, over `vendor/pdf-lib.min.js`) and shown as the real PDF in the `#voorbeeld` iframe
@@ -42,27 +42,44 @@ design, Sensoren, Afmetingen); `S.velden[id] = {l, w}` holds label and value. An
 sheet and a group with no filled field disappears with its heading. Within a group a field can be emptied,
 renamed or added; the groups themselves are fixed.
 
-**Photos: five slots on one grid.** `BEELDVAKKEN` lists the slots (`hoofdfoto` 1, `afmetingen` 2, `toepassing`
-3, `detail1` 4, `detail2` 5); the pair `PAAR = ['detail1','detail2']` is always laid out as twins. The sheet has
-two zones: `hoofdfotoPlek(v, heel)` puts photo 1 beside the specification table (top zone); `onderzoneBoven()`
-finds where the bottom zone starts (under the table and under photo 1, whichever is lower) and `onderzone(v,
-boven, onderGrens, moet, heel)` lays out 3 on the left under the table and 4|5 with 2 under them on the right,
-or returns nothing when the zone does not fit so that `bouwBlad()` moves it whole to a new page. The grid
-numbers (columns, gutter, maximum heights) sit in `FOTO`. `metUitsnede()` and `beeldVullend()` crop a photo to
-its slot; `plaatsBeeld(S, sleutel, uri)` sets a slot, `wisselBeelden(S, van, naar)` swaps two (drag one slot
-onto another in the panel), `beeldenNaarVakken(S)` moves an older special's loose image row into the empty slots
-and leaves the rest in `S.beelden` ("Nog niet geplaatst"). `werkMiniaturenBij()` renders the panel thumbnails
-the way the photos land on the sheet.
+**Photos: six slots on one grid.** `BEELDVAKKEN` lists the slots (`hoofdfoto` 1, `afmetingen` 2, `toepassing`
+3, `detail1` 4, `detail2` 5, and since December 2026 `hoofdfoto2` 6, a second main photo); the pair `PAAR =
+['detail1','detail2']` is always laid out as twins, and `HOOFDVAKKEN = ['hoofdfoto','hoofdfoto2']` are the two
+that an older special's loose row never fills. The sheet has two zones: `hoofdfotoPlek(v, heel)` puts photo 1
+beside the specification table (top zone) and `hoofdfoto2Plek(v, heel, hoofd)` puts photo 6 one gutter under it
+(or on photo 1's own place when there is no photo 1), by exactly the rules of photo 1 — full column width, too
+tall gets narrower and centred, only just too tall loses some background, `heel` shows all of it; at their
+tallest (twice `hoofdMaxH`) the two stay above the footer of both sheets, so photo 6 never shrinks for the page
+(a check proves it). `onderzoneBoven()` finds where the bottom zone starts (under the table and under the last
+photo of the top zone — 6, else 1 — whichever is lower) and `onderzone(v, boven, onderGrens, moet, heel)` lays
+out 3 on the left under the table and 4|5 with 2 under them on the right, or returns nothing when the zone does
+not fit so that `bouwBlad()` moves it whole to a new page. The grid numbers (columns, gutter, maximum heights)
+sit in `FOTO`. `metUitsnede()` and `beeldVullend()` crop a photo to its slot; `plaatsBeeld(S, sleutel, uri)`
+sets a slot, `wisselBeelden(S, van, naar)` swaps two (drag one slot onto another in the panel),
+`beeldenNaarVakken(S)` moves an older special's loose image row into the empty slots 2–5 and leaves the rest in
+`S.beelden` ("Nog niet geplaatst"). `werkMiniaturenBij()` renders the panel thumbnails the way the photos land
+on the sheet. On the Pragmalux sheet `sectieLijnRechts()` shortens a section rule on page 1 when photo 1 or 6
+stands in the right column.
 
-**Crop editor.** The user steers what is *in* a slot, never the grid. `S.uitsnede[id] = {x, y, zoom, heel}`
-exists only for slots the user adjusted; `uitsnedeNorm(u)` clamps x and y to 0–1 and zoom to 1–`UITSNEDE_ZOOM`
-(3), `uitsneden(S)` returns the normalised set and makes `heel` apply to both of the pair, `uitsnedeMaat(iw, ih,
-b, h, u)` gives the drawn size, `uitsnedeAutomatisch(u)` says whether a choice equals the default. The ✂ button
-opens `uitsnedeBewerker(id)` under the slots: pan (drag or arrow keys), zoom (slider with a dpi readout), "Hele
-foto tonen" (`heel`: the slot takes the photo's shape instead of cropping; not offered for `afmetingen`, which
-is always whole) and "Automatisch". The editor needs the slot's real drawn shape, which `bouwBlad()` records in
-`kaders`. A slot without an entry in `S.uitsnede` goes through the automatic layout unchanged. The crop belongs
-to the photo: a new photo drops it, a swap takes it along.
+**Crop editor.** The user steers what is *in* a slot and, since December 2026, the slot's *shape* — never its
+place or the grid. `S.uitsnede[id] = {x, y, zoom, heel, vorm?}` exists only for slots the user adjusted;
+`uitsnedeNorm(u)` clamps x and y to 0–1, zoom to `UITSNEDE_ZOOM_MIN`–`UITSNEDE_ZOOM` (0.25–3; below 1 the photo
+is smaller than the cover size and white remains around it) and `vorm` (the slot's width/height) to
+`UITSNEDE_VORM` (0.4–2.5), keeping `vorm` only when it was chosen; `uitsneden(S)` returns the normalised set and
+makes the pair a row when either has `heel` or a `vorm` (the other goes in whole unless it has a `vorm` of its
+own); `rasterVormen(fotoVorm, snede)` gives the layout per slot the photo's shape or the chosen `vorm`, and in
+the latter case flags the slot as `heel` so the grid gives it exactly that shape on its usual place;
+`uitsnedeMaat(iw, ih, b, h, u)` gives the drawn size (cover × zoom, or with `heel` and a `vorm` the photo fitted
+whole and centred), `uitsnedeAutomatisch(u)` says whether a choice equals the default, `vormTekst(v)` names a
+shape ("liggend 3:2", "vierkant", "staand 1:1,4"). The ✂ button opens `uitsnedeBewerker(id)` under the slots:
+"Vorm van het vak" (a logarithmic slider from staand 2:5 to liggend 5:2 with "Zoals de foto" to drop it), pan
+(drag or arrow keys; with the photo smaller than the slot it moves the photo within the white), zoom (slider
+from 25 % to 300 % with a dpi readout), "Hele foto tonen" (`heel`: the slot takes the photo's shape instead of
+cropping, or with a `vorm` the whole photo fitted in that shape; not offered for `afmetingen`, which is always
+whole) and "Automatisch". The editor needs the slot's real drawn shape, which `bouwBlad()` records in `kaders`;
+until the sheet has drawn a new shape it shows a slot of the expected shape. A slot without an entry in
+`S.uitsnede` goes through the automatic layout unchanged. The crop belongs to the photo: a new photo drops it, a
+swap takes it along.
 
 **A Pragmalux article comes from the catalogue and the product data.** On a Pragmalux sheet the Bestelgegevens
 card asks for the article code (`#artikelcode`); on every change it runs `vulUitProductdata(S, code)` and
@@ -111,9 +128,9 @@ once. Ctrl+S is bound by `ProjectOpslag.koppel`. There is no separate open butto
 - `dlc.html` — `SCHEMA` (fields and groups), `VELDMAP`/`SECTIE`/`LEZER` (paste reader), `leesMaten`/`maatInMm`
   (dimensions), `MERKEN`/`bladMerk` (the two brands), `afmetingUitData`/`productgegevensUit`/`vulUitProductdata`/
   `tekenArtikelStand` (a Pragmalux article from the product data), `autoOmschrijving`/`werkOmschrijvingBij` (description),
-  `BEELDVAKKEN`/`PAAR`/`FOTO` (slots and grid), `uitsnedeNorm`/`uitsneden`/`uitsnedeMaat`/`uitsnedeBewerker`
+  `BEELDVAKKEN`/`HOOFDVAKKEN`/`PAAR`/`FOTO` (slots and grid), `uitsnedeNorm`/`uitsneden`/`rasterVormen`/`uitsnedeMaat`/`vormTekst`/`uitsnedeBewerker`
   (crop), `leegBlad`/`herstelSpecial`/`slaSpecialOp` (state and saving), `tekenPaneel` (the panel),
-  `M`/`M_PRAGMALUX`/`sectieLijnRechts`/`hoofdfotoPlek`/`onderzoneBoven`/`onderzone`/`bouwBlad` (the sheet),
+  `M`/`M_PRAGMALUX`/`sectieLijnRechts`/`hoofdfotoPlek`/`hoofdfoto2Plek`/`onderzoneBoven`/`onderzone`/`bouwBlad` (the sheet),
   `plan`/`ververs` (preview).
 - `spec-lezer.js` — the shared paste parser (`SpecLezer.maak`).
 - `productdata.js` — `Productdata.variantVanCode`, `bereik`, `dimTekst` (shared with the presenters);
@@ -223,3 +240,57 @@ an unknown code, the omschrijving against `CATALOGUS`, and the DLC sheet untouch
 fail once on purpose: "IP 54", and filling over a typed value). `controleer-suite.mjs` now requires
 `productdata.js` where `Productdata.` is used, `armaturen-data.js` under `variantVanCode`, and
 `catalogus-data.js` + `armatuur-rij.js` under `catalogusNaam()`, and forbids a second `variantVanCode()`.
+
+**A second main photo under photo 1** (December 2026, the user with a screenshot of a special whose table runs
+the whole page: "ik wil dat het mogelijk is om ook een afbeelding in het groene vlak te kunnen plaatsen, dus dat
+er bijvoorbeeld 2 hoofdfotos zijn"). The green area was the white under photo 1: with a long table the bottom
+zone starts 24 pt under the table's last rule, so on that sheet the right column stood empty from the bottom of
+photo 1 down to where the table ended — a white gap about the size of photo 1 itself, beside the specifications.
+A sixth slot,
+`hoofdfoto2` (6 · Hoofdfoto 2), fills it: `hoofdfoto2Plek()` is `hoofdfotoPlek()` moved one gutter under photo
+1, so a second product view behaves exactly as the first (column width, narrower and centred when too tall, the
+8 % background rule, `heel`, the crop editor, the thumbnails, swapping by drag, the saved special). Photo 1 at
+its tallest ends at 436, photo 6 then at 743; the footer line of the Pragmalux sheet is the lower of the two at
+786, so the pair always stays 23 pt above the onderGrens of 766 and photo 6 never has to shrink — a check in
+`controleer-logica.mjs` guards that sum against `M.voetY` and `M_PRAGMALUX.voetY`, so lowering a footer or
+raising `hoofdMaxH` fails it before a sheet overflows. The bottom zone now starts a gutter under the last photo
+of the top zone (`onderzoneBoven()` gets photo 6 when it is there), so with a short table the right column is one
+even stack 1, 6, 4|5, 2, and with a long table nothing changes but the filled space. An older special's loose row
+still goes into 2–5 only (`HOOFDVAKKEN`): a second main photo is a choice, not a leftover. The panel shows the
+sixth slot under slot 1 in the same grid, the counter reads n/6, and the Pragmalux section rules stay short beside
+photo 6 as they are beside photo 1. Without a photo in slot 6 every sheet is byte-for-byte what it was: the PDF
+regression against the previous commit reports 8 equal, 0 different, and the logic check grew from 868 to 878
+(the legend, a leeg blad with six slots, the old row never landing in 6, 1 and 6 swapping like any pair, photo 6's
+place with and without photo 1, its shape rules against photo 1's, the footer sum, and the bottom zone under 6;
+the gutter check was made to fail once on purpose by dropping the gutter).
+
+**Zoom out, and choose the slot's shape** (December 2026, the user with a screenshot of the crop editor on a
+dimension drawing in Detail 2: "dat je ook verder kunt uitzoomen ipv enkel inzoomen, dat het om de foto dus meer
+wit wordt; en dat je de vorm van de uitsnede kunt aanpassen, dus meer rechthoekig bijvoorbeeld, dat je de lengte
+en breedte kunt veranderen van de uitsnede"). Two additions to `S.uitsnede[id]`, both absent unless chosen, so
+every existing special and every slot without a choice draws exactly as before (the PDF regression against the
+previous commit: 8 equal, 0 different). **Zoom below 100 %**: `zoom` now runs from `UITSNEDE_ZOOM_MIN` (0.25) to
+3 instead of 1 to 3; the cover size stays the reference, so 50 % is half the size that just fills the slot, and
+the sides that fall short leave white — a portrait photo in a landscape slot is still cut top and bottom at
+50 % until it is small enough, which is what a zoom does. The object-position rule holds in both directions
+(point x of the photo on point x of the slot), so pan works unchanged and the drag in the editor only flips its
+sign where the photo is smaller than the slot (`schuif()`). **The slot's shape** (`vorm`, width/height,
+`UITSNEDE_VORM` 0.4–2.5): the layout already knew how to give a slot a shape other than its default — that is
+what `heel` does with the photo's own shape — so `rasterVormen()` feeds the chosen `vorm` into `hoofdfotoPlek()`
+and `onderzone()` as if it were the photo's shape with `heel` on: foto 1 and 6 get the column width (narrower
+and centred when taller than `hoofdMaxH`), 3 the table width (narrower when portrait), 4|5 one row whose widths
+follow the shapes and add up to the column, 2 always whole. The slot's place, its edges and the gutters do not
+move. Inside that shape the photo is drawn with cover × zoom and pan as before (a chosen `vorm` always takes the
+`uitsnedeMaat()` path in `bouwBlad()`), and `heel` with a `vorm` fits the whole photo in the slot, centred, white
+where the shapes differ. The pair rule grew with it: a `vorm` on 4 or 5 makes the row, the other goes in whole
+unless it has its own `vorm` — a `vorm` is never overwritten by the partner's choice, also not by "Hele foto
+tonen" on the partner (`bewaar()` keeps `uitsnedeVan()` of the other and only sets `heel`). The editor shows the
+shape on a logarithmic slider (as far left is as much narrower as right is wider), names it with `vormTekst()`
+("zoals de foto: liggend 3:2" while automatic), and rebuilds its frame from the expected shape until the sheet
+has drawn it, so dragging the slider shows the frame change at once. Measured on the user's case: Detail 2's
+drawing (3:4) in a liggend 2:1 slot at 50 % stands 75 pt wide with 37 pt of white either side instead of filling
+a portrait twin. `controleer-logica.mjs` went from 878 to 895 checks: the new bounds and the absent `vorm`, the
+names, the pair rule with a `vorm` on either side, `rasterVormen()`, the grid with a chosen shape on 1, 3 and
+4|5, the 3,000-case sweep now also at 25 % and 50 % (covered from 100 % up, white on at least one side and
+never half outside below), 50 % at x = 0 / y = 1, and heel in a square slot; the sweep was made to fail once on
+purpose by flipping the sign of x for a photo smaller than its slot.

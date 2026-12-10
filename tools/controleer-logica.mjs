@@ -2106,35 +2106,40 @@ function is(wat, gekregen, verwacht){
   is('300 namen: altijd binnen de balk en niets kwijt', fout, []);
 }
 
-/* ========================== DLC: de vijf fotovakken ========================== */
+/* ========================== DLC: de zes fotovakken ========================== */
 {
-  const m = await laadUit('dlc.html', ['BEELDVAKKEN', 'beeldenNaarVakken', 'beeldOp', 'schrijfBeeld', 'plaatsBeeld',
-                                      'wisselBeelden', 'FOTO', 'hoofdfotoPlek', 'onderzoneBoven', 'onderzone',
+  const m = await laadUit('dlc.html', ['BEELDVAKKEN', 'HOOFDVAKKEN', 'beeldenNaarVakken', 'beeldOp', 'schrijfBeeld', 'plaatsBeeld',
+                                      'wisselBeelden', 'FOTO', 'hoofdfotoPlek', 'hoofdfoto2Plek', 'onderzoneBoven', 'onderzone',
                                       'UITSNEDE_ZOOM', 'uitsnedeNorm', 'uitsnedeAutomatisch', 'uitsnedeVan',
-                                      'zetUitsnede', 'PAAR', 'uitsneden', 'uitsnedeMaat']);
+                                      'zetUitsnede', 'PAAR', 'uitsneden', 'uitsnedeMaat', 'M', 'M_PRAGMALUX', 'SCHEMA', 'leegBlad',
+                                      'UITSNEDE_ZOOM_MIN', 'UITSNEDE_VORM', 'rasterVormen', 'VORM_NAMEN', 'vormTekst']);
   console.log('DLC: fotovakken');
   const vakken = S => m.BEELDVAKKEN.map(v => S[v.id] || '-').join('');
-  is('de legenda van de schets', m.BEELDVAKKEN.map(v => v.nr + ' ' + v.label),
-    ['1 Hoofdfoto', '2 Afmetingen', '3 Toepassing', '4 Detail 1', '5 Detail 2']);
+  is('de legenda van de schets, met de tweede hoofdfoto erachter', m.BEELDVAKKEN.map(v => v.nr + ' ' + v.label),
+    ['1 Hoofdfoto', '2 Afmetingen', '3 Toepassing', '4 Detail 1', '5 Detail 2', '6 Hoofdfoto 2']);
+  is('een leeg blad heeft elk vak, leeg', m.BEELDVAKKEN.map(v => m.leegBlad()[v.id]), ['', '', '', '', '', '']);
 
   /* Een special van voor de vijf vakken: hoofdfoto plus een rij beelden onderaan. De
-     rij gaat in de volgorde van de legenda in de lege vakken; de hoofdfoto blijft. */
+     rij gaat in de volgorde van de legenda in de lege vakken; de hoofdfoto blijft, en
+     de tweede hoofdfoto (6) wordt nooit uit die rij gevuld. */
   const oud = m.beeldenNaarVakken({hoofdfoto: '1', beelden: ['A', 'B', 'C', 'D', 'E', 'F']});
-  is('oude rij in vak 2 t/m 5', vakken(oud), '1ABCD');
+  is('oude rij in vak 2 t/m 5, nooit in 6', vakken(oud), '1ABCD-');
   is('wat niet past blijft over, niets kwijt', oud.beelden, ['E', 'F']);
-  is('zonder hoofdfoto blijft vak 1 leeg', vakken(m.beeldenNaarVakken({beelden: ['A']})), '-A---');
+  is('ook een vijfde beeld gaat niet in 6', m.beeldenNaarVakken({hoofdfoto: '1', beelden: ['A', 'B', 'C', 'D', 'E']}).beelden, ['E']);
+  is('zonder hoofdfoto blijft vak 1 leeg', vakken(m.beeldenNaarVakken({beelden: ['A']})), '-A----');
   is('een gevuld vak wordt overgeslagen',
-    vakken(m.beeldenNaarVakken({afmetingen: 'x', beelden: ['A', 'B']})), '-xAB-');
+    vakken(m.beeldenNaarVakken({afmetingen: 'x', beelden: ['A', 'B']})), '-xAB--');
   is('een nieuwe special blijft zoals hij is',
-    vakken(m.beeldenNaarVakken({hoofdfoto: '1', detail2: '5', beelden: []})), '1---5');
+    vakken(m.beeldenNaarVakken({hoofdfoto: '1', detail2: '5', hoofdfoto2: '6', beelden: []})), '1---56');
 
   /* slepen: twee vakken wisselen, een niet-geplaatst beeld valt uit de rij */
   const S = {hoofdfoto: '1', afmetingen: 'A', toepassing: 'B', detail1: '', detail2: 'D', beelden: ['E', 'F']};
-  is('vak naar vak wisselt', vakken(m.wisselBeelden(S, 'afmetingen', 'toepassing')), '1BA-D');
-  is('rest naar leeg vak', [vakken(m.wisselBeelden(S, 'rest1', 'detail1')), S.beelden], ['1BAFD', ['E']]);
-  is('rest naar vol vak wisselt terug', [vakken(m.wisselBeelden(S, 'rest0', 'hoofdfoto')), S.beelden], ['EBAFD', ['1']]);
-  is('op zichzelf: niets', vakken(m.wisselBeelden(S, 'detail2', 'detail2')), 'EBAFD');
-  is('onbekend vak raakt niets', [vakken(m.wisselBeelden(S, 'hoofdfoto', 'onder')), S.beelden], ['EBAFD', ['1']]);
+  is('vak naar vak wisselt', vakken(m.wisselBeelden(S, 'afmetingen', 'toepassing')), '1BA-D-');
+  is('rest naar leeg vak', [vakken(m.wisselBeelden(S, 'rest1', 'detail1')), S.beelden], ['1BAFD-', ['E']]);
+  is('rest naar vol vak wisselt terug', [vakken(m.wisselBeelden(S, 'rest0', 'hoofdfoto')), S.beelden], ['EBAFD-', ['1']]);
+  is('op zichzelf: niets', vakken(m.wisselBeelden(S, 'detail2', 'detail2')), 'EBAFD-');
+  is('onbekend vak raakt niets', [vakken(m.wisselBeelden(S, 'hoofdfoto', 'onder')), S.beelden], ['EBAFD-', ['1']]);
+  is('hoofdfoto en tweede hoofdfoto wisselen als elk ander vak', vakken(m.wisselBeelden(S, 'hoofdfoto', 'hoofdfoto2')), '-BAFDE');
 
   /* Het raster (FOTO): gemeten op het blad - BESTELGEGEVENS begint op 141 pt, de
      rechterrand van het DLC-logo ligt op 560,25, de tabel loopt van 35,4 tot 288,4. */
@@ -2155,9 +2160,25 @@ function is(wat, gekregen, verwacht){
   const bijna = m.hoofdfotoPlek(3/4);
   is('staande 3:4 houdt de kolombreedte, wat achtergrond eraf', [rand(bijna), bijna.snijden], [volle, true]);
 
-  /* onderzone: altijd onder de specificaties en onder foto 1 */
+  /* foto 6, de tweede hoofdfoto (december 2026): een goot onder foto 1, verder als foto 1 */
   const hOnder = h43.y + h43.h;
+  const h6 = m.hoofdfoto2Plek(4/3, false, h43);
+  is('foto 6 begint een goot onder foto 1 en vult de kolom', [r1(h6.y), rand(h6)], [r1(hOnder + F.goot), volle]);
+  is('foto 6 zonder foto 1: op de plek van foto 1', m.hoofdfoto2Plek(4/3, false, null), h43);
+  is('geen foto 6 zonder beeld', m.hoofdfoto2Plek(0, false, h43), null);
+  const zelfde = (a, b) => JSON.stringify({...a, y: 0}) === JSON.stringify({...b, y: 0});
+  is('staand, net te hoog en heel: precies als foto 1', [2/3, 3/4, 16/9].map(v => zelfde(m.hoofdfoto2Plek(v, false, h43), m.hoofdfotoPlek(v)))
+    .concat([zelfde(m.hoofdfoto2Plek(3/4, true, h43), m.hoofdfotoPlek(3/4, true))]), [true, true, true, true]);
+  is('foto 6 volgt een smallere foto 1 niet: eigen breedte, zelfde kolom', rand(m.hoofdfoto2Plek(4/3, false, staand)), volle);
+  /* Op hun grootst (twee keer hoofdMaxH) blijven 1 en 6 samen boven de voet van beide
+     bladen: foto 6 hoeft dus nooit te krimpen en hoofdfoto2Plek() doet dat ook niet. */
+  const laagste = F.boven + 2 * F.hoofdMaxH + F.goot;
+  is('1 en 6 op hun hoogst blijven boven de voet (DLC en Pragmalux)',
+    [laagste <= m.M.voetY - 20, laagste <= m.M_PRAGMALUX.voetY - 20], [true, true]);
+
+  /* onderzone: altijd onder de specificaties en onder de bovenzone (foto 1, of 6) */
   is('korte tabel: een goot onder foto 1', r1(m.onderzoneBoven(250, h43)), r1(hOnder + F.goot));
+  is('met foto 6: een goot onder foto 6', r1(m.onderzoneBoven(250, h6)), r1(h6.y + h6.h + F.goot));
   is('lange tabel: 24 pt onder de tabel', r1(m.onderzoneBoven(500, h43)), 524);
   is('zonder foto 1 (of op een volgende pagina): onder de tabel', m.onderzoneBoven(200, null), 224);
 
@@ -2212,8 +2233,17 @@ function is(wat, gekregen, verwacht){
   console.log('DLC: uitsnede');
   const AUTO = {x: .5, y: .5, zoom: 1, heel: false}, HEEL = {x: .5, y: .5, zoom: 1, heel: true};
   is('niets gekozen: wat de tool zelf doet', [m.uitsnedeNorm(), m.uitsnedeAutomatisch(m.uitsnedeNorm({}))], [AUTO, true]);
-  is('altijd binnen de grenzen', [m.uitsnedeNorm({x: -1, y: 2, zoom: 9}), m.uitsnedeNorm({zoom: .2}).zoom],
-    [{x: 0, y: 1, zoom: m.UITSNEDE_ZOOM, heel: false}, 1]);
+  is('altijd binnen de grenzen', [m.uitsnedeNorm({x: -1, y: 2, zoom: 9}), m.uitsnedeNorm({zoom: .1}).zoom],
+    [{x: 0, y: 1, zoom: m.UITSNEDE_ZOOM, heel: false}, m.UITSNEDE_ZOOM_MIN]);
+  is('uitzoomen mag tot een kwart, niet verder', [m.UITSNEDE_ZOOM_MIN, m.uitsnedeNorm({zoom: .5}).zoom], [.25, .5]);
+  /* de eigen vorm van het vak (december 2026): alleen aanwezig als hij gekozen is */
+  is('vorm binnen staand 2:5 en liggend 5:2', [m.uitsnedeNorm({vorm: 9}).vorm, m.uitsnedeNorm({vorm: .1}).vorm, m.uitsnedeNorm({vorm: 1.5}).vorm],
+    [m.UITSNEDE_VORM[1], m.UITSNEDE_VORM[0], 1.5]);
+  is('geen vorm gekozen, of rommel: geen vorm', ['vorm' in m.uitsnedeNorm({vorm: 0}), 'vorm' in m.uitsnedeNorm({vorm: '3'}), 'vorm' in m.uitsnedeNorm({vorm: -2})], [false, false, false]);
+  is('hele foto houdt zijn vorm', m.uitsnedeNorm({heel: true, vorm: 1.5, zoom: 2}), {...HEEL, vorm: 1.5});
+  is('een vorm alleen is al een keuze', [m.uitsnedeAutomatisch(m.uitsnedeNorm({vorm: 1})), m.uitsnedeAutomatisch(m.uitsnedeNorm({zoom: .5}))], [false, false]);
+  is('de vorm in woorden', [1, 1.5, 2/3, 1.37, 1/1.37, 16/9, .4].map(m.vormTekst),
+    ['vierkant', 'liggend 3:2', 'staand 2:3', 'liggend 1,4:1', 'staand 1:1,4', 'liggend 16:9', 'staand 2:5']);
   is('rommel uit een bestand telt niet', m.uitsnedeNorm({x: '0', y: null, zoom: NaN, heel: 'ja'}), AUTO);
   is('afgerond, geen rekenruis in het bestand', m.uitsnedeNorm({zoom: 1 + .1 + .1, x: 1/3}), {x: .3333, y: .5, zoom: 1.2, heel: false});
   is('hele foto: geen zoom, geen verschuiving', m.uitsnedeNorm({heel: true, x: 0, zoom: 2}), HEEL);
@@ -2233,6 +2263,28 @@ function is(wat, gekregen, verwacht){
     is('hele foto bij 5 geldt ook voor 4', [m.uitsneden(P).detail1, m.uitsneden(P).detail2, m.uitsneden(P).hoofdfoto], [HEEL, HEEL, AUTO]);
     const E = {detail1: 'b', detail2: '', uitsnede: {detail2: {heel: true}}};
     is('een leeg vak telt niet mee', [m.uitsneden(E).detail1, 'detail2' in m.uitsneden(E)], [AUTO, false]);
+    /* een eigen vorm bij de een maakt de rij ook: de ander gaat er heel in, een eigen vorm blijft */
+    const V = {detail1: 'b', detail2: 'c', uitsnede: {detail1: {vorm: 2, zoom: 1.5}}};
+    is('eigen vorm bij 4: 4 houdt vorm en zoom, 5 heel', [m.uitsneden(V).detail1, m.uitsneden(V).detail2], [{x: .5, y: .5, zoom: 1.5, heel: false, vorm: 2}, HEEL]);
+    const W = {detail1: 'b', detail2: 'c', uitsnede: {detail1: {heel: true}, detail2: {vorm: 1, zoom: .5}}};
+    is('heel bij 4 en eigen vorm bij 5: beide blijven', [m.uitsneden(W).detail1, m.uitsneden(W).detail2], [HEEL, {x: .5, y: .5, zoom: .5, heel: false, vorm: 1}]);
+  }
+  /* Wat het raster krijgt: de vorm van de foto, of de gekozen vorm - en dan telt het vak als heel */
+  {
+    const r = m.rasterVormen({hoofdfoto: 1.5, detail1: 1, detail2: 0, toepassing: 4/3},
+      {hoofdfoto: m.uitsnedeNorm({vorm: 2.5, zoom: 2}), detail1: m.uitsnedeNorm({heel: true}), toepassing: m.uitsnedeNorm({zoom: 2})});
+    is('eigen vorm: het vak krijgt die vorm en telt als heel', [r.vorm.hoofdfoto, r.heel.hoofdfoto], [2.5, true]);
+    is('heel zonder vorm: de vorm van de foto', [r.vorm.detail1, r.heel.detail1], [1, true]);
+    is('alleen zoom: raster als vanouds', [r.vorm.toepassing, r.heel.toepassing, r.vorm.detail2], [4/3, false, 0]);
+    /* en het raster met die vorm: precies de heel-regels, met de gekozen vorm */
+    const breed = m.hoofdfotoPlek(2.5, true), smal = m.hoofdfotoPlek(.4, true);
+    is('foto 1 liggend 5:2: de kolom breed, 94,4 hoog', [rand(breed), r1(breed.h), breed.snijden], [volle, r1(F.rechtsB / 2.5), false]);
+    is('foto 1 staand 2:5: zo hoog als mag, smaller en gecentreerd', [r1(smal.h), r1(smal.b), Math.abs((smal.x - F.rechts) - (F.rechts + F.rechtsB - smal.x - smal.b)) < 1e-6], [F.hoofdMaxH, r1(F.hoofdMaxH * .4), true]);
+    const vk = m.onderzone({toepassing: 1}, 330, onder, false, {toepassing: true}).plek.toepassing;
+    is('toepassing vierkant: 253 bij 253 onder de tabel', [r1(vk.b), r1(vk.h), r1(vk.x)], [F.linksB, F.linksB, F.links]);
+    const rij = m.onderzone({detail1: 2, detail2: 1}, 330, onder, false, {detail1: true, detail2: true}).plek;
+    is('4 liggend 2:1 naast 5 vierkant: één rij, breedtes naar vorm, samen de kolom',
+      [r1(rij.detail1.h) === r1(rij.detail2.h), r1(rij.detail1.b / rij.detail1.h), r1(rij.detail1.b + rij.detail2.b + F.goot)], [true, 2, r1(F.rechtsB)]);
   }
 
   /* Waar de foto in zijn vak komt. Wat er ook gekozen is: het vak is helemaal bedekt, punt
@@ -2243,16 +2295,29 @@ function is(wat, gekregen, verwacht){
     const dicht = (a, b) => Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
     for(const [iw, ih] of [[1400, 700], [800, 1200], [1200, 1200], [1400, 788], [333, 1400]])
       for(const [b, h] of [[236.1, 236.1], [112.05, 140], [253, 168.7], [61.1, 91.7], [253, 253]])
-        for(const x of [0, .25, .5, 1]) for(const y of [0, .5, 1]) for(const zoom of [1, 1.5, 3]) for(const heel of [false, true]){
+        for(const x of [0, .25, .5, 1]) for(const y of [0, .5, 1]) for(const zoom of [.25, .5, 1, 1.5, 3]) for(const heel of [false, true]){
           const u = m.uitsnedeNorm({x, y, zoom, heel}), q = m.uitsnedeMaat(iw, ih, b, h, u);
           n++;
           const fout = [];
-          if(q.x > 1e-9 || q.y > 1e-9 || q.x + q.b < b - 1e-9 || q.y + q.h < h - 1e-9) fout.push('vak niet bedekt');
+          if(u.zoom >= 1){
+            if(q.x > 1e-9 || q.y > 1e-9 || q.x + q.b < b - 1e-9 || q.y + q.h < h - 1e-9) fout.push('vak niet bedekt');
+          } else {
+            /* uitgezoomd: minstens één kant korter dan het vak (daar komt wit), en per
+               richting óf het vak bedekt óf de foto erbinnen - nooit half erbuiten */
+            if(q.b > b - 1e-9 && q.h > h - 1e-9) fout.push('geen wit eromheen');
+            const binnenOfOver = (p0, pl, vl) => pl >= vl ? p0 <= 1e-9 && p0 + pl >= vl - 1e-9 : p0 >= -1e-9 && p0 + pl <= vl + 1e-9;
+            if(!binnenOfOver(q.x, q.b, b) || !binnenOfOver(q.y, q.h, h)) fout.push('foto half buiten het vak');
+          }
           if(!dicht(q.s, Math.max(b / iw, h / ih) * u.zoom)) fout.push('schaal');
           if(!dicht(q.x + u.x * q.b, u.x * b) || !dicht(q.y + u.y * q.h, u.y * h)) fout.push('punt x valt niet op punt x');
           if(fout.length && mis.length < 5) mis.push(JSON.stringify({iw, ih, b, h, u}) + ': ' + fout.join(', '));
         }
-    is('foto bedekt altijd zijn vak, over ' + n + ' gevallen', mis, []);
+    is('foto bedekt zijn vak vanaf 100%, valt erbinnen daaronder, over ' + n + ' gevallen', mis, []);
+    const klein = m.uitsnedeMaat(1400, 700, 236.1, 236.1, m.uitsnedeNorm({zoom: .5, x: 0, y: 1}));
+    is('op 50% half zo groot als dekkend, x = 0 links, y = 1 onder', [r1(klein.b), klein.x, r1(klein.y + klein.h)], [r1(236.1), 0, 236.1]);
+    /* heel met een eigen vorm: de hele foto passend in het vak, in het midden */
+    const pas = m.uitsnedeMaat(1400, 700, 236.1, 236.1, m.uitsnedeNorm({heel: true, vorm: 1}));
+    is('heel in een vierkant vak: een liggende 2:1 raakt links en rechts, wit boven en onder', [r1(pas.x), r1(pas.b), r1(pas.y), r1(pas.y + pas.h)], [0, 236.1, r1((236.1 - 118.05) / 2), r1(236.1 - (236.1 - 118.05) / 2)]);
     const c = m.uitsnedeMaat(1400, 700, 236.1, 236.1, AUTO);
     is('zonder keuze gecentreerd als beeldVullend', [c.x, c.y], [-(c.b - 236.1) / 2, -(c.h - 236.1) / 2]);
     const l = m.uitsnedeMaat(1400, 700, 236.1, 236.1, m.uitsnedeNorm({x: 0})), r = m.uitsnedeMaat(1400, 700, 236.1, 236.1, m.uitsnedeNorm({x: 1}));
