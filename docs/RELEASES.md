@@ -24,6 +24,42 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-o — 15-12-2026 — `7ccb8cd`
+
+Alleen de **Lichtlijn**: de afstand tot de muur, de sensorregels, en een reparatie van
+de opgeslagen projectbestanden. (De gebruiker vroeg om "2026-12-n", maar die letter
+heeft de DLC-release van 10-12 al; vandaar de o.)
+
+- **Opgeslagen projectbestanden openen weer.** Sinds release-2026-12-m opende elk met
+  Ctrl+S of "Project opslaan" bewaard lichtlijnbestand leeg, met de melding "Cannot
+  access 'SELECTIE' before initialization" (melding 5 in `docs/MELDINGEN.md`). Zo'n
+  bestand is niet weg: in deze versie opent het gewoon, met de lijnen, de sensoren en
+  de ruimtes erin. "Verder waar je gebleven was" werkte al.
+- **Afstand tot de muur: minstens 0,25 m per kant, het liefst 0,5 m.** De tool houdt
+  nu 0,25 m aan als ondergrens (was 0,5 m), dus er past meer in een lijn: in 39,2 m
+  muur tot muur 25 BU om en om in plaats van 23. Onder de 0,25 m blijft het een fout,
+  met het vinkje "bewust toegestaan" als uitweg. Tussen 0,25 en 0,5 m zegt een let-op
+  dat 0,5 m de voorkeur heeft en dat een blindplaat eruit kan; het boek drukt dat bij
+  de lijn af. Een lijst uit Excel krijgt haar lengte zoals voorheen met 0,5 m per kant.
+- **Sensoren: de chip "Sensor".** Vooraan in het palet staat één chip die zelf kiest:
+  de BEG Master zolang de lijn er geen heeft, daarna de BEG Slave, en op een lijn met
+  DALI-modules de BEG Master DALI-2. De zes losse chips blijven ernaast.
+- **Eén master per lijn, of per ruimte.** Elke lijn schakelt apart: één master, de rest
+  slave. Bij een ruimte staat een vinkje "Samen geschakeld (één master in de ruimte)";
+  aangevinkt geldt de regel voor alle lijnen van die ruimte samen. De let-ops zeggen
+  de regel: twee masters op een lijn of in een samen geschakelde ruimte (met de weg,
+  ook bij een lijn ×3), een slave zonder master in de groep, en een aan/uit-master op
+  een lijn met DALI-modules (ook als die DALI-lijn een andere lijn van de samen
+  geschakelde ruimte is).
+- **De werktekening vult sensoren aan.** Staan op de tekening meer sensoren dan de lijn
+  heeft (een lijn met de hand gemaakt, of een lijst zonder sensoren), dan zet de tool
+  ze erbij met de standaardkeuze en zegt het verslag welke soort erbij kwam. Minder
+  getekend dan de lijn heeft blijft een verschil in het verslag.
+
+PDF-regressie: alle acht gelijk aan release-2026-12-n (de demo-lijnen houden hun 0,5 m
+speling). De tag `release-2026-12-o` zet je zelf op `7ccb8cd`'s releasecommit vanaf de
+laptop (zie boven).
+
 ## release-2026-12-n — 10-12-2026 — `a2df93e`
 
 Alleen de **DLC specials** (ook het Pragmalux-blad), de foto's:
