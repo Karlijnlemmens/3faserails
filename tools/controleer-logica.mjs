@@ -1795,6 +1795,11 @@ function is(wat, gekregen, verwacht){
     + snijUit(readFileSync(join(root, 'briefing.js'), 'utf8'), 'BRIEF_VELDEN') + '\n'
     + 'const Lichtplan = {zetPdf(){}, get pdf(){ return null; }}; const window = {};');
   console.log('\nlichtlijn: het projectboek');
+  /* de tegenlezing van 15-12-2026: herstelProject() zet SELECTIE en draait bij het openen
+     van een opgeslagen projectbestand op het hoogste niveau; staat "let SELECTIE" daar
+     pas achter, dan is het een ReferenceError en opent elk bestand leeg */
+  const llBron = readFileSync(join(root, 'lichtlijn.html'), 'utf8');
+  is('"let SELECTIE" staat vóór het herstel van een opgeslagen project (anders opent elk projectbestand leeg)', [llBron.indexOf('let SELECTIE = new Set();') > 0, llBron.indexOf('let SELECTIE = new Set();') < llBron.indexOf('if(OPGESLAGEN_PROJECT){'), /SELECTIE = new Set\(\[P\.actief\]\)/.test(llBron)], [true, true, true]);
   const leeg = m.leegProject();
   is('een leeg project heeft een leeg boek: briefing aan, lichtberekening, lijst aan, twaalf lege sloten',
     [leeg.boek.soort, leeg.boek.toonBriefing, leeg.boek.toonLijst, Object.keys(leeg.boek.armaturen).length, m.ARMATUREN.length, leeg.boek.lichtplan],
@@ -3724,6 +3729,15 @@ function is(wat, gekregen, verwacht){
   is('samen geschakeld: de slaves van lijn 4 hebben hun master op lijn 3, geen let-op; staat op lijn 4 ook een master, dan "2 masters in de ruimte" op beide lijnen, niet op een derde lijn met alleen slaves', [meldSens(sr_s4, /masters|slave zonder/), (sr_s4.sensoren = {1:'BM', 3:'BS'}, meldSens(sr_s4, /2 masters in de ruimte \(samen geschakeld\)/)), meldSens(sr_s3, /2 masters in de ruimte/), meldSens(sr_sl({ruimte:'r2', sensoren:{1:'BS'}}), /masters/)], [[], ['letop'], ['letop'], []]);
   sr_s3.sensoren = {}; sr_s4.sensoren = {1:'BS'};
   is('samen geschakeld zonder master in de ruimte: de let-op', meldSens(sr_s4, /slave zonder master in de ruimte/), ['letop']);
+  /* na de tegenlezing van 15-12-2026: de teksten noemen het aantal op de lijn, en bij
+     een lijn ×n in een samen geschakelde ruimte de weg (splitsen) */
+  is('per lijn ×3 met twee masters: "2 masters op de lijn (en zo op elk van de 3 identieke lijnen)", niet 6', m.lijnMeldingen(sr_sl({aantal:3, sensoren:{1:'BM', 3:'BM'}}), undefined, sr_LS, sr_RS).filter(x => /masters/.test(x.tekst)).map(x => x.tekst.slice(0, 61)), ['2 masters op de lijn (en zo op elk van de 3 identieke lijnen)']);
+  const sr_b3 = sr_sl({ruimte:'r2', aantal:3, sensoren:{1:'BM'}}); sr_s3.sensoren = {}; sr_s4.sensoren = {};
+  is('samen geschakeld, een lijn ×3 met de master: "3 masters in de ruimte" en de weg: aantal op 1, de andere dupliceren met een slave', m.lijnMeldingen(sr_b3, undefined, sr_LS.concat([sr_b3]), sr_RS).filter(x => /masters/.test(x.tekst)).map(x => [x.tekst.slice(0, 38), x.tekst.includes('zet het aantal op 1 en dupliceer de andere met een slave')]), [['3 masters in de ruimte (samen geschake', true]]);
+  /* de DALI-regel over de groep: de aan/uit-master op lijn A schakelt ook de DALI-lijn B */
+  sr_s3.sensoren = {1:'BM'}; sr_s4.sensoren = {1:'BS'}; sr_s4.module = sr_daliMod;
+  is('samen geschakeld met gemengde modules: de aan/uit-master op de gewone lijn krijgt de let-op dat de ruimte DALI-modules heeft; per lijn (r1) niet', [meldSens(sr_s3, /samen geschakelde ruimte liggen DALI-modules/), (sr_s2.module = sr_daliMod, sr_s1.sensoren = {1:'BM'}, meldSens(sr_s1, /DALI/))], [['letop'], []]);
+  sr_s2.module = m.leegLijn().module; sr_s4.module = m.leegLijn().module;
   is('zonder lijnen en ruimtes erbij neemt lijnMeldingen het project van de pagina (hier leeg): per lijn', m.lijnMeldingen(sr_sl({sensoren:{1:'BM', 3:'BM'}})).filter(x => /masters/.test(x.tekst)).map(x => x.tekst.slice(0, 20)), ['2 masters op de lijn']);
   is('DALI-modules met een aan/uit-master: een let-op (was info) die de DALI-master als regel noemt', m.lijnMeldingen(sr_sl({module:sr_daliMod, sensoren:{1:'BM'}}), undefined, sr_LS, sr_RS).filter(x => /DALI-modules: de master hoort een DALI-sensor/.test(x.tekst)).map(x => x.soort), ['letop']);
   is('… en met de BEG Master DALI-2 niets', m.lijnMeldingen(sr_sl({module:sr_daliMod, sensoren:{1:'BD', 3:'BS'}}), undefined, sr_LS, sr_RS).filter(x => /DALI/.test(x.tekst)), []);
@@ -3745,6 +3759,15 @@ function is(wat, gekregen, verwacht){
   const sr_H3 = sr_hand(); sr_H3.lijnen[0].sensoren = {1:'EB'};
   m.werktekeningToepassen(sr_H3, sr_T5, 'x.pdf');
   is('een lijn die al een master heeft (Esylux Basic) krijgt voor de tweede getekende sensor een slave', [Object.values(sr_H3.lijnen[0].sensoren).sort(), sr_H3.lijnen[0].werktekening.erbij], [['BS', 'EB'], 1]);
+  /* na de tegenlezing van 15-12-2026: het verslag noemt de sensor die er echt bij kwam
+     (de slaves-om-master-volgorde zet de bestaande Esylux Basic op een andere plek) */
+  const sr_vh3 = m.werktekeningToepassen(hand3(), sr_T5, 'x.pdf');
+  function hand3(){ const H = sr_hand(); H.lijnen[0].sensoren = {1:'EB'}; return H; }
+  is('… en het verslag noemt de BEG Slave als de sensor die erbij kwam, niet de Esylux Basic die van plek wisselde', [sr_vh3[0].tekst.includes('1 sensor van de tekening erbij gezet als BEG Slave (16 m)'), sr_vh3[0].tekst.includes('Esylux Basic')], [true, false]);
+  /* meer getekend dan de lijn heeft, maar geen plek (ander aantal armaturen): het aantalverschil blijft gemeld */
+  const sr_H5 = sr_hand(); sr_H5.lijnen[0].lengte = '11,7';
+  const sr_v5 = m.werktekeningToepassen(sr_H5, sr_T5, 'x.pdf');
+  is('4 armaturen in de lijn, 3 getekend: geen steek, dus niets erbij, en het verslag zegt óók "tekening 2 sensoren, lijn 0"', [sr_H5.lijnen[0].sensoren, sr_H5.lijnen[0].werktekening.erbij, sr_H5.lijnen[0].werktekening.verschillen], [{}, 0, ['tekening 3 armaturen, lijn 4', 'tekening 2 sensoren, lijn 0']]);
   const sr_H4 = sr_hand(); sr_H4.lijnen[0].sensoren = {1:'EB', 3:'ES'}; sr_H4.lijnen[0].nood = [];
   const sr_T4 = sr_tekVan('1 0 0 RG 10 100 m 110 100 l S ' + sr_geelLang(20) + sr_geelLang(50) + sr_geelLang(80) + sr_geelKort(40) + 'BT /F1 8 Tf 1 0 0 1 8 92 Tm [<002F0014>] TJ ET');
   m.werktekeningToepassen(sr_H4, sr_T4, 'x.pdf');

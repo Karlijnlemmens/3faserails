@@ -140,8 +140,12 @@ that many standard sensors (`standaardSensor()`: the master while the switching 
 has none, then slaves) before ordering them; the report says "2 sensoren van de
 tekening erbij gezet als BEG Slave (16 m) en BEG Master (16 m) (de tekening zegt de
 soort niet; kies anders als het anders moet)" as a let-op, and `lijn.werktekening.erbij`
-keeps the count. Fewer sensors drawn than the line has stays a difference without
-placement: the drawing cannot say which one goes. The drawn length of the
+keeps the count and `erbijSoorten` the ids that came in (what the line has after
+minus what it had before, since the ordering moves an existing sensor too). Fewer
+sensors drawn than the line has stays a difference without placement: the drawing
+cannot say which one goes; and when the extra ones find no place (no pitch, no blind
+plate, two on one plate) the count difference "tekening 2 sensoren, lijn 0" stays in
+the report as before. The drawn length of the
 line, measured on that scale, becomes `lengteMm`; without a scale there is no drawn
 length (a symbol's length is not a measure). The line's sensor count is the one the
 bill of materials uses (`lijnSensorPlekken()`: a key beyond the end of the line after
@@ -273,17 +277,24 @@ master switches: the line itself by default, or every line of the room when the 
 `samen` tick is on. `lijnMasters(lijn, ob)` counts a line's masters × `aantal`.
 `kiesSensor(lijn, i, lijnen, ruimtes)` gives the sensor for a plate: the master while
 the group has none (the plate `i` itself not counted, it is being replaced), then a
-slave — that is what the chip **"Sensor"** (`sensor:auto`, first in the palette) drops;
+slave — that is what the chip **"Sensor"** (`sensor:auto`, the first of the sensor chips, after "Nood") drops;
 the six typed chips stay beside it. `lijnMeldingen(lijn, ob, lijnen, ruimtes)` takes
 the project from its arguments or, without them, from the page's `P` (the harness
 defines an empty `P`): a slave without a master in its group is a let-op that names the
 BEG Master; more than one master in the group is a let-op ("2 masters op de lijn: …
 vink bij de ruimte 'samen geschakeld' aan als deze lijnen samen schakelen", or "… in de
-ruimte (samen geschakeld)") on the lines that carry a master — a line ×3 with one master
-is three lines with one each, no let-op; and an on/off master on a DALI line is a let-op
-now (it was an info) that states the rule: the master is a DALI sensor with the same
-slaves. The Excel import keeps the sensors the list names; only the chip, the drawing
-and (planned) the DXF choose.
+ruimte (samen geschakeld)") on the lines that carry a master. The text counts per line
+("2 masters op de lijn (en zo op elk van de 3 identieke lijnen)"): a line ×3 with one
+master switches per line as three lines with one each, no let-op — but in a room that
+switches together that same line is three masters, and since the copies share their
+positions the let-op says the way out: set the aantal to 1 and duplicate the others
+with a slave. An on/off master on a DALI line is a let-op now (it was an info) that
+states the rule: the master is a DALI sensor with the same slaves; in a room that
+switches together the rule holds for the group, so an on/off master on a line with
+ordinary modules gets the let-op when another line of that room carries DALI modules.
+The DALI tick on the module changes no placed sensor: a BEG Master stays, and that
+let-op is the way the tool says so. The Excel import keeps the sensors the list names;
+only the chip, the drawing and (planned) the DXF choose.
 
 **A line** (`leegLijn()`): `naam`, `ruimte` (room id), `aantal` (identical lines), `lengte`,
 `aantalBU` (free pattern only: fewer or more BU than fit, after a blind plate went out or
@@ -583,8 +594,13 @@ side) in 75,17 m, because 49 BU leaves 149 mm per side, under 0,25 m; with the t
 "bewust toegestaan" it takes the 49 BU of the drawing with a let-op; with plug & play
 ends (2 × 25 cm of profile) 49 BU does not fit even with the tick — 75,372 m needed.
 The Excel import derives shorter wall-to-wall lengths (10160's L1 49,896 m instead of
-50,396). Five proofs added, the two older ones on the texts updated; with the constant
-back at 500 five go red.
+50,396). What the change does to older work: a project that comes back from the
+browser's own storage, or a line typed anew, is calculated with 0,25 m and can take
+more BU than it did (a wall-to-wall length that left between 0,5 and 1 m of room per
+pattern step), without a note — the margin is a rule of the tool, not of the project;
+a saved project file is the page as it stood and keeps its own constant (0,5 m) until
+it is loaded into the new page. Five proofs added, the two older ones on the texts
+updated; with the constant back at 500 five go red.
 
 **Dimensions from the wall** (7-12-2026, the installer: "een projectietekening met de
 maatvoering die jullie hebben gehanteerd bij intekenen vanaf de wand"). The drawings
@@ -898,6 +914,32 @@ purpose (`standaardSensor` without DALI, `kiesSensor` always master, the group i
 `samen`, the melding dropped, the DALI let-op back to info, the drawing not filling,
 `sensorenOpPlekken` ignoring `erbij`, the room count ignoring the neighbour's master).
 PDF regression equal.
+
+**The review of the sensor rules** (15-12-2026, the four-reader workflow — the first run
+on 10-12 hit the usage limit after two readers, the rest ran on the 15th). What was
+found and fixed: the report of the drawing named the wrong sensor as "erbij gezet" as
+soon as the line already had one (it took the last keys of `lijn.sensoren`, while the
+ordering had moved the existing Esylux Basic there) — now `erbijSoorten` is the real
+difference before/after; more sensors drawn than the line has but no place for them
+(a different module count) silently dropped the count difference the report used to
+give — restored; the let-op said "6 masters op de lijn" for a line ×3 with two (masters
+× aantal) — it counts per line now; a line ×n in a room that switches together got
+"3 masters in de ruimte … zet de andere om naar slave" with nothing to switch — the text
+says to split the line; and a room that switches together with mixed modules checked
+the DALI rule per line only — the on/off master gets the let-op when another line of
+the room has DALI modules. And the gravest one, from the screen reader: **every
+saved project file opened empty** since 09d4922 (8-12-2026, in release 2026-12-m) with
+the alert "Cannot access 'SELECTIE' before initialization" — `herstelProject()` resets
+`SELECTIE`, the restore of `OPGESLAGEN_PROJECT` runs at the top level of the script,
+and `let SELECTIE` stood below it (a temporal dead zone); the restore from the
+browser's own storage ran later and worked, which is why nothing had shown it. The
+declaration now stands before the restore; a proof checks the order in the source, and
+a Playwright run saves a project the way `slaProjectOp()` does and opens the file:
+two lines, the sensors, the room tick and the choice come back without an error.
+Noted in the docs, not changed: the user's own line 1
+(75,17 m, 49 BU) still needs the tick with 0,25 m per side — whether the 250 was meant
+per side or in total is open point 34; older projects recalculate with the new margin
+without a note; the DALI tick leaves a placed master. Six proofs added.
 
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the new system itself, which end
