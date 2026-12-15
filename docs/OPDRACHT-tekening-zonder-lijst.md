@@ -10,7 +10,12 @@ en het bereik van de sensoren. Uit te voeren met: "Voer docs/OPDRACHT-tekening-z
 *Uitgevoerd op 15-12-2026: de DXF-lezer staat in `lichtlijn.html` (`dxfLezen`, `dxfOntleden`,
 `lijnenUitTekening`), de uitleg en de metingen op het echte voorbeeld in `docs/lichtlijn.md`
 (beide lagen), de proeven op de kunstmatige tekening van `tools/proef-tekening-dxf.mjs` in
-`tools/controleer-logica.mjs`. Wat open bleef staat bij punt 34 in `docs/OPEN-PUNTEN.md`.*
+`tools/controleer-logica.mjs`. Twee dingen bleken anders dan hieronder gepland: het
+indexnummer op `DLX_LUMKEY_IDX` staat op een hoek van de armatuur, niet in zijn midden (de
+hoek het dichtst bij de tekst telt), en "klaar als" (de 25 modules van L1 zoals getekend)
+is niet gehaald: met plug & play en 0,25 m per kant past L1 24 modules, het verslag en
+het zijpaneel zeggen dat de tekening er 25 heeft. Wat open bleef staat bij punt 34 in
+`docs/OPEN-PUNTEN.md`.*
 
 ## Wat de binnendienst nu doet
 

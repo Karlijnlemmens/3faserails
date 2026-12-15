@@ -293,7 +293,40 @@ kept in `P.werktekening` with `dxf:true` and per line the drawn `lengteMm`, so t
 overview, the book and a reopened project are the same as after a PDF.
 `plaatsingUitLijn()` passes that `lengteMm` through instead of the pitch × scale, so
 "controleer de maat muur tot muur" never fires on a DXF: the length *is* the wall-to-wall
-measure. The proofs run on an artificial DXF that `tools/proef-tekening-dxf.mjs` writes
+measure. Reading the same DXF again onto a project with lines couples it like a PDF,
+with one difference: a drawn sensor on a plate that already has nood or a sensor goes
+to the nearest free plate ("sensor van positie 4 naar 6") instead of pushing the nood
+aside — the Maximus is drawn, not guessed — so a second read changes nothing.
+
+**What the review of 15-12-2026 added** (the rules, each with a proof on a variant of
+the artificial drawing — `maakProefDxf({…})`). A row is cut in two where a wall
+perpendicular to it stands in a gap between two modules (two rooms side by side with a
+line at the same height), and where a row carries **two numbers** with a gap between
+them (L4 and L5 drawn end to end): each number goes to the row it lies nearest, the cut
+falls in the largest gap between the two, and each part ends where the other begins,
+not at a wall behind it, with the let-op "de lijn eindigt waar de lijn erna begint …
+vul de echte maat in". The blind plates per gap come from the **gap in mm** (1488 →
+one plate, 2976 → two), not from the centre pitch, because a UO module is 2039 mm; and
+the drawn positions go into a free pattern as **positions**, not as BU distances (a UO
+module is one position of 2 BU). A **noodmodule** in the table (-N/-NA, e.g.
+4090-L-HO-NA on two of the modules) is the same module with nood on that position: the
+line keeps the base code and `lijn.nood` carries the module's position, the report says
+"nood op positie 3 (noodmodule)", and when the base has no nood variant in the list the
+report says so. An **unknown article code** on a fixture of module length (1528 or
+2039 mm) is a module with "kies de module", not a Maximus — only a fixture that is
+neither a known module nor module-sized is nood — and such a line, which does not count
+yet, still couples to its drawn number (`werktekeningKoppelen(…, {ookZonderNummer})`
+in the stil route), so the overview shows it. A row **without a number** takes the
+tool's number as its coupling key only when no drawn label has that number; otherwise
+the first free number above the drawn ones, and a line that does not count yet gets
+one the same way, so no two lines ever hang on one drawn line; the report names such a
+row "zonder nummer" and says "de tool nummert ze op hun plek in de ruimte". The advice
+on a **teveel** line reads "maak de lijn langer (meet de maat muur tot muur na)" — a
+shorter line never holds more. A **binary DXF** ("AutoCAD Binary DXF") gets its own
+message (save as text DXF); a project with a room name but no lines is still empty for
+the DXF (`nieuw` looks at the lines, not `lijnenLeeg()`); and the overview page of the
+book says for a DXF that the lengths are wall to wall from the drawing, not "gemeten op
+de steek". The proofs run on an artificial DXF that `tools/proef-tekening-dxf.mjs` writes
 (two halls, three rows — one vertical, one without a label — a stub wall, a Maximus
 over a module end, sensor circles as a polygon and as a `CIRCLE`, a block inserted for
 a wall, a calculation plane with its own name, the `ACAD_TABLE`); the customer's
@@ -575,9 +608,9 @@ wall (the user had measured 75 170), the first module 535 mm from the wall, the 
 (L5–L8), so DIALux's blind plate is 40–52 mm shorter than the real 1528. Outcomes:
 L1, L2, L6, L7 **teveel** (49 BU drawn, 47 fit with plug & play heads and 0,25 m per
 side: 24 modules), L3, L4, L5 **krap** (39 BU fit only with the tick, 52 mm per side),
-L8 **past**; sensors e.g. L1 on plates 11 (slave) and 43 (master); the L5 sensor drawn
-on the nood plate moved to plate 1; the L7 Maximus drawn over a module went to the
-plate after it; the overview 398 items, 45 kB of SVG, the drawing in `P.werktekening`
+L8 **past**; sensors e.g. L1 on positions 12 (slave) and 44 (master), as the report
+counts them; the L5 sensor drawn on the nood plate (position 4) moved to position 2; the
+L7 Maximus drawn over a module went to the plate after it; the overview 398 items, 45 kB of SVG, the drawing in `P.werktekening`
 10 kB. Where `lijnenUitTekening()` and the later `werktekeningToepassen()` disagreed
 (L5: the PDF policy put the sensor back on the nood plate), `opties.stil` now skips the
 second placement.
@@ -599,6 +632,34 @@ the book unchanged (a number offset of 10 × e was tried and reverted: two exist
 proofs fix it at 10). Not in this round (open point 34): whether L1 with 25 modules in
 75,17 m is DIALux's plate or the real one — the tool now shows both counts and the
 user decides.
+
+**The review** (the same day, ten agents: five readers — parser, geometry, project,
+screen, proofs and docs — each with a sceptical verifier that had to reproduce or
+refute every finding on the real code). Confirmed and fixed, each with a proof on a
+variant of the artificial drawing that was made red once: a UO row in the free pattern
+lost modules (BU distances written as positions: 'm b b m' for three modules); a row
+without a number took the tool's number, which could be another row's drawn label
+(L3 renamed L2: two lines on one drawn line, a bogus "tekening 2 armaturen, lijn 3");
+a noodmodule code (-NA) silently became the plain module; "maak de lijn korter" on a
+teveel line (a shorter line never holds 49 BU); two rooms side by side with a line at
+the same height read as one line through the wall; two numbers on one row with a gap
+read as one line with blind plates across the gap; an unknown article code on a
+1528 mm fixture made it a Maximus and the drawing "geen rijen armaturen"; a second
+read of the same DXF moved the Maximus the first read had kept; the book's overview
+page said "de tekening heeft geen maten" for a DXF; a project with only a room name
+refused to build; the proof "niet in het project: L2, L3" leaned on a drawing object
+the earlier call had mutated; five documented rules (MTEXT codes, the TEXT alignment
+point, block depth, the wall fallback, "geen sensoren") had no proof that went red —
+the artificial drawing now carries an MTEXT name, an aligned L3 and a block in a
+block, and variants without DLX_AUX and with a row that has a wall on one side only;
+and the history counted plates from 0 where the report counts from 1. Refuted as not
+DIALux input (noted, not changed): a leading blank line, a binary DXF (it now gets a
+clear message anyway), a mirrored block reference, LWPOLYLINE bulges, table cells over
+250 characters, a zero-thickness partition shared by two contours, rows 250 mm apart,
+a DXF in metres, and a rotated building (every module its own line: the reader expects
+rows horizontal or vertical, as DIALux draws them). After the round: **969 controles**,
+seventeen new rules each made red once, the real drawing unchanged (8 lines, the same
+outcomes), `controleer-alles --pdf` green.
 
 ### December 2026 — the projectenboek and the side panel
 
@@ -1129,6 +1190,7 @@ without a note; the DALI tick leaves a placed master. Six proofs added.
 **Not yet** (see `docs/OPEN-PUNTEN.md`): the rounding of the mounting points, what the
 "extra montagekit" for a nood module is as an article, the new system itself, which end
 of a drawn line is the feed, whether every werktekening is drawn like this one, and
-which drawn sensor is the master. The contact persons, the briefing and the lichtplan of the projectenboek are not
+which drawn sensor is the master; and for the DXF a building that is not drawn
+axis-aligned (a rotated site plan), which the reader does not recognise as rows. The contact persons, the briefing and the lichtplan of the projectenboek are not
 in this book yet; they can come in through the shared scripts when the tool is built
 for the new system.
