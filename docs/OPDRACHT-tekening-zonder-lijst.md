@@ -7,6 +7,11 @@ gebruiker, en met een tweede export van dezelfde tekening mét de berekeningsvla
 en het bereik van de sensoren. Uit te voeren met: "Voer docs/OPDRACHT-tekening-zonder-lijst.md uit." Zie
 `docs/WERKWIJZE.md`, F; de huidige tekening-lezer staat in `docs/lichtlijn.md`.*
 
+*Uitgevoerd op 15-12-2026: de DXF-lezer staat in `lichtlijn.html` (`dxfLezen`, `dxfOntleden`,
+`lijnenUitTekening`), de uitleg en de metingen op het echte voorbeeld in `docs/lichtlijn.md`
+(beide lagen), de proeven op de kunstmatige tekening van `tools/proef-tekening-dxf.mjs` in
+`tools/controleer-logica.mjs`. Wat open bleef staat bij punt 34 in `docs/OPEN-PUNTEN.md`.*
+
 ## Wat de binnendienst nu doet
 
 Vandaag begint een lichtlijnproject in de tool met de lijst "Materialen per lijn" uit

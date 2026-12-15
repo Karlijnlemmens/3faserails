@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 import { runInNewContext } from 'node:vm';
 import { bladRijen } from './werkboek.mjs';
+import { maakProefDxf, PROEF_DXF } from './proef-tekening-dxf.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
@@ -3312,7 +3313,9 @@ function is(wat, gekregen, verwacht){
      'pdfOpdrachten', 'cmapTabel', 'tekeningUitOpdrachten', 'kleurKlasse', 'lijnenUitStukken', 'symbolenUitVormen', 'afstandTotLijn', 'werktekeningOntleden',
      'werktekeningLezen', 'tekstBreedte', 'WT_BREED', 'plaatsingUitLijn', 'mvTekst', 'lijnSensorPlekken', 'sensorenOpPlekken', 'werktekeningKoppelen', 'werktekeningToepassen', 'spiegelLijn', 'overzichtPrimitieven', 'overzichtSvg',
      'actieveLijn', 'SELECTIE', 'geselecteerdeLijnen', 'selecteer', 'lijnHandtekening', 'selecteerZelfde',
-     'standaardSensor', 'schakelGroep', 'lijnMasters', 'kiesSensor'],
+     'standaardSensor', 'schakelGroep', 'lijnMasters', 'kiesSensor',
+     'DXF_RIJ', 'DXF_PUNT', 'DXF_LABEL_AFSTAND', 'DXF_SENSOR_NAAST', 'DXF_WAND_TOL', 'DXF_RUIMTE_MIN', 'dxfLezen', 'dxfBlokkenUitzetten', 'dxfKetens', 'dxfFiguur', 'dxfBinnen', 'dxfArmaturenlijst', 'dxfOntleden',
+     'dxfPlek', 'dxfPasMaken', 'lijnenUitTekening', 'DWG_TEKST', 'tekeningSoort', 'ruimteNummer', 'leegRuimte'],
     /* de selectie werkt op het project P van de pagina: hier een leeg project, dat de proeven vullen */
     'const DATA = globalThis.__lichtlijnData;\nlet P = {lijnen:[], ruimtes:[], actief:null};', ['P']);
   delete globalThis.__lichtlijnData;
@@ -4026,6 +4029,70 @@ function is(wat, gekregen, verwacht){
      llBron.includes('<i class="tussen"></i> tussenstuk'), llBron.includes("onkeydown:e => { if((e.key === 'Enter' || e.key === ' ') && (e.ctrlKey || e.metaKey || e.shiftKey)){ e.preventDefault(); selecteer(l.id, true); tekenAlles(); } }"),
      llBron.includes("tab.focus({preventScroll:true})")],
     [true, true, true, true, 4, true, true, true, true, true, true]);
+
+  /* ---- de tekening uit DIALux (DXF), 15-12-2026: docs/OPDRACHT-tekening-zonder-lijst.md ----
+     De kunstmatige DXF (tools/proef-tekening-dxf.mjs) heeft dezelfde lagen als de export
+     van DIALux: twee ruimtes, drie rijen, de tabel, dubbel getekende wanden, een blok. */
+  console.log('\nlichtlijn: de tekening uit DIALux (DXF)');
+  const dx_tekst = maakProefDxf();
+  const dx_d = m.dxfLezen(dx_tekst);
+  is('dxfLezen: versie, lagen, de entiteiten (polylines, LWPOLYLINE, LINE, CIRCLE, TEXT, de tabel), het blok uitgezet op de laag van de INSERT', [dx_d.versie, dx_d.lagen.length, dx_d.entiteiten.filter(e => e.soort === 'lijn').length, dx_d.entiteiten.filter(e => e.soort === 'cirkel').length, dx_d.entiteiten.filter(e => e.soort === 'tekst').length, dx_d.entiteiten.filter(e => e.soort === 'tabel').length, dx_d.entiteiten.some(e => e.soort === 'blok'), dx_d.entiteiten.filter(e => e.soort === 'lijn' && e.laag === 'DLX_CONT').length],
+    ['AC1032', 10, 6 + 1 + 4 + 20 + 2 + 4 + 4, 1, 10 + 2 + 2 + 3, 1, false, 6 + 1 + 4]);
+  is('de tabel: index, artikelnummer, naam en aantal, op de kopregel gevonden', m.dxfArmaturenlijst(dx_d).map(r => [r.index, r.artikel, r.aantal]), [['1', '4090-L-HO', 10], ['2', '1027791', 2]]);
+  /* rijgen: elk wandstuk van Hal A staat er twee keer in en telt één keer; de vier losse
+     stukken worden één gesloten contour; de omtrek van een module (buiten en binnen) twee */
+  const dx_ket = m.dxfKetens(dx_d.entiteiten.filter(e => e.soort === 'lijn' && e.laag === 'DLX_CONT'));
+  is('dxfKetens: dubbel getekende wanden tellen één keer; Hal A en Hal B sluiten, de losse wand blijft open', [dx_ket.length, dx_ket.filter(k => k.gesloten).map(k => k.punten.length), dx_ket.filter(k => !k.gesloten).length], [3, [4, 4], 1]);
+  is('dxfFiguur: oppervlakte en zwaartepunt van Hal A', (f => [Math.round(f.opp / 1e6), Math.round(f.cx), Math.round(f.cy)])(m.dxfFiguur(dx_ket.filter(k => k.gesloten).sort((a, b) => m.dxfFiguur(b).opp - m.dxfFiguur(a).opp)[0])), [119, 7450, 4000]);
+  const dx_T = m.dxfOntleden(dx_d);
+  is('dxfOntleden: 3 rijen, 2 nummers, 10 modules, 2 Maximus, 3 sensoren, 2 ruimtes; niets los', [dx_T.aantallen, dx_T.los], [{lijnen:3, labels:2, modules:10, sensoren:3, nood:2, ruimtes:2}, {symbolen:0, labels:[], armaturen:0}]);
+  is('de ruimtes: de naam uit het zwaartepunt zonder het vermogen; de naam van het berekeningsvlak (dichterbij, maar in een vlak van DLX_CALC) telt niet; op de kleinste contour eerst', dx_T.dxf.ruimtes.map(r => [r.naam, r.opp, r.rijen]), [['Hal B', 64, 1], ['Hal A', 119, 2]]);
+  const dx_L1 = dx_T.lijnen[0], dx_L3 = dx_T.lijnen[1], dx_R2 = dx_T.lijnen[2];
+  is('de volgorde: op het nummer, de rij zonder nummer achteraan', dx_T.lijnen.map(l => l.labels.map(x => x.tekst).join('/')), ['L1', 'L3', '']);
+  is('L1: muur tot muur op de wanden van Hal A (14,9 m), de eerste module 0,7 m van de wand; de modules en de sensoren als symbolen op hun afstand', [dx_L1.lengteMm, dx_L1.rij.marge.links, Math.round(dx_L1.rij.marge.rechts), dx_L1.symbolen.map(x => x.soort[0]).join(''), dx_L1.symbolen.filter(x => x.soort === 'module').map(x => x.t)], [14900, 700, 608, 'msmsmmsm', [1464, 4480, 7496, 10512, 13528]]);
+  is('de rij zonder nummer: de losse wand die haar hoogte kruist telt als rechterwand (14,5 m), niet de wand van de ruimte; L1 erboven neemt de wand van de ruimte', [dx_R2.lengteMm, dx_R2.rij.wand.rechts, dx_L1.rij.wand.rechts], [14500, 14500, 14900]);
+  is('L3: verticaal, van boven naar beneden, de bovenwand 0,7 m boven de eerste module, 8 m muur tot muur', [dx_L3.rij.hor, dx_L3.lengteMm, dx_L3.rij.marge.links, Math.round(dx_L3.rij.marge.rechts), dx_L3.y1 > dx_L3.y2, dx_L3.rij.modules.length], [false, 8000, 700, 2756, true, 2]);
+  is('de Maximus en de sensorcirkels horen bij L1, op hun afstand langs de rij (de CIRCLE en de veelhoeken allebei); de Maximus over het eind van module 2 van de tweede rij is geen module (zijn indexnummer ligt binnen de omtrek van die module: de hoek telt)', [dx_L1.rij.nood.map(n => n.u), dx_L1.rij.sensoren.map(x => [Math.round(x.u), x.naast]), dx_R2.rij.modules.length, dx_R2.rij.nood.map(n => n.u)], [[5600], [[2900, 50], [5700, 0], [10512, 10]], 3, [5050]]);
+  /* de plek in de opbouw: tussenruimte k zijn de blindplaten tussen module k en k+1 */
+  const dx_lijn = Object.assign(m.leegLijn(), {lengte:'14,9'});
+  const dx_ob = m.lijnOpbouw(dx_lijn);
+  is('dxfPlek: in de tweede tussenruimte is blindplaat 3 (positie 4); precies midden op module 4 is de blindplaat ervoor (5), net voorbij het midden die erna (7); op de rand van een tussenruimte (binnen 5% BU) telt de tussenruimte; voor de eerste module is buiten', [m.dxfPlek(dx_L1.rij, dx_ob, 5600).blind, m.dxfPlek(dx_L1.rij, dx_ob, 10512).blind, m.dxfPlek(dx_L1.rij, dx_ob, 10600).blind, m.dxfPlek(dx_L1.rij, dx_ob, 3716 + 40).gat, m.dxfPlek(dx_L1.rij, dx_ob, 100).buiten], [3, 5, 7, 0, true]);
+  /* past het? de regels van dxfPasMaken op de lijn 1 van het echte voorbeeld (75,173 m, 25 modules om en om = 49 BU) */
+  const dx_pas = (lengte, aansl, teken) => { const l = Object.assign(m.leegLijn(), {lengte, aansluiting:aansl}); const u = m.dxfPasMaken(l, teken); return [u.uitkomst, u.ob.buTotaal, u.pastBU, u.pastModules, l.margeNegeren, l.patroon, u.ob.speling]; };
+  const dx_49 = {vast:true, patroon:'half', blind:1, modBU:1, bu:49, armaturen:Array.from({length:25}, (_, k) => 2 * k), modules:25};
+  is('49 BU in 75,173 m met plug & play: past ook zonder marge niet (75,372 nodig): "teveel", de lijn houdt 47 BU (24 modules)', dx_pas('75,173', 'plug', dx_49), ['teveel', 47, 47, 24, false, 'half', 1429]);
+  is('… met zelfbouw past het zonder marge: "krap", de marge bewust uit, 0,15 m per kant', dx_pas('75,173', 'zelfbouw', dx_49), ['krap', 49, 47, 24, true, 'half', 151]);
+  is('39 BU in 60,195 m (L3 van het voorbeeld): krap, 52 mm per kant', dx_pas('60,195', 'plug', {vast:true, patroon:'half', blind:1, modBU:1, bu:39, armaturen:Array.from({length:20}, (_, k) => 2 * k), modules:20}).slice(0, 2).concat([dx_pas('60,195', 'plug', {vast:true, patroon:'half', blind:1, modBU:1, bu:39, armaturen:[], modules:20})[6]]), ['krap', 39, 52]);
+  is('9 BU getekend in 20 m waar er 11 passen: "minder", zelf vormgeven met de opbouw van de tekening', dx_pas('20', 'plug', {vast:true, patroon:'half', blind:1, modBU:1, bu:9, armaturen:[0, 2, 4, 6, 8], modules:5}), ['minder', 9, 11, 6, false, 'vrij', 2874]);
+  is('9 BU in 14,9 m: past precies', dx_pas('14,9', 'plug', {vast:true, patroon:'half', blind:1, modBU:1, bu:9, armaturen:[0, 2, 4, 6, 8], modules:5}).slice(0, 2), ['past', 9]);
+  /* de lijnen van het project uit de tekening */
+  const dx_P = {lijnen:[], ruimtes:[], actief:null, werktekening:null};
+  const dx_v = m.lijnenUitTekening(dx_P, dx_T);
+  is('lijnenUitTekening: 2 ruimtes op de volgorde van hun laagste nummer, 3 lijnen in de volgorde van de tekening, de rij zonder nummer met het nummer van de tool als label', [dx_P.ruimtes.map(r => r.naam), dx_P.lijnen.map(l => [l.labels, dx_P.ruimtes.findIndex(r => r.id === l.ruimte)])], [['Hal A', 'Hal B'], [[[1], 0], [[3], 1], [[2], 0]]]);
+  const [dx_l1, dx_l3, dx_l2] = dx_P.lijnen;
+  is('L1: 14,9 m, module 4090-L-HO uit de tabel (de velden, geen code), om en om, 9 BU, geen marge-vinkje', [dx_l1.lengte, m.lijnModule(dx_l1), dx_l1.module.code, dx_l1.module.ho, dx_l1.patroon, m.lijnOpbouw(dx_l1).buTotaal, dx_l1.margeNegeren], ['14,9', '4090-L-HO', '', true, 'half', 9, false]);
+  is('L1: nood op blindplaat 3 (de Maximus in de tweede tussenruimte, blijft staan); de sensoren op blindplaat 1 (de cirkel in de eerste tussenruimte), 5 (de cirkel op de Maximus, naar de vrije plaat ernaast) en 7 (de cirkel midden op module 4: de plaat ervoor is bezet, dus erna): slave, master, slave zoals bij de lijst', [dx_l1.nood, dx_l1.sensoren], [[3], {1:'BS', 5:'BM', 7:'BS'}]);
+  is('de rij zonder nummer: de Maximus over het eind van module 2 gaat naar de blindplaat erna (3), met de melding', [dx_l2.nood, dx_v.find(v => v.tekst.startsWith('Lijn 2')).tekst.includes('Maximus van de tekening op blindplaat 4 gezet (stond op een module)')], [[3], true]);
+  is('de rij zonder nummer: ongelijke tussenruimtes = zelf vormgeven met de modules op 0, 2 en 5 en 6 BU; 14,5 m', [dx_l2.patroon, dx_l2.armaturen, dx_l2.aantalBU, dx_l2.lengte, m.lijnOpbouw(dx_l2).posities.map(p => p.soort[0]).join('')], ['vrij', [0, 2, 5], 6, '14,5', 'mbmbbm']);
+  is('L3: 8 m, 2 modules, in Hal B', [dx_l3.lengte, m.lijnOpbouw(dx_l3).posities.map(p => p.soort[0]).join(''), dx_P.ruimtes[1].naam], ['8', 'mbm', 'Hal B']);
+  is('het verslag: de kop met de aantallen, de rij zonder nummer, per lijn de maten en de plekken, de sensor die op een module stond, en wat de tekening niet zegt', [dx_v[0].tekst, dx_v.some(v => v.soort === 'letop' && v.tekst.startsWith('1 lijn heeft geen nummer')), dx_v.find(v => v.tekst.startsWith('Lijn 1')).tekst, dx_v.find(v => v.tekst.startsWith('Lijn 2')).soort, dx_v[dx_v.length - 1].tekst.startsWith('Wat de tekening niet zegt')],
+    ['Tekening (DXF, AutoCAD 2018): 3 lijnen met 2 nummers, 10 modules 4090-L-HO, 2 Maximus, 3 sensoren en 2 ruimtes (Hal A, Hal B).', true,
+     'Lijn 1 (Hal A), L1: 14,9 m muur tot muur (eerste module 0,7 m van de wand, laatste 0,608 m); getekend 5 modules om en om (9 BU, 1488 mm tussen de modules); nood op positie 4; sensoren op positie 2 BEG Slave (16 m), 6 BEG Master (16 m), 8 BEG Slave (16 m). Let op: sensor van de tekening op blindplaat 6 gezet (blindplaat 4 heeft nood); sensor van de tekening op blindplaat 8 gezet (blindplaat 6 heeft al een sensor).', 'letop', true]);
+  /* de tekening eraan gekoppeld (stil: de lijnen komen er net uit): het overzicht met de nummers van de tool, de lengte in mm uit de tekening, niet uit de steek */
+  const dx_v2 = m.werktekeningToepassen(dx_P, dx_T, 'proef.dxf', {stil:true});
+  is('gekoppeld: geen verslag per lijn (stil), geen nummer zonder lijn; per lijn de getekende lengte in mm (niet de steek x schaal), de sensoren niet opnieuw gezet; de vlakken en het overzicht', [dx_v2, dx_P.lijnen.map(l => l.werktekening.lengteMm), dx_l1.sensoren, dx_P.werktekening.dxf, dx_P.werktekening.lijnen.map(l => l.lengteMm), dx_P.werktekening.vlakken.length], [[], [14900, 8000, 14500], {1:'BS', 5:'BM', 7:'BS'}, true, [14900, 8000, 14500], 2]);
+  const dx_prim = m.overzichtPrimitieven(dx_P.werktekening, dx_P.lijnen, dx_P.ruimtes);
+  is('het overzicht: de nummers 1, 3 en 2 bij het begin van hun lijn (bekend), de platen van de lijnen, de nood en de sensoren', [dx_prim.items.filter(i => i.soort === 'nummer').map(i => i.tekst + (i.bekend ? '' : '?')), dx_prim.items.filter(i => i.soort === 'plaat').length, dx_prim.items.filter(i => i.soort === 'nood').length, dx_prim.items.filter(i => i.soort === 'sensor').length], [['1', '3', '2'], 9 + 3 + 6, 2, 3]);
+  /* met lijnen in het project koppelt de DXF op de nummers, zoals de PDF */
+  const dx_P2 = {lijnen:[Object.assign(m.leegLijn(), {lengte:'14,9', labels:[1]})], ruimtes:[{id:'r1', naam:'Hal', samen:false}], actief:null, werktekening:null};
+  dx_P2.lijnen[0].ruimte = 'r1';
+  const dx_v3 = m.werktekeningToepassen(dx_P2, dx_T, 'proef.dxf');
+  is('een project met een lijn L1 zonder nood: de tekening koppelt erop zoals de PDF, de 3 sensoren komen erbij op de blindplaten 1, 3 en 5 (de regel van de PDF-lezer: de getekende plek, zonder Maximus om voor te wijken), L2 en L3 "niet in het project"', [dx_P2.lijnen[0].sensoren, dx_P2.lijnen[0].werktekening.lengteMm, dx_v3.some(v => v.tekst.includes('niet in het project: L2, L3'))], [{1:'BS', 3:'BM', 5:'BS'}, 14900, true]);
+  /* wat voor bestand het is */
+  const dx_bytes = t => new TextEncoder().encode(t);
+  is('tekeningSoort: PDF aan %PDF, DXF aan 0/SECTION of de extensie, DWG aan AC10xx of de extensie; de DWG-tekst', [m.tekeningSoort(dx_bytes('%PDF-1.4 x'), 'a.pdf'), m.tekeningSoort(dx_bytes('  0\r\nSECTION\r\n'), 'a.txt'), m.tekeningSoort(dx_bytes('999\r\ncomment\r\n  0\r\nSECTION'), 'b.dxf'), m.tekeningSoort(dx_bytes('AC1032\u0000\u0001\u0002binair'), 'c.bin'), m.tekeningSoort(dx_bytes('iets anders'), 'c.DWG'), m.tekeningSoort(dx_bytes('iets anders'), 'c.dxf'), m.DWG_TEKST],
+    ['pdf', 'dxf', 'dxf', 'dwg', 'dwg', 'dxf', 'Exporteer de tekening uit DIALux als DXF; een DWG kan de tool niet lezen.']);
+  is('de knop leest PDF, DXF en DWG en zegt bij een DWG wat te doen; de DXF-lezer en lijnenUitTekening staan in de tool', [llBron.includes('accept="application/pdf,.pdf,.dxf,.dwg"'), llBron.includes("if(soort === 'dwg'){ Melding.fout(DWG_TEKST); return; }"), llBron.includes("if(nieuw){ verslag = lijnenUitTekening(P, ont); verbergVerslagen(); }")], [true, true, true]);
 }
 
 /* ---------------------------------------------------------------- verslag ---- */

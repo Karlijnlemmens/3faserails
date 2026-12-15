@@ -1,0 +1,86 @@
+/* De kunstmatige DXF voor de proeven van de DXF-lezer in lichtlijn.html (zie
+ * tools/controleer-logica.mjs): dezelfde lagen als de export van DIALux Evo, zonder
+ * klantgegevens. Twee ruimtes (Hal A, Hal B), drie rijen:
+ *   - L1 in Hal A: 5 modules om en om (1488 mm ertussen), een Maximus in de tweede
+ *     tussenruimte (positie 4), een sensorcirkel in de eerste tussenruimte (positie 2),
+ *     een op de Maximus (naar de vrije blindplaat ernaast, positie 6) en een met het
+ *     midden precies op module 4 (naar de blindplaat ervoor: bezet, dus erna, positie 8);
+ *   - een rij zonder nummer in Hal A: 3 modules met ongelijke tussenruimtes (1 en 2 BU),
+ *     met een losse wand die haar hoogte kruist (de wand loodrecht op de rij telt), en
+ *     een Maximus over het eind van module 2 getekend, zoals DIALux dat doet: zijn
+ *     indexnummer ligt dan binnen de omtrek van de module (naar blindplaat 4);
+ *   - L3 in Hal B: een verticale rij van 2 modules.
+ * Elk wandstuk van Hal A staat er twee keer in (DIALux tekent dubbel), de rechterwand
+ * van Hal B komt uit een blok (INSERT), één wand is een LWPOLYLINE en één een LINE, één
+ * sensorcirkel is een CIRCLE. In Hal A staat een berekeningsvlak (DLX_CALC) met zijn
+ * naam dichter bij het zwaartepunt dan de naam van de ruimte. Alles in millimeter.
+ */
+export const PROEF_DXF = {
+  halA:{x0:0, y0:0, x1:14900, y1:8000}, halB:{x0:16000, y0:0, x1:24000, y1:8000},
+  stub:{x:14500, y0:0, y1:3000},                      /* de losse wand die alleen de tweede rij kruist */
+  l1:{y:6000, xs:[700, 3716, 6732, 9748, 12764]},      /* steek 3016: 1528 + 1488 */
+  rij2:{y:2000, xs:[700, 3716, 8260]},                 /* tussenruimtes 1488 en 3016 */
+  l3:{x:20000, ys:[7300, 4284]},                       /* de bovenkant van elke module, naar beneden */
+  maximus:{x:5600, y:6000},                            /* in de tweede tussenruimte van L1 (positie 4) */
+  maximus2:{x:5050, y:1940},                           /* over het eind van module 2 van de tweede rij, 60 mm lager */
+  sensoren:[{x:2900, y:6050, r:5000}, {x:5700, y:6000, r:5000}, {x:10512, y:5990, r:5200}],   /* L1: tussenruimte 1, op de Maximus, en midden op module 4 */
+  naamA:{tekst:'Hal A (1.50 W/m²)', x:7950, y:3850, h:300},  /* het midden 1,9 m rechts van het zwaartepunt (7450, 4000): verder dan de naam van het vlak */
+  vlak:{x0:8000, y0:3300, x1:10000, y1:3700, naam:'Werkvlak A'},    /* de naam van het vlak staat 1,8 m van het zwaartepunt: dichterbij dan de naam van de ruimte */
+  naamB:{tekst:'Hal B', x:20000 - 500, y:3850, h:300},
+};
+function p(code, waarde){ return (code.length < 3 ? ' '.repeat(3 - code.length) : '') + code + '\r\n' + waarde + '\r\n'; }
+function vertex(laag, x, y){ return p('0', 'VERTEX') + p('8', laag) + p('10', x) + p('20', y) + p('30', '0.0'); }
+function polyline(laag, punten, gesloten){ return p('0', 'POLYLINE') + p('8', laag) + p('66', '1') + p('70', gesloten ? '1' : '0') + punten.map(q => vertex(laag, q[0], q[1])).join('') + p('0', 'SEQEND'); }
+function rechthoek(laag, x0, y0, x1, y1){ return polyline(laag, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true); }
+function tekst(laag, x, y, h, t){ return p('0', 'TEXT') + p('8', laag) + p('10', x) + p('20', y) + p('30', '0.0') + p('40', h) + p('1', t); }
+/* een module: de buitenlijn 1528 x 65 en de binnenlijn 1435 x 61, het indexnummer op de hoek rechtsonder */
+function module(x, y, verticaal){
+  if(!verticaal) return rechthoek('DLX_LUM 1', x, y - 32.5, x + 1528, y + 32.5) + rechthoek('DLX_LUM 1', x + 46.5, y - 30.5, x + 1481.5, y + 30.5) + tekst('DLX_LUMKEY_IDX', x + 1528, y - 32.5, 180, '1');
+  return rechthoek('DLX_LUM 1', x - 32.5, y - 1528, x + 32.5, y) + rechthoek('DLX_LUM 1', x - 30.5, y - 1481.5, x + 30.5, y - 46.5) + tekst('DLX_LUMKEY_IDX', x + 32.5, y - 1528, 180, '1');
+}
+function maximus(x, y){ return rechthoek('DLX_LUM 2', x - 160, y - 85, x + 160, y + 85) + tekst('DLX_LUMKEY_IDX', x + 160, y + 85, 180, '2'); }
+function cirkel(x, y, r, n){ const q = []; for(let i = 0; i < n; i++) q.push([x + r * Math.cos(2 * Math.PI * i / n), y + r * Math.sin(2 * Math.PI * i / n)]); return polyline('DLX_AUX', q, false) + polyline('DLX_AUX', [q[n - 1], q[0]], false); }
+function wand(a, b){ return polyline('DLX_CONT', [a, b], false); }
+function cel(t){ return p('171', '1') + p('172', '0') + p('301', 'CELL_VALUE') + p('93', '6') + p('90', '4') + p('1', t) + p('94', '0') + p('300', '') + p('302', t) + p('304', 'ACVALUE_END'); }
+function tabel(laag, rijen){
+  return p('0', 'ACAD_TABLE') + p('8', laag) + p('100', 'AcDbBlockReference') + p('2', '*T1') + p('10', '30000') + p('20', '9000') + p('30', '0.0')
+    + p('100', 'AcDbTable') + p('90', '22') + p('91', String(rijen.length)) + p('92', String(rijen[0].length)) + rijen.map(r => r.map(cel).join('')).join('');
+}
+export function maakProefDxf(){
+  const D = PROEF_DXF;
+  let e = '';
+  /* Hal A: elk wandstuk twee keer; de bovenwand als LWPOLYLINE, de onderwand als LINE */
+  const A = D.halA;
+  e += wand([A.x0, A.y0], [A.x0, A.y1]) + wand([A.x0, A.y0], [A.x0, A.y1]);
+  e += wand([A.x1, A.y0], [A.x1, A.y1]) + wand([A.x1, A.y1], [A.x1, A.y0]);
+  e += p('0', 'LWPOLYLINE') + p('8', 'DLX_CONT') + p('90', '2') + p('70', '0') + p('10', A.x0) + p('20', A.y1) + p('10', A.x1) + p('20', A.y1);
+  e += p('0', 'LINE') + p('8', 'DLX_CONT') + p('10', A.x0) + p('20', A.y0) + p('30', '0.0') + p('11', A.x1) + p('21', A.y0) + p('31', '0.0');
+  e += wand([D.stub.x, D.stub.y0], [D.stub.x, D.stub.y1]);
+  /* Hal B: drie wanden los, de rechterwand uit het blok MUUR */
+  const B = D.halB;
+  e += wand([B.x0, B.y0], [B.x0, B.y1]) + wand([B.x0, B.y1], [B.x1, B.y1]) + wand([B.x0, B.y0], [B.x1, B.y0]);
+  e += p('0', 'INSERT') + p('8', 'DLX_CONT') + p('2', 'MUUR') + p('10', B.x1) + p('20', B.y0) + p('30', '0.0');
+  /* de rijen */
+  D.l1.xs.forEach(x => { e += module(x, D.l1.y, false); });
+  D.rij2.xs.forEach(x => { e += module(x, D.rij2.y, false); });
+  D.l3.ys.forEach(y => { e += module(D.l3.x, y, true); });
+  e += maximus(D.maximus.x, D.maximus.y) + maximus(D.maximus2.x, D.maximus2.y);
+  e += cirkel(D.sensoren[0].x, D.sensoren[0].y, D.sensoren[0].r, 32) + cirkel(D.sensoren[1].x, D.sensoren[1].y, D.sensoren[1].r, 48);
+  e += p('0', 'CIRCLE') + p('8', 'DLX_AUX') + p('10', D.sensoren[2].x) + p('20', D.sensoren[2].y) + p('30', '0.0') + p('40', D.sensoren[2].r);
+  /* de nummers, de namen en het berekeningsvlak */
+  e += tekst('DLX_TXT', -2500, D.l1.y - 500, 1812, 'L1');
+  e += tekst('DLX_TXT', D.l3.x - 2000, B.y1 + 500, 1812, 'L3');
+  e += tekst('DLX_DESC', D.naamA.x, D.naamA.y, D.naamA.h, D.naamA.tekst);
+  e += tekst('DLX_DESC', D.naamB.x, D.naamB.y, D.naamB.h, D.naamB.tekst);
+  /* het berekeningsvlak als vier losse stukken, zoals DIALux het tekent */
+  const V = D.vlak;
+  [[[V.x0, V.y0], [V.x1, V.y0]], [[V.x1, V.y0], [V.x1, V.y1]], [[V.x1, V.y1], [V.x0, V.y1]], [[V.x0, V.y1], [V.x0, V.y0]]].forEach(([a, b]) => { e += polyline('DLX_CALC', [a, b], false); });
+  e += tekst('DLX_DESC', D.vlak.x0 + 400, D.vlak.y0 + 50, 300, D.vlak.naam);
+  e += tabel('DLX_LUMKEY', [['Armaturenlijst (Gebouw 1, Etage 1)', '', '', '', ''], ['Index', 'Fabrikant', 'Artikelnaam', 'Artikelnummer', 'Aantal'],
+    ['1', 'PRAGMALUX', 'PRX LED module HO 1528mm', '4090-L-HO', '10'], ['2', 'PRAGMALUX', 'Pragmalux MAXIMUS Opbouw Noodverlichting', '1027791', '2']]);
+  return p('0', 'SECTION') + p('2', 'HEADER') + p('9', '$ACADVER') + p('1', 'AC1032') + p('9', '$INSUNITS') + p('70', '1') + p('0', 'ENDSEC')
+    + p('0', 'SECTION') + p('2', 'TABLES') + p('0', 'TABLE') + p('2', 'LAYER') + ['0', 'DLX_LUM 1', 'DLX_LUM 2', 'DLX_LUMKEY_IDX', 'DLX_LUMKEY', 'DLX_TXT', 'DLX_DESC', 'DLX_CONT', 'DLX_AUX', 'DLX_CALC'].map(l => p('0', 'LAYER') + p('2', l)).join('') + p('0', 'ENDTAB') + p('0', 'ENDSEC')
+    + p('0', 'SECTION') + p('2', 'BLOCKS') + p('0', 'BLOCK') + p('8', '0') + p('2', 'MUUR') + p('10', '0.0') + p('20', '0.0') + p('30', '0.0')
+    + p('0', 'LINE') + p('8', '0') + p('10', '0.0') + p('20', '0.0') + p('30', '0.0') + p('11', '0.0') + p('21', String(B.y1 - B.y0)) + p('31', '0.0') + p('0', 'ENDBLK') + p('0', 'ENDSEC')
+    + p('0', 'SECTION') + p('2', 'ENTITIES') + e + p('0', 'ENDSEC') + p('0', 'EOF');
+}

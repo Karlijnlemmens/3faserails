@@ -3,7 +3,8 @@
 > Part of the Distrilight tools suite — start from `CLAUDE.md` in the repo root, which
 > holds the hard rules, the map of the repo and how to check a change. This file is
 > the depth for one tool: read it before you change `lichtlijn.html`. The assignment it
-> was built from is `docs/OPDRACHT-lichtlijn.md`.
+> was built from is `docs/OPDRACHT-lichtlijn.md`. The DXF reader of 15-12-2026 was built from
+> `docs/OPDRACHT-tekening-zonder-lijst.md`.
 
 ## How it works now
 
@@ -191,6 +192,112 @@ replacing when there are lines (`lijnenLeeg()`), not when only a drawing is load
 report boxes (Excel, werktekening) are emptied and closed at start and on "Alles wissen"
 (`verbergVerslagen()`): a saved project file is the page as it stood, so the report of
 that moment sat in it with a dead ×, and after wiping it stood above an empty project.
+
+**The drawing from DIALux (DXF), without the list** (15-12-2026). The same button —
+now "Tekening (PDF of DXF) inlezen" — also takes the DXF that DIALux Evo exports, and
+from that drawing alone builds the whole project: rooms, lines, lengths, module,
+pattern, nood and sensors, so inside sales no longer has to type the list "Materialen
+per lijn" from the lichtberekening first. `tekeningSoort(bytes, naam)` looks at the
+file, not the name: `%PDF` is a PDF, a text that starts with `0`/`SECTION` (or a `999`
+comment) is a DXF, a binary that starts with `AC1…` without any `SECTION` is a DWG
+(`.dwg`/`.dxf` by extension when the content says nothing), and a DWG is refused with
+`DWG_TEKST` ("Exporteer de tekening uit DIALux als DXF; een DWG kan de tool niet
+lezen"): a DWG is a closed binary format, a DXF the same drawing as text.
+`laadDxf(bytes, naam)` decodes the text (UTF-8, windows-1252 as the fallback) and
+hands it to `dxfLezen(tekst)`: a plain group-code reader that keeps the header
+(`$ACADVER`, `$INSUNITS` — DIALux writes the wrong unit, the drawing is in mm and the
+tool ignores the field), the layer table, the blocks and the entities as lines
+(`POLYLINE`/`VERTEX`/`SEQEND`, `LWPOLYLINE`, `LINE`), texts (`TEXT` with its
+alignment point, `MTEXT` stripped of its codes), circles, `INSERT`s (set out with
+`dxfBlokkenUitzetten()`: moved, scaled, rotated, layer 0 taking the insert's layer,
+four levels deep) and `ACAD_TABLE`s (the rows and cells after `AcDbTable`). What it
+does not know is counted in `overgeslagen`, never a reason to stop.
+
+`dxfOntleden(d)` turns that into the same structure the PDF reader gives
+(`lijnen`, `vlakken`, `overig`, `labels`, `los`, `vak`, `aantallen`), plus `dxf` with
+what only this drawing knows (the table, the rooms, the layers, the version, whether
+there was a sensor layer). It reads the layers DIALux writes: `DLX_LUM n` is one
+fixture type per layer (its outline, every segment drawn two or three times — `dxfKetens()`
+first drops the identical pieces, then stitches the rest into chains on shared
+endpoints; a closed chain with the inner outline of a module inside it is one
+fixture, `dxfFiguur()` gives its box, area and centroid), `DLX_LUMKEY_IDX` the index
+number at a corner of each fixture (the corner **nearest** the text wins, because the
+"2" of a Maximus in a gap lies inside the outline of the module next to it),
+`DLX_LUMKEY` the table that says which index is which article (`dxfArmaturenlijst()`:
+the header row found on "Artikelnummer", the index, article, name, maker and count
+columns by name), `DLX_TXT` the labels L1…L8, `DLX_DESC` the names, `DLX_CONT` the
+walls, `DLX_CALC` the calculation planes and `DLX_AUX` the range circles of the
+sensors. A fixture is a **module** when its article parses as one (`moduleVelden()`),
+is a module in the article list, or — without a usable article — is about 1528 mm long;
+anything else (the Maximus, 1027791, 320 × 170 mm) is **nood**. Modules with the same
+height form a row (`DXF_RIJ`, 300 mm; vertical rows the same way with u along the line
+and v across it); a Maximus or a circle goes to the row it lies beside
+(`DXF_SENSOR_NAAST`, 2,5 m, on the circle's centre: the user, 10-12-2026, "in elk
+middelpunt van die cirkel is een sensor geplaatst op de lijn"). **The length is wall
+to wall**: of the walls perpendicular to the row (`DXF_WAND_TOL`), the one left of the
+first module and the one right of the last, each covering the row's height — the user,
+10-12-2026: "de wand telt die loodrecht op de lichtlijn staat" — and when a side has no
+such wall, the other side's margin or `MARGE_LIEFST` stands in. **The room** is the
+smallest closed wall contour of at least a square metre (`DXF_RUIMTE_MIN`) around the
+row's centre, and its name the `DLX_DESC` text nearest its centroid (within 2 m or
+15 % of its size), with the "(x W/m²)" that DIALux appends stripped; a text that lies
+inside a calculation plane is the plane's name and loses to one outside — the user,
+10-12-2026: "de naam van de ruimte staat gecentreerd in de ruimte, de namen van de
+berekeningsvlakken staan gecentreerd in de berekeningsvlakken". Labels go to the nearest
+line within `DXF_LABEL_AFSTAND` (8 m, or four text heights); the lines are ordered by
+label number, then top to bottom; the contours become `vlakken` and the other walls
+`overig`, so `overzichtPrimitieven()` draws the overview as it does for a PDF.
+
+`lijnenUitTekening(P, tek)` makes the project from it, only when the project has no
+lines yet (`lijnenLeeg()`; otherwise the drawing couples on the numbers through
+`werktekeningToepassen()` exactly like a PDF, with the let-op "Het project heeft al
+lijnen"). Per room a `leegRuimte()`, per row a `leegLijn()` with the room, the label as
+its number (a row without a label takes the tool's number and the report says so), the
+module from the table (kelvin, bundle, HO from the code), the length `mTekst` of the
+wall-to-wall distance, and the pattern from the gaps: the pitch between module centres
+divided by 1528 says how many blind plates lie between them (1488 mm in DIALux is one
+plate; the real plate is 1528 mm), a fixed pattern when every gap says the same, else
+"zelf vormgeven" with the modules on the drawn positions. Then `dxfPasMaken(lijn,
+teken)` lets `lijnOpbouw()` say what the length holds and reports one of four
+outcomes, each with its text in the report: **past** (the drawn count fits with the
+margin), **minder** (the tool's count is lower than drawn: the line keeps the drawn
+opbouw as a free pattern), **krap** (it fits only under 0,25 m per side: the tick
+"bewust toegestaan" is set and the report names the margin) and **teveel** (it does
+not fit at all: the line gets what fits and the report says the drawing has more —
+on the real example L1, 25 modules in 75,17 m with plug & play heads, the tool gives
+24 and the side panel keeps saying "op de werktekening staan 25 armaturen op deze
+lijn, de lijn heeft er 24", open point 34). The invoer is left (or top) — the user,
+10-12-2026: "doe maar invoer aan de linkerkant, maar dit kan zelf veranderd worden in
+de tool" (Spiegel). Nood: `dxfPlek()` maps the Maximus's position to a blind plate (in
+a gap: the plate at that fraction of the gap; on a module: the plate after when past
+the middle, else before — the same tie rule as the PDF coupling) and a Maximus drawn
+over a module end gets "Maximus van de tekening op blindplaat N gezet (stond op een
+module)". Sensors the same way, and a plate that already has nood or a sensor sends
+the sensor to the nearest free plate with "(blindplaat M heeft nood)" / "(… heeft al
+een sensor)"; the kind comes from the rules of 15-12-2026 through
+`sensorenOpPlekken()` (BEG, one master per line, slaves around it, DALI when the line
+is DALI). No `DLX_AUX` layer means "Geen sensoren in de tekening" in the report, the
+lines stay without. The report (`toonTekeningVerslag()`, headed "Tekening") opens with
+the counts ("8 lijnen met 8 nummers, 179 modules 4090-L-HO, 20 Maximus, 16 sensoren en
+2 ruimtes (Montagehal, Opslagruimte)"), notes the Maximus article (the drawing's
+1027791 is the tool's 1005065-M, as the list has it), gives per line the wall-to-wall
+length with the first and last module's distance to the wall, the drawn count and
+pitch, the outcome, nood and sensors, and closes with what the drawing does not say:
+montage, aansluiting (plug & play for now), blindplaat (kunststof) and the sensor kind,
+to be chosen once for all lines together (choose them in the overview, edit them in the
+line editor). After `lijnenUitTekening()` the drawing is coupled with
+`werktekeningToepassen(P, tek, naam, {stil:true})`: the per-line report is not
+repeated and the sensors and nood are **not** placed a second time (the PDF policy
+would put a sensor back on the nood plate it was just moved from), but the drawing is
+kept in `P.werktekening` with `dxf:true` and per line the drawn `lengteMm`, so the
+overview, the book and a reopened project are the same as after a PDF.
+`plaatsingUitLijn()` passes that `lengteMm` through instead of the pitch × scale, so
+"controleer de maat muur tot muur" never fires on a DXF: the length *is* the wall-to-wall
+measure. The proofs run on an artificial DXF that `tools/proef-tekening-dxf.mjs` writes
+(two halls, three rows — one vertical, one without a label — a stub wall, a Maximus
+over a module end, sensor circles as a polygon and as a `CIRCLE`, a block inserted for
+a wall, a calculation plane with its own name, the `ACAD_TABLE`); the customer's
+drawing stays outside the public repo.
 
 **Choosing lines and editing them together** (8-12-2026, reviewed the same day). A
 click on a line in the overview of the werktekening, or on its tab in the list, makes
@@ -422,12 +529,76 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 - dragging → `koppelSlepen()`
 - choosing lines and editing them together → `SELECTIE`, `geselecteerdeLijnen()`, `selecteer()`, `lijnHandtekening()`, `selecteerZelfde()` (and the reset in `herstelProject()`); `pasToe` and `vernieuwKop()` in `tekenLijn()`, `opAlle` in `koppelSlepen()` with `verwijderBlindplaat()` and `zetArmatuur()`, the bar and the click handler in `tekenWerktekening()`, the number discs and their collision rule at the end of `overzichtPrimitieven()`; the proofs in `tools/controleer-logica.mjs` ("lijnen kiezen en samen bewerken")
 - the werktekening → the `WT_` constants, `werktekeningLezen()` (the PDF), `werktekeningOntleden()` (lines, symbols, labels; `tekstBreedte()` for the label pieces), `plaatsingUitLijn()` / `lijnSensorPlekken()` / `werktekeningKoppelen()` / `werktekeningToepassen()` (the coupling), `overzichtPrimitieven()` (the overview), `verbergVerslagen()` (the report boxes); the proofs in `tools/controleer-logica.mjs` on `docs/bronnen/lichtlijn/voorbeeld-werktekening.pdf`, on synthetic content streams and pdf-lib pages, and on `tools/proef-beveiligd.pdf` (a one-page PDF encrypted with an owner password, for the "beveiligd" message)
+- the DXF from DIALux → the `DXF_` constants, `tekeningSoort()` / `DWG_TEKST` / `laadDxf()` (the file), `dxfLezen()` (group codes, blocks, tables), `dxfKetens()` / `dxfFiguur()` / `dxfBinnen()` (the geometry), `dxfArmaturenlijst()` / `dxfOntleden()` (fixtures, rows, walls, rooms, sensors, labels), `dxfPlek()` / `dxfPasMaken()` / `lijnenUitTekening()` (the project from the drawing), `opties.stil` in `werktekeningToepassen()`; the proofs in `tools/controleer-logica.mjs` ("de tekening uit DIALux (DXF)") on the artificial drawing of `tools/proef-tekening-dxf.mjs`
 - a PDF page → `buildPdf()`; the book order → `lichtlijnBoekDelen()`, `assembleFinalPdf()`
 - the projectboek step (briefing, contacts, lichtplan, fixtures) → the shared scripts (`docs/gedeeld.md`); the state → `leegBoek()`, `boekBijwerken()`
 - the side panel → `tekenSamenvatting()`; its look → `zijpaneel.css`
 - checks: `node tools/controleer-alles.mjs` (`--pdf` for the PDF regression, scenario `lichtlijn`)
 
 ## Background and history
+
+### December 2026 — the drawing from DIALux (DXF), without the list
+
+**The question** (9 and 10-12-2026). The user saw in the tool of release 2026-12-m that the
+werktekening's numbers stayed grey without a list ("hier kan ik de lijnen nog niet
+selecteren") and asked: "ik wil voor de lichtlijnen dat hij ook het overzicht al kan
+maken zonder excel. enkel gebaseerd op de screenshot of DWG die ik bijgevoegd heb" —
+two rooms, four lines each, modules and blind plates alternating, the small blocks the
+blind plates with a Maximus, the sensors not drawn but to be placed. The plan
+(`docs/OPDRACHT-tekening-zonder-lijst.md`, 10-12-2026) chose the DXF: a DWG is a closed
+binary format, the DXF is the same drawing as text that DIALux exports itself, and a
+screenshot has no measures. The user answered the open questions the same day (the
+modules are the dashed outlines, "bijvoorbeeld de 4090-L-DA"; the gaps are the blind
+plates; the wall perpendicular to the line counts; the room name is the text at the
+room's centre, the plane names at the planes' centres; the circles on the second
+export are the BEG ranges with a sensor at each centre; feed on the left, changeable)
+and on 15-12-2026 set the margin rules (0,25 m minimum per side, 0,5 m preferred) and
+the sensor rules (BEG, one master per line) the reader was then built on, with the
+instruction "Voer docs/OPDRACHT-tekening-zonder-lijst.md uit".
+
+**What the DXF holds.** DIALux Evo 5.14 writes AutoCAD 2018 (AC1032) in mm, with
+`$INSUNITS` wrong (ignored); every segment is drawn two or three times (534 "modules"
+before the identical pieces were dropped, 179 after); the module outline is 1528 × 65 mm
+with an inner 1435 × 61; the Maximus 320 × 170 mm, sometimes drawn over a module end,
+its index "2" then inside the module's outline (one L7 module was read as a Maximus
+until the index went to the **nearest corner**); the walls on `DLX_CONT` closed and
+duplicated; the room names on `DLX_DESC` with "(1.50 W/m²)" behind them; the plane
+names inside their `DLX_CALC` rectangle but 0,65–7,9 m from its centre (a rule by
+distance failed, the rule "inside a plane loses to outside" works); the sensor ranges on
+`DLX_AUX` as 64-gons; the article table an `ACAD_TABLE` (Index, Fabrikant,
+Artikelnaam, Artikelnummer, …, Aantal). The real example (the customer's drawing of
+10-12-2026, kept outside the repo) reads in **1,5 s** in the browser without an error:
+8 lines, 179 modules 4090-L-HO, 20 Maximus, 16 sensors, rooms Montagehal (2576 m²) and
+Opslagruimte (2451 m²) inside an unnamed outer hull (5231 m²); L1 **75 173 mm** wall to
+wall (the user had measured 75 170), the first module 535 mm from the wall, the last
+735; L3/L4/L5 60 195, L6/L7 75 178, L8 58 882; the pitch 1488 mm (L1–L4) and 1476
+(L5–L8), so DIALux's blind plate is 40–52 mm shorter than the real 1528. Outcomes:
+L1, L2, L6, L7 **teveel** (49 BU drawn, 47 fit with plug & play heads and 0,25 m per
+side: 24 modules), L3, L4, L5 **krap** (39 BU fit only with the tick, 52 mm per side),
+L8 **past**; sensors e.g. L1 on plates 11 (slave) and 43 (master); the L5 sensor drawn
+on the nood plate moved to plate 1; the L7 Maximus drawn over a module went to the
+plate after it; the overview 398 items, 45 kB of SVG, the drawing in `P.werktekening`
+10 kB. Where `lijnenUitTekening()` and the later `werktekeningToepassen()` disagreed
+(L5: the PDF policy put the sensor back on the nood plate), `opties.stil` now skips the
+second placement.
+
+**Measured and proven.** The proofs run on an artificial DXF
+(`tools/proef-tekening-dxf.mjs`: Hal A with L1 and an unlabelled row with unequal
+gaps, Hal B with a vertical L3, a stub wall, a Maximus over a module end, three sensor
+circles — one a `CIRCLE`, one on the Maximus plate, one exactly on a module centre —
+a wall as an inserted block, a plane named "Werkvlak A" with its text inside the
+plane, the table): the reader, the chains, the figures, the rows, the walls, the rooms,
+the four outcomes (49 BU in 75,173 m → teveel 47; zelfbouw → krap with 151 mm spare;
+9 BU in 20 m → minder; 9 BU in 14,9 m → past), the plate mapping, the project lines,
+the report texts, the stil coupling, the overview and the coupling onto an existing
+line. `node tools/controleer-logica.mjs`: 957 controles. Nineteen rules were broken
+one at a time and each went red (the dedupe, the nearest corner, the plane rule, the
+wall side, the pitch, the outcomes, the tie rule, the free plate, the derived number,
+`stil`, the DWG by content, …). `controleer-alles --pdf` green; the overview page of
+the book unchanged (a number offset of 10 × e was tried and reverted: two existing
+proofs fix it at 10). Not in this round (open point 34): whether L1 with 25 modules in
+75,17 m is DIALux's plate or the real one — the tool now shows both counts and the
+user decides.
 
 ### December 2026 — the projectenboek and the side panel
 

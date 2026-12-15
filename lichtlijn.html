@@ -294,8 +294,8 @@
           <span class="rek"></span>
           <button class="knop klein" id="knopExcel" title="De lijst 'Materialen per lijn' waarmee de binnendienst rekende: ruimtes, lijnen, modules, sensoren en montage komen eruit">Materialen per lijn uit Excel inladen</button>
           <input type="file" id="excelBestand" accept=".xlsx,.csv" style="display:none">
-          <button class="knop klein" id="knopTekening" title="De werktekening waarmee de lijnen gedeeld worden: de tool leest de lijnen, de armaturen, de sensoren en de nummers L1, L2, … en zet de sensoren waar ze getekend zijn">Werktekening (PDF) inlezen</button>
-          <input type="file" id="tekeningBestand" accept="application/pdf,.pdf" style="display:none">
+          <button class="knop klein" id="knopTekening" title="De werktekening (PDF) waarmee de lijnen gedeeld worden, of de DXF uit DIALux: de tool leest de lijnen, de armaturen, de nood, de sensoren en de nummers L1, L2, …; zonder lijnen in het project maakt hij ze uit de DXF">Tekening (PDF of DXF) inlezen</button>
+          <input type="file" id="tekeningBestand" accept="application/pdf,.pdf,.dxf,.dwg" style="display:none">
         </div>
         <div id="excelVerslag" class="verslag" style="display:none"></div>
         <div id="tekeningVerslag" class="verslag" style="display:none"></div>
@@ -1615,6 +1615,391 @@ async function werktekeningLezen(bytes, L){
   return Object.assign(tek, {breedte:page.getWidth(), hoogte:page.getHeight(), paginas:paginas.length});
 }
 
+/* ---------- de tekening uit DIALux (DXF) ---------- */
+/* Een DXF is een tekstbestand van groepscodes: om de regel een code en een waarde.
+   dxfLezen() haalt er de lagen, de entiteiten en de tabellen uit (POLYLINE/VERTEX,
+   LWPOLYLINE, LINE, CIRCLE, TEXT, MTEXT, INSERT met zijn blok, ACAD_TABLE); alles
+   blijft in de eenheid van de tekening (DIALux: millimeter — $INSUNITS zegt daar
+   "inch" en klopt niet, dus die telt niet mee). Een DWG is binair en blijft buiten de
+   tool: DIALux exporteert net zo goed een DXF. */
+const DXF_RIJ = 300;             /* mm: modules zo dicht bij dezelfde hoogte liggen in één rij */
+const DXF_PUNT = 1;              /* mm: eindpunten zo dicht bij elkaar zijn één punt (figuren rijgen) */
+const DXF_LABEL_AFSTAND = 8000;  /* mm: een label zo ver van een rij hoort erbij (of 4 x de letter) */
+const DXF_SENSOR_NAAST = 2500;   /* mm: het middelpunt van een sensorcirkel zo ver naast een rij hoort erbij */
+const DXF_WAND_TOL = 20;         /* mm: een wand zo scheef is nog loodrecht op de rij */
+const DXF_RUIMTE_MIN = 1e6;      /* mm²: een gesloten contour zo groot (1 m²) is een ruimte */
+function dxfLezen(tekst){
+  const regels = String(tekst).split('\n');
+  const N = regels.length;
+  const d = {versie:'', eenheden:null, lagen:[], entiteiten:[], blokken:{}, aantal:0, overgeslagen:{}};
+  let i = 0, sectie = '', blok = null, lopend = null;
+  const lees = () => { const c = regels[i].trim(), v = i + 1 < N ? regels[i + 1].trim() : ''; i += 2; return [c, v]; };
+  /* de groepen van één entiteit, in volgorde, tot de volgende code 0 */
+  const groepen = () => { const g = []; while(i + 1 < N && regels[i].trim() !== '0') g.push(lees()); return g; };
+  const eerste = (g, code) => { const p = g.find(x => x[0] === code); return p ? p[1] : null; };
+  const alle = (g, code) => g.filter(x => x[0] === code).map(x => x[1]);
+  const getal = (g, code, anders) => { const v = eerste(g, code); const n = v == null ? NaN : Number(v); return isFinite(n) ? n : anders; };
+  const doel = () => blok ? blok.entiteiten : d.entiteiten;
+  const laagVan = g => eerste(g, '8') || '0';
+  /* MTEXT: alinea's (\P), opmaakcodes (\fArial;, \H2x;) en accolades eruit */
+  const mtekst = t => String(t).replace(/\\P/g, ' ').replace(/\\[A-Za-z][^;\\]*;/g, '').replace(/[{}]/g, '').trim();
+  const tabel = g => {
+    const k = g.findIndex(p => p[0] === '100' && p[1] === 'AcDbTable');
+    const rest = k >= 0 ? g.slice(k) : g;
+    const c1 = rest.findIndex(p => p[0] === '171');
+    const kop = c1 >= 0 ? rest.slice(0, c1) : rest;
+    const rijen = getal(kop, '91', 0), kolommen = getal(kop, '92', 0);
+    const cellen = []; let cel = null;
+    rest.forEach(([c, v]) => {
+      if(c === '171'){ cel = {tekst:''}; cellen.push(cel); }
+      else if(cel && c === '1') cel.tekst = v;
+      else if(cel && c === '302' && !cel.tekst) cel.tekst = v;
+    });
+    const uit = [];
+    for(let r = 0; r < rijen; r++){ const rij = []; for(let c = 0; c < kolommen; c++){ const cl = cellen[r * kolommen + c]; rij.push(cl ? cl.tekst.trim() : ''); } uit.push(rij); }
+    return {soort:'tabel', laag:laagVan(g), x:getal(g, '10', 0), y:getal(g, '20', 0), rijen:uit};
+  };
+  const entiteit = (soort, g) => {
+    d.aantal++;
+    if(soort === 'VERTEX'){ if(lopend) lopend.punten.push([getal(g, '10', 0), getal(g, '20', 0)]); return; }
+    if(soort === 'SEQEND'){ lopend = null; return; }
+    lopend = null;
+    const laag = laagVan(g);
+    if(soort === 'POLYLINE'){ lopend = {soort:'lijn', laag, punten:[], gesloten:!!(getal(g, '70', 0) & 1)}; doel().push(lopend); return; }
+    if(soort === 'LWPOLYLINE'){
+      const xs = alle(g, '10'), ys = alle(g, '20');
+      doel().push({soort:'lijn', laag, punten:xs.map((x, k) => [Number(x) || 0, Number(ys[k]) || 0]), gesloten:!!(getal(g, '70', 0) & 1)}); return;
+    }
+    if(soort === 'LINE'){ doel().push({soort:'lijn', laag, punten:[[getal(g, '10', 0), getal(g, '20', 0)], [getal(g, '11', 0), getal(g, '21', 0)]], gesloten:false}); return; }
+    if(soort === 'CIRCLE'){ doel().push({soort:'cirkel', laag, x:getal(g, '10', 0), y:getal(g, '20', 0), r:getal(g, '40', 0)}); return; }
+    if(soort === 'TEXT'){
+      /* met een uitlijning (72/73) is het tweede punt (11/21) het ankerpunt */
+      const uitgelijnd = getal(g, '72', 0) || getal(g, '73', 0);
+      const x = uitgelijnd && eerste(g, '11') != null ? getal(g, '11', 0) : getal(g, '10', 0);
+      const y = uitgelijnd && eerste(g, '21') != null ? getal(g, '21', 0) : getal(g, '20', 0);
+      doel().push({soort:'tekst', laag, x, y, h:getal(g, '40', 0), hoek:getal(g, '50', 0), tekst:String(eerste(g, '1') || '').trim()}); return;
+    }
+    if(soort === 'MTEXT'){ doel().push({soort:'tekst', laag, x:getal(g, '10', 0), y:getal(g, '20', 0), h:getal(g, '40', 0), hoek:getal(g, '50', 0), tekst:mtekst(alle(g, '3').join('') + (eerste(g, '1') || ''))}); return; }
+    if(soort === 'INSERT'){ doel().push({soort:'blok', laag, naam:eerste(g, '2') || '', x:getal(g, '10', 0), y:getal(g, '20', 0), sx:getal(g, '41', 1) || 1, sy:getal(g, '42', 1) || 1, hoek:getal(g, '50', 0)}); return; }
+    if(soort === 'ACAD_TABLE'){ doel().push(tabel(g)); return; }
+    d.overgeslagen[soort] = (d.overgeslagen[soort] || 0) + 1;
+  };
+  while(i + 1 < N){
+    const [c, v] = lees();
+    if(c !== '0') continue;
+    if(v === 'SECTION'){
+      const g = groepen(); sectie = eerste(g, '2') || '';
+      if(sectie === 'HEADER'){
+        const k = g.findIndex(p => p[1] === '$ACADVER'); if(k >= 0 && g[k + 1]) d.versie = g[k + 1][1];
+        const u = g.findIndex(p => p[1] === '$INSUNITS'); if(u >= 0 && g[u + 1]) d.eenheden = Number(g[u + 1][1]);
+      }
+      continue;
+    }
+    if(v === 'ENDSEC'){ sectie = ''; blok = null; lopend = null; groepen(); continue; }
+    if(v === 'EOF') break;
+    const g = groepen();
+    if(sectie === 'TABLES'){ if(v === 'LAYER'){ const n = eerste(g, '2'); if(n) d.lagen.push(n); } continue; }
+    if(sectie === 'BLOCKS'){
+      if(v === 'BLOCK'){ blok = {naam:eerste(g, '2') || '', x:getal(g, '10', 0), y:getal(g, '20', 0), entiteiten:[]}; d.blokken[blok.naam] = blok; lopend = null; continue; }
+      if(v === 'ENDBLK'){ blok = null; lopend = null; continue; }
+      if(blok) entiteit(v, g);
+      continue;
+    }
+    if(sectie === 'ENTITIES') entiteit(v, g);
+  }
+  d.entiteiten = dxfBlokkenUitzetten(d.entiteiten, d.blokken, 0);
+  return d;
+}
+/* Een INSERT (een blok op een plek) wordt zijn entiteiten, verschoven, geschaald en
+   gedraaid; hoogstens vier blokken diep. */
+function dxfBlokkenUitzetten(entiteiten, blokken, diep){
+  const uit = [];
+  entiteiten.forEach(e => {
+    if(e.soort !== 'blok'){ uit.push(e); return; }
+    const b = blokken[e.naam]; if(!b || diep >= 4) return;
+    const c = Math.cos(e.hoek * Math.PI / 180), s = Math.sin(e.hoek * Math.PI / 180);
+    const zet = p => { const x = (p[0] - b.x) * e.sx, y = (p[1] - b.y) * e.sy; return [e.x + x * c - y * s, e.y + x * s + y * c]; };
+    dxfBlokkenUitzetten(b.entiteiten, blokken, diep + 1).forEach(k => {
+      const n = Object.assign({}, k, {laag:k.laag === '0' ? e.laag : k.laag});
+      if(k.soort === 'lijn') n.punten = k.punten.map(zet);
+      else { const p = zet([k.x, k.y]); n.x = p[0]; n.y = p[1]; if(k.soort === 'cirkel') n.r = k.r * Math.abs(e.sx); if(k.soort === 'tekst'){ n.h = k.h * Math.abs(e.sy); n.hoek = (k.hoek || 0) + e.hoek; } }
+      uit.push(n);
+    });
+  });
+  return uit;
+}
+/* Losse lijnstukken aan elkaar rijgen op gedeelde eindpunten: de omtrek van een module
+   (24 stukken) wordt één gesloten figuur, de wanden worden ketens, een contour van de
+   ruimte sluit. Een polyline die al gesloten is, blijft zoals hij is. */
+function dxfKetens(lijnen){
+  const ketens = [], open = [];
+  /* DIALux tekent een stuk twee of drie keer (de omtrek van een module, de wanden):
+     eenzelfde stuk telt één keer, anders werd elke figuur drie figuren */
+  const gezien = new Set();
+  const pk = p => Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10);
+  lijnen.forEach(l => {
+    const p = l.punten.filter((q, k) => !k || Math.hypot(q[0] - l.punten[k - 1][0], q[1] - l.punten[k - 1][1]) > 1e-6);
+    if(p.length < 2) return;
+    const ks = p.map(pk), heen = ks.join(';'), terug = ks.slice().reverse().join(';'), sleutel = (l.gesloten ? 'g' : 'o') + (heen < terug ? heen : terug);
+    if(gezien.has(sleutel)) return; gezien.add(sleutel);
+    if(l.gesloten && p.length >= 3) ketens.push({punten:p, gesloten:true}); else open.push(p);
+  });
+  /* eindpunten die (bijna) samenvallen: in hokjes van DXF_PUNT, en de buurhokjes
+     meegezocht, zodat twee punten op weerskanten van een hokgrens elkaar ook vinden */
+  const hok = p => [Math.round(p[0] / DXF_PUNT), Math.round(p[1] / DXF_PUNT)];
+  const bijPunt = new Map();
+  open.forEach((p, id) => { [[0, p[0]], [1, p[p.length - 1]]].forEach(([eind, q]) => { const h = hok(q), s = h[0] + ',' + h[1]; if(!bijPunt.has(s)) bijPunt.set(s, []); bijPunt.get(s).push({id, eind, q}); }); });
+  const buren = p => { const h = hok(p), uit = []; for(let dx = -1; dx <= 1; dx++) for(let dy = -1; dy <= 1; dy++){ const b = bijPunt.get((h[0] + dx) + ',' + (h[1] + dy)); if(b) uit.push(...b); } return uit; };
+  const gebruikt = new Array(open.length).fill(false);
+  const zelfde = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= DXF_PUNT;
+  for(let id = 0; id < open.length; id++){
+    if(gebruikt[id]) continue;
+    gebruikt[id] = true;
+    let keten = open[id].slice(), gesloten = false;
+    for(const kant of [1, 0]){
+      for(;;){
+        if(keten.length >= 4 && zelfde(keten[0], keten[keten.length - 1])){ keten.pop(); gesloten = true; break; }
+        const p = kant ? keten[keten.length - 1] : keten[0];
+        const kand = buren(p).filter(k => !gebruikt[k.id] && zelfde(k.q, p));
+        if(!kand.length) break;
+        const k = kand[0]; gebruikt[k.id] = true;
+        let stuk = open[k.id].slice(); if(k.eind === 1) stuk.reverse();
+        stuk = stuk.slice(1);
+        keten = kant ? keten.concat(stuk) : stuk.reverse().concat(keten);
+      }
+      if(gesloten) break;
+    }
+    ketens.push({punten:keten, gesloten});
+  }
+  return ketens;
+}
+/* De omhullende en de oppervlakte (schoenveter) en het zwaartepunt van een keten. */
+function dxfFiguur(k){
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, opp = 0, cx = 0, cy = 0;
+  const p = k.punten, n = p.length;
+  p.forEach(q => { if(q[0] < x0) x0 = q[0]; if(q[0] > x1) x1 = q[0]; if(q[1] < y0) y0 = q[1]; if(q[1] > y1) y1 = q[1]; });
+  if(k.gesloten && n >= 3){
+    for(let i = 0; i < n; i++){ const a = p[i], b = p[(i + 1) % n], kr = a[0] * b[1] - b[0] * a[1]; opp += kr; cx += (a[0] + b[0]) * kr; cy += (a[1] + b[1]) * kr; }
+    opp /= 2;
+    if(Math.abs(opp) > 1e-9){ cx /= 6 * opp; cy /= 6 * opp; } else { cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; }
+  } else { cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; }
+  return {punten:p, gesloten:k.gesloten, x0, y0, x1, y1, w:x1 - x0, h:y1 - y0, opp:Math.abs(opp), cx, cy};
+}
+/* Ligt een punt in een veelhoek (even-oneven). */
+function dxfBinnen(p, punten){
+  let binnen = false;
+  for(let i = 0, j = punten.length - 1; i < punten.length; j = i++){
+    const a = punten[i], b = punten[j];
+    if((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) binnen = !binnen;
+  }
+  return binnen;
+}
+/* De armaturenlijst uit de tabel van DIALux (DLX_LUMKEY): per index het artikelnummer,
+   de naam en het aantal. De kolommen op hun kopregel gevonden, in het Nederlands,
+   Engels of Duits; zonder zo'n tabel een lege lijst. */
+function dxfArmaturenlijst(d){
+  const kolom = (rij, re) => rij.findIndex(c => re.test(c));
+  for(const t of d.entiteiten.filter(e => e.soort === 'tabel')){
+    const k = t.rijen.findIndex(r => kolom(r, /artikel\s*-?\s*(nummer|nr|code)|article\s*(no|number|code)|bestell?\s*-?\s*(nummer|nr)|order\s*(no|number)/i) >= 0);
+    if(k < 0) continue;
+    const kop = t.rijen[k];
+    const ci = kolom(kop, /^(index|#|nr\.?|no\.?|pos\.?)$/i), ca = kolom(kop, /artikel\s*-?\s*(nummer|nr|code)|article\s*(no|number|code)|bestell?\s*-?\s*(nummer|nr)|order\s*(no|number)/i);
+    const cn = kolom(kop, /naam|name|bezeichnung|omschrijving|description/i), cf = kolom(kop, /fabrikant|manufacturer|hersteller/i), cq = kolom(kop, /aantal|qty|quantity|anzahl|stuks|pcs/i);
+    const uit = [];
+    t.rijen.slice(k + 1).forEach(r => {
+      const index = ci >= 0 ? r[ci] : '';
+      if(!index && !(ca >= 0 && r[ca])) return;
+      uit.push({index:String(index).trim(), artikel:ca >= 0 ? String(r[ca]).trim().toUpperCase() : '', naam:cn >= 0 ? r[cn] : '', fabrikant:cf >= 0 ? r[cf] : '', aantal:cq >= 0 ? Number(String(r[cq]).replace(',', '.')) || 0 : 0});
+    });
+    if(uit.length) return uit;
+  }
+  return [];
+}
+/* Uit de entiteiten van de DXF: de rijen armaturen (de lichtlijnen), per rij de
+   modules, de Maximus in de tussenruimtes, het label, de wanden loodrecht erop, de
+   ruimte (de gesloten contour met haar naam) en de sensoren uit de cirkels — in
+   dezelfde vorm als werktekeningOntleden() die van een PDF maakt (lijnen met symbolen
+   en labels, vlakken, overig, vak, aantallen), met daarbij per lijn wat de DXF meer
+   weet (lijn.rij) en in tek.dxf de tabel, de ruimtes en de tellingen. */
+function dxfOntleden(d){
+  const ent = d.entiteiten;
+  const perLaag = {};
+  ent.forEach(e => { (perLaag[e.laag] = perLaag[e.laag] || []).push(e); });
+  const lagen = Object.keys(perLaag);
+  const laagMet = re => lagen.filter(l => re.test(l));
+  const lijnenOp = l => (perLaag[l] || []).filter(e => e.soort === 'lijn');
+  const tekstenOp = l => (perLaag[l] || []).filter(e => e.soort === 'tekst');
+  const tabel = dxfArmaturenlijst(d);
+  /* 1. de armaturen: per laag DLX_LUM n de gesloten figuren, de buitenste per armatuur
+        (de binnenlijn van een module ligt in de buitenlijn), met het indexnummer uit
+        DLX_LUMKEY_IDX in of bij de figuur, anders het nummer van de laag */
+  const idxTeksten = [].concat(...laagMet(/^DLX_LUMKEY_IDX$/i).map(tekstenOp));
+  const armaturen = [];
+  laagMet(/^DLX_LUM\b/i).filter(l => !/IDX|KEY/i.test(l)).forEach(laag => {
+    const figs = dxfKetens(lijnenOp(laag)).filter(k => k.gesloten).map(dxfFiguur).filter(f => f.w > 10 || f.h > 10);
+    const buiten = figs.filter(f => !figs.some(g => g !== f && g.x0 <= f.x0 + 5 && g.y0 <= f.y0 + 5 && g.x1 >= f.x1 - 5 && g.y1 >= f.y1 - 5 && (g.w > f.w + 5 || g.h > f.h + 5)));
+    const laagIdx = (/(\d+)\s*$/.exec(laag) || [])[1] || '';
+    buiten.forEach(f => {
+      /* DIALux zet het indexnummer op een hoek van de figuur; de hoek het dichtst bij de
+         tekst wint, want het nummer van een Maximus in de tussenruimte ligt ook binnen de
+         omtrek van de module ernaast */
+      let beste = null;
+      idxTeksten.forEach(t => {
+        const a = Math.min(...[[f.x0, f.y0], [f.x1, f.y0], [f.x0, f.y1], [f.x1, f.y1]].map(h => Math.hypot(h[0] - t.x, h[1] - t.y)));
+        if(a <= 2 * (t.h || 100) && (!beste || a < beste.a)) beste = {t, a};
+      });
+      const index = beste ? beste.t.tekst : laagIdx;
+      const rij = tabel.find(r => r.index === index) || null;
+      const lang = Math.max(f.w, f.h);
+      const code = rij ? rij.artikel : '';
+      const velden = moduleVelden(code);
+      const module = !!(velden || (artikel(code) && (DATA.modules || []).some(m => m.code === code)) || (!code && Math.abs(lang - UNIT) <= 0.1 * UNIT) || (!rij && Math.abs(lang - UNIT) <= 0.1 * UNIT));
+      armaturen.push({laag, index, code, naam:rij ? rij.naam : '', soort:module ? 'module' : 'nood', x0:f.x0, y0:f.y0, x1:f.x1, y1:f.y1, cx:(f.x0 + f.x1) / 2, cy:(f.y0 + f.y1) / 2, w:f.w, h:f.h, hor:f.w >= f.h});
+    });
+  });
+  /* 2. de rijen: modules met dezelfde hoogte (horizontaal) of dezelfde x (verticaal),
+        in de richting van de rij gesorteerd; u loopt langs de rij (naar rechts, of naar
+        beneden), v staat er dwars op */
+  const uv = (hor, x, y) => hor ? [x, y] : [-y, x];
+  const xy = (hor, u, v) => hor ? [u, v] : [v, -u];
+  const rijen = [];
+  [true, false].forEach(hor => {
+    const mods = armaturen.filter(a => a.soort === 'module' && a.hor === hor).map(a => Object.assign({}, a, {u0:hor ? a.x0 : -a.y1, u1:hor ? a.x1 : -a.y0, uc:hor ? a.cx : -a.cy, v:hor ? a.cy : a.cx}));
+    mods.sort((a, b) => a.v - b.v);
+    let groep = [];
+    const sluit = () => { if(groep.length){ groep.sort((a, b) => a.uc - b.uc); rijen.push({hor, v:groep.reduce((s, m) => s + m.v, 0) / groep.length, modules:groep}); } groep = []; };
+    mods.forEach(m => { if(groep.length && Math.abs(m.v - groep[groep.length - 1].v) > DXF_RIJ) sluit(); groep.push(m); });
+    sluit();
+  });
+  /* een rij is één lichtlijn als de modules elkaar niet overlappen; twee rijen op
+     dezelfde hoogte met een gat erin blijven samen één rij, de tussenruimtes zeggen het */
+  rijen.forEach(r => {
+    r.u0 = r.modules[0].u0; r.u1 = r.modules[r.modules.length - 1].u1;
+    r.gaten = r.modules.slice(1).map((m, k) => ({u0:r.modules[k].u1, u1:m.u0, mm:m.u0 - r.modules[k].u1}));
+    const codes = {}; r.modules.forEach(m => { codes[m.code] = (codes[m.code] || 0) + 1; });
+    r.code = Object.keys(codes).sort((a, b) => codes[b] - codes[a])[0] || '';
+    r.codes = Object.keys(codes).filter(Boolean);
+    r.nood = []; r.sensoren = []; r.labels = []; r.wand = {links:null, rechts:null};
+  });
+  /* 3. de Maximus (elk armatuur dat geen module is) in of bij een rij: op zijn plek langs de rij */
+  const los = {symbolen:0, labels:[], armaturen:0};
+  armaturen.filter(a => a.soort === 'nood').forEach(a => {
+    let beste = null;
+    rijen.forEach(r => { const [u, v] = uv(r.hor, a.cx, a.cy); const dv = Math.abs(v - r.v); if(dv <= DXF_RIJ + Math.max(a.w, a.h) / 2 && u >= r.u0 - UNIT && u <= r.u1 + UNIT && (!beste || dv < beste.dv)) beste = {r, u, dv}; });
+    if(beste) beste.r.nood.push({u:beste.u, code:a.code, naam:a.naam}); else los.armaturen++;
+  });
+  /* 4. de wanden (DLX_CONT): de losse stukken, en aan elkaar geregen de ketens; een
+        gesloten keten van minstens een m² is een ruimte */
+  const wandLijnen = [].concat(...laagMet(/^DLX_CONT$/i).map(lijnenOp));
+  const wandStukken = [];
+  wandLijnen.forEach(l => { for(let k = 0; k + 1 < l.punten.length; k++) wandStukken.push([l.punten[k], l.punten[k + 1]]); if(l.gesloten && l.punten.length > 2) wandStukken.push([l.punten[l.punten.length - 1], l.punten[0]]); });
+  const wandKetens = dxfKetens(wandLijnen).map(dxfFiguur);
+  const contouren = wandKetens.filter(k => k.gesloten && k.opp >= DXF_RUIMTE_MIN).sort((a, b) => a.opp - b.opp);
+  /* 5. de berekeningsvlakken (DLX_CALC): de tekst van hun naam staat erin (op het
+        voorbeeld 0,6 tot 7,9 m uit het midden van het vlak, maar altijd binnen de
+        rechthoek), de naam van de ruimte niet */
+  const vlakken0 = dxfKetens([].concat(...laagMet(/^DLX_CALC$/i).map(lijnenOp))).map(dxfFiguur).filter(f => f.gesloten);
+  /* 6. de namen: de tekst van DLX_DESC het dichtst bij het zwaartepunt van de contour
+        (binnen 15% van de wortel van de oppervlakte, minstens 2 m), zonder het vermogen
+        tussen haakjes; een tekst in een berekeningsvlak verliest van een tekst erbuiten,
+        en telt alleen mee als er geen andere is (een werkvlak over de hele ruimte) */
+  const tekstMidden = t => [t.x + tekstBreedte(t.tekst, t.h || 0) / 2, t.y + (t.h || 0) / 2];
+  const namen = [].concat(...laagMet(/^DLX_DESC$/i).map(tekstenOp)).map(t => { const mid = tekstMidden(t); return {t, m:mid, inVlak:vlakken0.some(f => mid[0] >= f.x0 && mid[0] <= f.x1 && mid[1] >= f.y0 && mid[1] <= f.y1)}; });
+  const ruimtes = contouren.map((c, k) => {
+    let beste = null;
+    const grens = Math.max(2000, 0.15 * Math.sqrt(c.opp));
+    const kand = namen.map(n => ({n, a:Math.hypot(n.m[0] - c.cx, n.m[1] - c.cy)})).filter(x => x.a <= grens);
+    const buiten = kand.filter(x => !x.n.inVlak);
+    (buiten.length ? buiten : kand).forEach(x => { if(!beste || x.a < beste.a) beste = x; });
+    const naam = beste ? beste.n.t.tekst.replace(/\s*\([^()]*W\s*\/\s*m[²2]\)\s*$/i, '').trim() : '';
+    return {k, naam, punten:c.punten, opp:c.opp, cx:c.cx, cy:c.cy, afstandNaam:beste ? Math.round(beste.a) : null, rijen:[]};
+  });
+  rijen.forEach(r => {
+    const mid = xy(r.hor, (r.u0 + r.u1) / 2, r.v);
+    const ru = ruimtes.find(x => dxfBinnen(mid, x.punten)) || null;   /* de kleinste contour eerst */
+    r.ruimte = ru ? ru.k : null; if(ru) ru.rijen.push(r);
+  });
+  /* 7. de wand loodrecht op de rij, die de hoogte van de rij kruist: links (boven) de
+        dichtstbijzijnde vóór de eerste module, rechts (onder) na de laatste */
+  rijen.forEach(r => {
+    const kand = [];
+    wandStukken.forEach(([p, q]) => {
+      const a = uv(r.hor, p[0], p[1]), b = uv(r.hor, q[0], q[1]);
+      if(Math.abs(a[0] - b[0]) > DXF_WAND_TOL) return;
+      if(r.v < Math.min(a[1], b[1]) - DXF_WAND_TOL || r.v > Math.max(a[1], b[1]) + DXF_WAND_TOL) return;
+      kand.push((a[0] + b[0]) / 2);
+    });
+    const links = kand.filter(u => u <= r.u0 + 1).sort((a, b) => b - a)[0], rechts = kand.filter(u => u >= r.u1 - 1).sort((a, b) => a - b)[0];
+    r.wand = {links:links != null ? links : null, rechts:rechts != null ? rechts : null};
+  });
+  /* 8. de sensoren: elke cirkel op DLX_AUX (een veelhoek met alle hoekpunten even ver
+        van het midden, of een CIRCLE) hoort bij de rij met de dichtstbijzijnde hoogte */
+  const auxLagen = laagMet(/^DLX_AUX$/i);
+  const cirkels = [];
+  dxfKetens([].concat(...auxLagen.map(lijnenOp))).filter(k => k.gesloten && k.punten.length >= 12).forEach(k => {
+    const cx = k.punten.reduce((s, p) => s + p[0], 0) / k.punten.length, cy = k.punten.reduce((s, p) => s + p[1], 0) / k.punten.length;
+    const rr = k.punten.map(p => Math.hypot(p[0] - cx, p[1] - cy)), rm = rr.reduce((s, x) => s + x, 0) / rr.length;
+    if(rm > 0 && rr.every(x => Math.abs(x - rm) <= 0.03 * rm)) cirkels.push({x:cx, y:cy, r:rm});
+  });
+  [].concat(...auxLagen.map(l => (perLaag[l] || []).filter(e => e.soort === 'cirkel'))).forEach(c => cirkels.push({x:c.x, y:c.y, r:c.r}));
+  cirkels.forEach(c => {
+    let beste = null;
+    rijen.forEach(r => { const [u, v] = uv(r.hor, c.x, c.y); const dv = Math.abs(v - r.v); if(dv <= DXF_SENSOR_NAAST && u >= r.u0 - UNIT && u <= r.u1 + UNIT && (!beste || dv < beste.dv)) beste = {r, u, dv}; });
+    if(beste) beste.r.sensoren.push({u:beste.u, naast:Math.round(beste.dv), straal:Math.round(c.r)}); else los.symbolen++;
+  });
+  rijen.forEach(r => { r.nood.sort((a, b) => a.u - b.u); r.sensoren.sort((a, b) => a.u - b.u); });
+  /* 9. de lijnen in de vorm van de PDF-lezer: van wand tot wand (zonder wand: vanaf de
+        eerste module, met de afstand van de andere kant of de voorkeursmarge), de
+        modules en de sensoren als symbolen op hun afstand vanaf het begin */
+  const lijnen = rijen.map(r => {
+    const mL = r.wand.links != null ? r.u0 - r.wand.links : null, mR = r.wand.rechts != null ? r.wand.rechts - r.u1 : null;
+    const uA = r.wand.links != null ? r.wand.links : r.u0 - (mR != null ? mR : MARGE_LIEFST);
+    const uB = r.wand.rechts != null ? r.wand.rechts : r.u1 + (mL != null ? mL : MARGE_LIEFST);
+    const a = xy(r.hor, uA, r.v), b = xy(r.hor, uB, r.v);
+    const len = uB - uA;
+    const l = {x1:a[0], y1:a[1], x2:b[0], y2:b[1], len, ux:(b[0] - a[0]) / len, uy:(b[1] - a[1]) / len, n:1, lengteMm:Math.round(len), symbolen:[], labels:[], verlengde:false, rij:r};
+    r.modules.forEach(m => { const p = xy(r.hor, m.uc, r.v); l.symbolen.push({t:m.uc - uA, soort:'module', lang:m.u1 - m.u0, x:p[0], y:p[1]}); });
+    r.sensoren.forEach(s => { const p = xy(r.hor, s.u, r.v); l.symbolen.push({t:s.u - uA, soort:'sensor', lang:0, x:p[0], y:p[1]}); });
+    l.symbolen.sort((x, y) => x.t - y.t);
+    r.begin = uA; r.marge = {links:mL, rechts:mR};
+    return l;
+  });
+  /* 10. de labels L1, L2, …: bij de lijn het dichtst bij de tekst */
+  const labels = [];
+  ent.filter(e => e.soort === 'tekst' && !/^DLX_(DESC|LUMKEY|RESKEY)/i.test(e.laag)).forEach(t => {
+    const m = WT_LABEL.exec(t.tekst); if(!m) return;
+    const mid = tekstMidden(t);
+    const lb = {tekst:'L' + Number(m[1]), nummer:Number(m[1]), x:Math.round(mid[0]), y:Math.round(mid[1])};
+    labels.push(lb);
+    let beste = null;
+    lijnen.forEach(l => { const a = afstandTotLijn(l, mid[0], mid[1]); if(a.d <= Math.max(DXF_LABEL_AFSTAND, 4 * (t.h || 0)) && (!beste || a.d < beste.a.d)) beste = {l, a}; });
+    if(beste) beste.l.labels.push(Object.assign(lb, {eind:0, t:Math.round(Math.max(0, Math.min(beste.l.len, beste.a.t)))}));
+    else los.labels.push(lb.tekst);
+  });
+  lijnen.forEach(l => { l.labels.sort((a, b) => a.nummer - b.nummer); l.rij.labels = l.labels.map(x => x.nummer); });
+  /* de volgorde: op het nummer; zonder nummer van boven naar beneden en van links naar rechts, achteraan */
+  const plek = l => l.rij.hor ? [-l.rij.v, l.rij.begin] : [l.rij.v, l.rij.begin];
+  lijnen.sort((a, b) => {
+    const na = a.labels[0] ? a.labels[0].nummer : null, nb = b.labels[0] ? b.labels[0].nummer : null;
+    if(na != null && nb != null) return na - nb;
+    if(na != null) return -1; if(nb != null) return 1;
+    const pa = plek(a), pb = plek(b); return pa[0] - pb[0] || pa[1] - pb[1];
+  });
+  /* 11. het overzicht: de ruimtes als vlakken, de andere wandketens als overige lijntjes */
+  const rond = p => [Math.round(p[0]), Math.round(p[1])];
+  const vlakken = contouren.map(c => c.punten.map(rond));
+  const overig = wandKetens.filter(k => !(k.gesloten && k.opp >= DXF_RUIMTE_MIN)).map(k => k.punten.concat(k.gesloten ? [k.punten[0]] : []).map(rond));
+  let vak = null;
+  const neem = p => { if(!vak) vak = {x0:p[0], y0:p[1], x1:p[0], y1:p[1]}; else { if(p[0] < vak.x0) vak.x0 = p[0]; if(p[0] > vak.x1) vak.x1 = p[0]; if(p[1] < vak.y0) vak.y0 = p[1]; if(p[1] > vak.y1) vak.y1 = p[1]; } };
+  lijnen.forEach(l => { neem([l.x1, l.y1]); neem([l.x2, l.y2]); });
+  vlakken.forEach(v => v.forEach(neem)); overig.forEach(s => s.forEach(neem)); labels.forEach(lb => neem([lb.x, lb.y]));
+  if(!vak) vak = {x0:0, y0:0, x1:100, y1:100};
+  lijnen.forEach(l => { ['x1', 'y1', 'x2', 'y2', 'len'].forEach(k => { l[k] = Math.round(l[k] * 10) / 10; }); l.symbolen.forEach(s => { s.t = Math.round(s.t); s.lang = Math.round(s.lang); s.x = Math.round(s.x); s.y = Math.round(s.y); }); });
+  const aantallen = {lijnen:lijnen.length, labels:labels.length, modules:armaturen.filter(a => a.soort === 'module').length, sensoren:cirkels.length - los.symbolen, nood:rijen.reduce((s, r) => s + r.nood.length, 0), ruimtes:ruimtes.length};
+  return {lijnen, vlakken, overig, overigWeg:0, labels, los, vak, aantallen,
+          dxf:{tabel, ruimtes:ruimtes.map(x => ({k:x.k, naam:x.naam, opp:Math.round(x.opp / 1e6), cx:Math.round(x.cx), cy:Math.round(x.cy), afstandNaam:x.afstandNaam, rijen:x.rijen.length})), lagen:d.lagen, versie:d.versie, aux:auxLagen.length > 0, armaturenLos:los.armaturen, rijenZonderRuimte:rijen.filter(r => r.ruimte == null).length}};
+}
+
 /* Eén getekende lijn tegen een lijn van het project: de schaal op de steek van de
    armaturen (de tool weet waar de modules liggen, de tekening waar ze getekend zijn),
    daarmee de getekende lengte in mm, en elke getekende sensor naar de blindplaat waar
@@ -1655,6 +2040,8 @@ function plaatsingUitLijn(lijn, ob, dl){
     } else uit.verschillen.push('de armaturen staan op de tekening anders verdeeld dan in de lijn');
   }
   if(uit.schaal) uit.lengteMm = Math.round(dl.len * uit.schaal);
+  /* een DXF heeft maten: de getekende lengte is de lijn muur tot muur, niet de steek */
+  if(dl.lengteMm != null) uit.lengteMm = Math.round(dl.lengteMm);
   const huidige = lijnSensorPlekken(lijn, ob).length;
   /* meer sensoren getekend dan de lijn heeft (een lijn met de hand gemaakt, of een lijst
      zonder sensoren): de tool vult aan met de standaardsensor (10-12-2026); minder
@@ -1762,13 +2149,16 @@ function werktekeningKoppelen(tek, lijnen, ruimtes){
    vraagt, de sensoren verplaatsen, per lijn vastleggen wat de tekening zei
    (lijn.werktekening) en de tekening zelf bewaren met per label de lijn waar hij bij
    hoort (P.werktekening). Geeft het verslag terug. */
-function werktekeningToepassen(P, tek, naam){
+function werktekeningToepassen(P, tek, naam, opties){
+  opties = opties || {};
   const kop = werktekeningKoppelen(tek, P.lijnen, P.ruimtes);
   const verslag = [], labelLijn = {};
   const toepassen = (lijn, g, labels) => {
     const pl = g.plaatsing;
     const noodWeg = [], erbijSoorten = [];
-    if(pl.sensorIdx){
+    /* stil (de lijnen komen net uit deze DXF): de sensoren en de nood staan al waar de
+       tekening ze zet, en een Maximus die getekend is blijft op zijn plaat */
+    if(pl.sensorIdx && !opties.stil){
       /* een getekende sensor op de blindplaat waar de lijst de nood had gezet (die plek
          was een gok): de nood schuift naar de dichtstbijzijnde vrije blindplaat, want een
          sensor op een noodplaat telt niet; is er geen vrije plaat, dan blijft alles staan */
@@ -1841,7 +2231,8 @@ function werktekeningToepassen(P, tek, naam){
       if(samen.length) delen.push(samen.join('; '));
       if(ontbreekt.length && doelen.length === 1) delen.push('niet op de tekening: ' + ontbreekt.join(', '));
       const letop = w.verschillen.length || (w.lengteMm && ob.lengteMm > w.lengteMm + 250) || (w.noodVerplaatst && w.noodVerplaatst.length) || w.erbij;
-      verslag.push({soort:letop ? 'letop' : 'goed', tekst:kopTxt + ' (' + w.labels.join(', ') + '): ' + delen.join('; ') + '.'});
+      /* stil: de lijnen komen net uit deze tekening (lijnenUitTekening zei het al per lijn) */
+      if(!opties.stil) verslag.push({soort:letop ? 'letop' : 'goed', tekst:kopTxt + ' (' + w.labels.join(', ') + '): ' + delen.join('; ') + '.'});
     });
   });
   kop.zonderNummer.forEach(z => {
@@ -1859,12 +2250,197 @@ function werktekeningToepassen(P, tek, naam){
   if(tek.los.labels.length) verslag.push({soort:'letop', tekst:'Labels zonder lijn in de buurt: ' + tek.los.labels.join(', ') + '.'});
   if(tek.los.symbolen) verslag.push({soort:'letop', tekst:mvTekst(tek.los.symbolen, 'symbool ligt', 'symbolen liggen') + ' niet op een lijn.'});
   P.werktekening = {
-    naam:naam || '', vak:tek.vak, aantallen:tek.aantallen, overigWeg:tek.overigWeg || 0, los:tek.los || {symbolen:0, labels:[]},
-    lijnen:tek.lijnen.map(l => ({x1:l.x1, y1:l.y1, x2:l.x2, y2:l.y2, len:l.len, verlengde:!!l.verlengde,
+    naam:naam || '', vak:tek.vak, aantallen:tek.aantallen, overigWeg:tek.overigWeg || 0, los:tek.los || {symbolen:0, labels:[]}, dxf:!!(tek.dxf),
+    lijnen:tek.lijnen.map(l => ({x1:l.x1, y1:l.y1, x2:l.x2, y2:l.y2, len:l.len, lengteMm:l.lengteMm, verlengde:!!l.verlengde,
       labels:l.labels.map(lb => Object.assign({tekst:lb.tekst, nummer:lb.nummer}, labelLijn[lb.nummer] || {})),
       symbolen:l.symbolen.map(s => ({t:s.t, soort:s.soort, lang:s.lang}))})),
     vlakken:tek.vlakken, overig:tek.overig,
   };
+  return verslag;
+}
+/* De plek van een getekend punt (een Maximus, een sensorcirkel) in de opbouw van de
+   lijn van de tool: in welke tussenruimte of op welke module het ligt, en de blindplaat
+   die daarbij hoort. De tekening heeft 1488 mm tussen de modules, de tool 1528: de
+   module k van de tekening is module k van de lijn, de tussenruimte k zijn de
+   blindplaten tussen module k en k+1; een punt op de rand (binnen 5% van een BU) ligt
+   in de tussenruimte. */
+function dxfPlek(rij, ob, u){
+  const rand = 0.05 * UNIT;
+  const modOb = ob.posities.filter(p => p.soort === 'module');
+  const blindTussen = k => modOb[k] && modOb[k + 1] ? ob.posities.filter(p => p.soort === 'blind' && p.i > modOb[k].i && p.i < modOb[k + 1].i).map(p => p.i) : [];
+  const inGat = rij.gaten.findIndex(g => u >= g.u0 - rand && u <= g.u1 + rand);
+  if(inGat >= 0){
+    const g = rij.gaten[inGat], f = Math.max(0, Math.min(1, (u - g.u0) / Math.max(1, g.u1 - g.u0)));
+    const bl = blindTussen(inGat);
+    return {gat:inGat, f, blind:bl.length ? bl[Math.min(bl.length - 1, Math.floor(f * bl.length))] : null, buiten:!modOb[inGat + 1]};
+  }
+  const opMod = rij.modules.findIndex(m => u >= m.u0 && u <= m.u1);
+  if(opMod >= 0){
+    const m = rij.modules[opMod], f = (u - m.u0) / Math.max(1, m.u1 - m.u0);
+    const na = blindTussen(opMod), voor = opMod > 0 ? blindTussen(opMod - 1) : [];
+    /* precies in het midden: de blindplaat ervoor, zoals de PDF-lezer bij een gelijke afstand */
+    const blind = f > 0.5 ? (na.length ? na[0] : voor[voor.length - 1]) : (voor.length ? voor[voor.length - 1] : na[0]);
+    return {module:opMod, f, positie:modOb[opMod] ? modOb[opMod].i : null, blind:blind != null ? blind : null, buiten:!modOb[opMod]};
+  }
+  return {buiten:true, blind:null};
+}
+/* Past de getekende lijn in de lijn van de tool? De tool rekent met blindplaten van
+   1528 mm en de wandmarge; DIALux verdeelt de modules over de lengte (1488 mm ertussen).
+   Eerst het vaste patroon (of zelf vormgeven als de tussenruimtes niet gelijk zijn),
+   dan: evenveel BU als getekend is "past"; minder getekend dan er past wordt zelf
+   vormgeven met de getekende opbouw ("minder"); meer getekend dan er met de marge past
+   gaat met de marge bewust uit als dat lukt ("krap"), anders houdt de lijn wat er past
+   ("teveel"). Geeft de opbouw en de uitkomst terug. */
+function dxfPasMaken(lijn, teken){
+  const zetVrij = () => { lijn.patroon = 'vrij'; lijn.armaturen = teken.armaturen.slice(); lijn.aantalBU = teken.bu; };
+  if(teken.vast){ lijn.patroon = teken.patroon; lijn.armaturen = null; lijn.aantalBU = null; } else zetVrij();
+  lijn.margeNegeren = false;
+  let ob = lijnOpbouw(lijn);
+  const budget = Math.max(0, Math.floor((ob.lengteBeschikbaar - ob.koppen - ob.tussen.length * DOORVOER - 2 * MARGE_WAND) / UNIT + 1e-9));
+  const pastBU = teken.vast ? ob.buTotaal : Math.min(budget, teken.bu);
+  const modulesIn = bu => teken.vast ? Math.floor((bu - teken.modBU) / (teken.modBU + teken.blind) + 1e-9) + 1 : teken.armaturen.filter(a => a + teken.modBU <= bu).length;
+  if(ob.buTotaal === teken.bu && ob.speling >= MARGE_WAND) return {ob, uitkomst:'past', pastBU, pastModules:modulesIn(pastBU)};
+  if(ob.buTotaal > teken.bu){ zetVrij(); ob = lijnOpbouw(lijn); return {ob, uitkomst:'minder', pastBU, pastModules:modulesIn(pastBU)}; }
+  lijn.margeNegeren = true; ob = lijnOpbouw(lijn);
+  if(ob.buTotaal >= teken.bu && ob.speling >= 0){
+    if(ob.buTotaal > teken.bu){ zetVrij(); ob = lijnOpbouw(lijn); }
+    return {ob, uitkomst:'krap', pastBU, pastModules:modulesIn(pastBU)};
+  }
+  lijn.margeNegeren = false;
+  if(!teken.vast) lijn.aantalBU = pastBU;
+  ob = lijnOpbouw(lijn);
+  return {ob, uitkomst:'teveel', pastBU, pastModules:modulesIn(pastBU)};
+}
+/* De lijnen van het project uit de tekening (dxfOntleden): per rij een lijn met de
+   lengte muur tot muur, het nummer van het label, de module uit de tabel, het patroon
+   uit de tussenruimtes, nood op de blindplaten met een Maximus en de sensoren op de
+   blindplaten van de cirkels (de soort zoals de chip "Sensor": één master per
+   schakelgroep, de rest slave); de ruimtes uit de contouren. Vult P en geeft het
+   verslag terug; alles staat daarna als gewone waarde in de lijn. */
+function lijnenUitTekening(P, tek){
+  const verslag = [];
+  const dx = tek.dxf || {tabel:[], ruimtes:[]};
+  const lijst = (a, een, meer) => a.length === 1 ? een + ' ' + a[0] : meer + ' ' + a.slice(0, -1).join(', ') + ' en ' + a[a.length - 1];
+  /* de ruimtes: elke contour met rijen erin, in de volgorde van haar laagste nummer */
+  const ruimteVan = {};
+  const contouren = dx.ruimtes.filter(r => r.rijen > 0).map(r => ({r, laagste:Math.min(...tek.lijnen.filter(l => l.rij.ruimte === r.k).map(l => l.labels[0] ? l.labels[0].nummer : 1e9)), cy:r.cy}));
+  contouren.sort((a, b) => a.laagste - b.laagste || b.cy - a.cy);
+  P.ruimtes = contouren.map(c => { const ru = leegRuimte(c.r.naam); ruimteVan[c.r.k] = ru.id; return ru; });
+  let zonder = null;
+  if(tek.lijnen.some(l => l.rij.ruimte == null)){ zonder = leegRuimte(''); P.ruimtes.push(zonder); }
+  P.lijnen = [];
+  const uit = [];
+  tek.lijnen.forEach(dl => {
+    const r = dl.rij, lijn = leegLijn(), meld = [];
+    lijn.ruimte = r.ruimte != null ? ruimteVan[r.ruimte] : zonder.id;
+    lijn.labels = dl.labels.length ? [dl.labels[0].nummer] : null;
+    /* de module uit de tabel */
+    const code = r.code;
+    const velden = moduleVelden(code);
+    if(velden && artikel(code)) Object.assign(lijn.module, {kelvin:velden.kelvin, bundel:velden.bundel, opaal:velden.opaal, uo:velden.uo, dali:velden.dali, ho:velden.ho, code:''});
+    else if(code && artikel(code)) lijn.module.code = code;
+    else if(code){ lijn.module.code = code; meld.push('module ' + code + ' uit de tekening staat niet in de artikellijst: kies de module (tot dan telt de lijn niet mee)'); }
+    else meld.push('geen artikelnummer bij de modules (geen armaturenlijst in de tekening): de lijn staat op de standaardmodule, kies de juiste');
+    if(r.codes.length > 1) meld.push('meer dan een moduletype in de rij (' + r.codes.join(', ') + '); de tool neemt ' + code);
+    const modBU = velden && velden.uo ? 2 : 1;
+    /* de lengte muur tot muur */
+    lijn.lengte = mTekst(dl.lengteMm);
+    if(r.wand.links == null && r.wand.rechts == null) meld.push('geen wand loodrecht op de lijn gevonden: de lengte is de armatuurlijn plus ' + mTekst(MARGE_LIEFST) + ' m aan beide kanten; vul de echte maat in');
+    else if(r.wand.links == null) meld.push('links geen wand gevonden: daar is de afstand van rechts genomen; vul de echte maat in');
+    else if(r.wand.rechts == null) meld.push('rechts geen wand gevonden: daar is de afstand van links genomen; vul de echte maat in');
+    /* het patroon uit de steek van de modules: de blindplaten per tussenruimte */
+    const steken = r.modules.slice(1).map((m, k) => (m.uc - r.modules[k].uc) / UNIT);
+    const blind = steken.map(s => Math.max(0, Math.round(s) - modBU));
+    const vast = steken.every((s, k) => Math.abs(s - Math.round(s)) <= 0.25) && blind.every(b => b === blind[0]) && (PATRONEN.some(p => p.blind === (blind[0] == null ? 1 : blind[0])));
+    const armaturen = []; let pos = 0;
+    r.modules.forEach((m, k) => { armaturen.push(pos); pos += modBU + (blind[k] == null ? 0 : blind[k]); });
+    const teken = {vast, patroon:vast ? (PATRONEN.find(p => p.blind === (blind[0] == null ? 1 : blind[0])) || PATRONEN[1]).id : 'vrij', blind:blind[0] == null ? 1 : blind[0], modBU, bu:pos, armaturen, modules:r.modules.length};
+    const pas = dxfPasMaken(lijn, teken);
+    const gatMm = r.gaten.length ? Math.round(r.gaten.reduce((s, g) => s + g.mm, 0) / r.gaten.length) : null;
+    const gatTxt = !r.gaten.length ? '' : teken.vast ? ', ' + gatMm + ' mm tussen de modules' : ', tussenruimtes ' + r.gaten.map(g => Math.round(g.mm)).join(', ') + ' mm';
+    const patroonNaam = teken.vast ? (teken.patroon === 'vol' ? 'elke positie een armatuur' : teken.patroon === 'half' ? 'om en om' : 'een armatuur per ' + (teken.blind + 1) + ' posities') : 'ongelijke tussenruimtes (zelf vormgeven)';
+    let opbouwTxt = 'getekend ' + mvTekst(r.modules.length, 'module', 'modules') + ' ' + patroonNaam + ' (' + teken.bu + ' BU' + gatTxt + ')';
+    if(pas.uitkomst === 'minder') opbouwTxt += ' waar er ' + pas.pastBU + ' BU (' + mvTekst(pas.pastModules, 'module', 'modules') + ') passen; de lijn houdt de opbouw van de tekening (zelf vormgeven)';
+    else if(pas.uitkomst === 'krap'){ opbouwTxt += '; met blindplaten van ' + UNIT + ' mm en ' + mTekst(MARGE_WAND) + ' m vrij per kant passen er ' + pas.pastBU + ' BU (' + mvTekst(pas.pastModules, 'module', 'modules') + '). De lijn houdt de ' + teken.bu + ' BU van de tekening met de marge bewust toegestaan: ' + mTekst(pas.ob.speling) + ' m vrij per kant — haal een module weg als dat niet mag'; }
+    else if(pas.uitkomst === 'teveel'){ opbouwTxt += '; met blindplaten van ' + UNIT + ' mm' + (pas.ob.koppen ? ', de koppen van plug & play (2 × ' + mTekst(KOP) + ' m)' : '') + ' en ' + mTekst(MARGE_WAND) + ' m vrij per kant passen er ' + pas.pastBU + ' BU (' + mvTekst(pas.pastModules, 'module', 'modules') + '), ook zonder marge niet ' + teken.bu + '. De lijn staat op ' + pas.ob.buTotaal + ' BU' + (pas.ob.koppen ? ' — kies zelfbouw (geen koppen)' : '') + ' of maak de lijn korter als het er ' + teken.bu + ' moeten zijn'; }
+    uit.push({lijn, dl, r, pas, teken, meld, opbouwTxt, letop:pas.uitkomst !== 'past'});
+    P.lijnen.push(lijn);
+  });
+  /* nood en sensoren, nu alle lijnen er zijn (de schakelgroep van een sensor is de lijn,
+     of de ruimte als die samen geschakeld is) */
+  uit.forEach(x => {
+    const {lijn, r, meld} = x;
+    let ob = x.pas.ob;
+    const posTxt = i => String(i + 1);
+    const noodTxt = [], noodMeld = [];
+    /* een Maximus hoort op een blindplaat (de gebruiker, 10-12-2026: "de blokjes zijn
+       altijd blindplaten met Maximus"); getekend over een module gaat hij naar de
+       dichtstbijzijnde blindplaat, met een melding */
+    r.nood.forEach(nd => {
+      const p = dxfPlek(r, ob, nd.u);
+      if(p.buiten || p.blind == null){ noodMeld.push('een Maximus op ' + mTekst(nd.u - r.u0) + ' m van de eerste module valt buiten de lijn'); return; }
+      if(!lijn.nood.includes(p.blind)) lijn.nood.push(p.blind);
+      noodTxt.push(posTxt(p.blind));
+      if(p.gat == null) noodMeld.push('Maximus van de tekening op blindplaat ' + posTxt(p.blind) + ' gezet (stond op een module)');
+    });
+    lijn.nood.sort((a, b) => a - b);
+    ob = lijnOpbouw(lijn);
+    const sensorTxt = [], sensMeld = [];
+    const idx = [];
+    const vrijePlaat = bij => ob.posities.filter(p => p.soort === 'blind' && !p.nood && !idx.includes(p.i)).sort((a, b) => Math.abs(a.i - bij) - Math.abs(b.i - bij) || a.i - b.i).map(p => p.i)[0];
+    r.sensoren.forEach(s => {
+      const p = dxfPlek(r, ob, s.u);
+      if(p.buiten || p.blind == null){ sensMeld.push('een sensor op ' + mTekst(s.u - r.u0) + ' m van de eerste module valt buiten de lijn'); return; }
+      let i = p.blind;
+      const opModule = p.gat == null;
+      const bezet = ob.posities[i] && (ob.posities[i].nood || idx.includes(i));
+      if(bezet){ const v = vrijePlaat(i); if(v == null){ sensMeld.push('geen vrije blindplaat voor de sensor op positie ' + posTxt(i)); return; } sensMeld.push('sensor van de tekening op blindplaat ' + posTxt(v) + ' gezet (blindplaat ' + posTxt(i) + ' heeft ' + (ob.posities[i].nood ? 'nood' : 'al een sensor') + ')'); i = v; }
+      else if(opModule) sensMeld.push('sensor van de tekening op blindplaat ' + posTxt(i) + ' gezet (stond op een module)');
+      idx.push(i);
+    });
+    idx.sort((a, b) => a - b);
+    if(idx.length){
+      lijn.sensoren = sensorenOpPlekken(lijn, idx, ob, idx.length, P.lijnen, P.ruimtes);
+      idx.forEach(i => { const s = sensor(lijn.sensoren[i]); sensorTxt.push(posTxt(i) + (s ? ' ' + s.naam : '')); });
+    }
+    x.noodTxt = noodTxt; x.sensorTxt = sensorTxt; meld.push(...noodMeld, ...sensMeld);
+  });
+  /* het verslag */
+  const nummers = lijnNummers(P.lijnen, P.ruimtes);
+  /* een rij zonder nummer op de tekening krijgt het nummer van de tool als label, zodat
+     de tekening aan haar koppelt (en het nummer in het overzicht bij haar staat) */
+  uit.forEach(x => {
+    if(x.lijn.labels || !nummers[x.lijn.id]) return;
+    const nr = nummers[x.lijn.id].van;
+    x.lijn.labels = [nr];
+    x.dl.labels.push({tekst:'L' + nr, nummer:nr, x:Math.round(x.dl.x1), y:Math.round(x.dl.y1), eind:0, t:0, afgeleid:true});
+  });
+  const ruimteTxt = lijn => { const ri = P.ruimtes.findIndex(r => r.id === lijn.ruimte); return ri >= 0 ? ' (' + ruimteNaam(P.ruimtes[ri], ri) + ')' : ''; };
+  const codes = [...new Set(uit.map(x => x.r.code).filter(Boolean))];
+  verslag.push({soort:'goed', tekst:'Tekening' + (dx.versie ? ' (' + (dx.versie === 'AC1032' ? 'DXF, AutoCAD 2018' : 'DXF ' + dx.versie) + ')' : '') + ': ' + mvTekst(tek.lijnen.length, 'lijn', 'lijnen') + ' met ' + mvTekst(tek.aantallen.labels, 'nummer', 'nummers') + ', ' + mvTekst(tek.aantallen.modules, 'module', 'modules') + (codes.length ? ' ' + codes.join(', ') : '') + ', ' + mvTekst(tek.aantallen.nood || 0, 'Maximus', 'Maximus') + ', ' + mvTekst(tek.aantallen.sensoren || 0, 'sensor', 'sensoren') + ' en ' + mvTekst(P.ruimtes.length, 'ruimte', 'ruimtes') + (P.ruimtes.length ? ' (' + P.ruimtes.map((r, i) => ruimteNaam(r, i)).join(', ') + ')' : '') + '.'});
+  if(zonder) verslag.push({soort:'letop', tekst:mvTekst(tek.lijnen.filter(l => l.rij.ruimte == null).length, 'lijn ligt', 'lijnen liggen') + ' niet in een gesloten contour van de tekening: ' + (P.ruimtes.length > 1 ? 'in de laatste ruimte gezet' : 'alles in één ruimte') + ', te verdelen met het veld Ruimte.'});
+  if(!dx.aux) verslag.push({soort:'letop', tekst:'Geen sensoren in de tekening (geen laag DLX_AUX met het bereik van de sensoren): sleep de chip "Sensor" op de blindplaten; met "Zelfde lijnen erbij" in één keer voor de gelijke lijnen van een ruimte.'});
+  const zonderNr = tek.lijnen.filter(l => l.labels.every(x => x.afgeleid)).length;
+  if(zonderNr) verslag.push({soort:'letop', tekst:mvTekst(zonderNr, 'lijn heeft', 'lijnen hebben') + ' geen nummer (L1, L2, …) op de tekening: genummerd in de volgorde van boven naar beneden, achter de genummerde lijnen.'});
+  const maximus = [...new Set(uit.flatMap(x => x.r.nood.map(n => n.code)).filter(Boolean))];
+  if(maximus.length) verslag.push({soort:'goed', tekst:'De Maximus in de tekening is ' + maximus.join(', ') + '; de tool rekent hem als de blindplaat met Maximus (' + NOOD_BLINDPLAAT + '), zoals de lijst.'});
+  if(dx.armaturenLos) verslag.push({soort:'letop', tekst:mvTekst(dx.armaturenLos, 'armatuur ligt', 'armaturen liggen') + ' niet op een lijn (geen module) en ' + (dx.armaturenLos === 1 ? 'telt' : 'tellen') + ' niet mee.'});
+  if(tek.los.symbolen) verslag.push({soort:'letop', tekst:mvTekst(tek.los.symbolen, 'sensorcirkel ligt', 'sensorcirkels liggen') + ' niet bij een lijn.'});
+  if(tek.los.labels.length) verslag.push({soort:'letop', tekst:'Nummers zonder lijn in de buurt: ' + tek.los.labels.join(', ') + '.'});
+  uit.forEach(x => {
+    const {lijn, dl, r, meld} = x;
+    const delen = [];
+    const mL = r.marge.links, mR = r.marge.rechts;
+    delen.push(mTekst(dl.lengteMm) + ' m muur tot muur' + (mL != null || mR != null ? ' (eerste module ' + (mL != null ? mTekst(mL) + ' m' : '?') + ' van de wand, laatste ' + (mR != null ? mTekst(mR) + ' m' : '?') + ')' : ''));
+    delen.push(x.opbouwTxt);
+    if(x.noodTxt.length) delen.push('nood op positie ' + x.noodTxt.join(', '));
+    if(x.sensorTxt.length) delen.push((x.sensorTxt.length === 1 ? 'sensor op positie ' : 'sensoren op positie ') + x.sensorTxt.join(', '));
+    const punten = meld.filter(Boolean);
+    const letop = punten.length || x.letop;
+    verslag.push({soort:letop ? 'letop' : 'goed', tekst:nummerTekst(nummers[lijn.id]) + ruimteTxt(lijn) + (dl.labels.length ? ', ' + dl.labels.map(l => l.tekst).join('/') : '') + ': ' + delen.join('; ') + (punten.length ? '. Let op: ' + punten.join('; ') : '') + '.'});
+  });
+  verslag.push({soort:'letop', tekst:'Wat de tekening niet zegt: montage, aansluiting (nu plug & play), blindplaat (kunststof) en de sensorsoort. Kies ze één keer voor alle lijnen samen: klik de lijnen aan in het overzicht en bewerk ze in de lijneditor.'});
+  if(!P.lijnen.some(l => l.id === P.actief)) P.actief = P.lijnen.length ? P.lijnen[0].id : null;
   return verslag;
 }
 /* Een lijn spiegelen: de invoer aan het andere eind. Elke positie i wordt n-1-i, een
@@ -3312,6 +3888,9 @@ function neemMaterialenOver(uit){
    pagina, werktekeningOntleden() de lijnen, symbolen en labels, werktekeningToepassen()
    zet het in het project. Het verslag en het overzicht komen boven de ruimtes. */
 async function laadWerktekening(bytes, naam){
+  const soort = tekeningSoort(bytes, naam);
+  if(soort === 'dwg'){ Melding.fout(DWG_TEKST); return; }
+  if(soort === 'dxf'){ laadDxf(bytes, naam); return; }
   const tek = await werktekeningLezen(bytes);
   const ont = werktekeningOntleden(tek);
   if(!ont.lijnen.length){ Melding.fout('Geen lichtlijnen (rode lijnen) gevonden op de eerste pagina van ' + naam + '.'); return; }
@@ -3321,14 +3900,49 @@ async function laadWerktekening(bytes, naam){
   ververs(); tekenAlles();
   Melding.goed(mvTekst(ont.aantallen.labels, 'nummer', 'nummers') + ' van de werktekening gelezen; het verslag en het overzicht staan boven de ruimtes.');
 }
-function toonTekeningVerslag(verslag, paginas){
+/* Wat voor tekening het is, aan de naam en de eerste bytes: een PDF begint met %PDF, een
+   DXF is tekst met groepscodes (0 / SECTION), een DWG is binair en begint met AC10xx. */
+const DWG_TEKST = 'Exporteer de tekening uit DIALux als DXF; een DWG kan de tool niet lezen.';
+function tekeningSoort(bytes, naam){
+  let kop = ''; for(let i = 0; i < Math.min(64, bytes.length); i++) kop += String.fromCharCode(bytes[i]);
+  const ext = (/\.([a-z0-9]+)$/i.exec(String(naam || '')) || ['', ''])[1].toLowerCase();
+  if(/^AC1\d/.test(kop) && !/SECTION/.test(kop)) return 'dwg';
+  if(kop.indexOf('%PDF') >= 0) return 'pdf';
+  if(/^\s*0\s*\r?\n\s*SECTION/.test(kop) || /^\s*999/.test(kop)) return 'dxf';
+  if(ext === 'dwg') return 'dwg';
+  if(ext === 'dxf') return 'dxf';
+  return 'pdf';
+}
+/* De DXF uit DIALux: zonder lijnen in het project maakt de tool de lijnen eruit
+   (lijnenUitTekening) en koppelt de tekening er meteen aan; met lijnen koppelt ze op
+   de nummers, zoals de PDF. */
+function laadDxf(bytes, naam){
+  let tekst;
+  try{ tekst = new TextDecoder('utf-8', {fatal:true}).decode(bytes); }
+  catch(e){ tekst = new TextDecoder('windows-1252').decode(bytes); }
+  const d = dxfLezen(tekst);
+  const ont = dxfOntleden(d);
+  if(!ont.lijnen.length){ Melding.fout('Geen rijen armaturen gevonden in ' + naam + ' (lagen DLX_LUM …): is dit de DXF-export van DIALux?' + (d.lagen.length ? ' Lagen: ' + d.lagen.slice(0, 12).join(', ') + (d.lagen.length > 12 ? ', …' : '') + '.' : '')); return; }
+  const nieuw = lijnenLeeg();
+  let verslag = [];
+  if(nieuw){ verslag = lijnenUitTekening(P, ont); verbergVerslagen(); }
+  else verslag.push({soort:'letop', tekst:'Het project heeft al lijnen: de tekening is eraan gekoppeld op de nummers. Wil je de lijnen uit de tekening laten maken, wis dan eerst alles en lees de DXF opnieuw in.'});
+  verslag = verslag.concat(werktekeningToepassen(P, ont, naam, {stil:nieuw}));
+  toonTekeningVerslag(verslag, 1, true);
+  if(!P.lijnen.some(l => l.id === P.actief)) P.actief = P.lijnen.length ? P.lijnen[0].id : null;
+  zetProjectInScherm(); ververs(); tekenAlles();
+  Melding.goed((nieuw ? mvTekst(P.lijnen.length, 'lijn', 'lijnen') + ' uit de tekening gemaakt' : mvTekst(ont.aantallen.labels, 'nummer', 'nummers') + ' van de tekening gelezen') + '; het verslag en het overzicht staan boven de ruimtes.');
+}
+function toonTekeningVerslag(verslag, paginas, dxf){
   const vak = $('tekeningVerslag'); vak.innerHTML = ''; vak.style.display = '';
   const a = (P.werktekening && P.werktekening.aantallen) || {};
   vak.appendChild(el('button', {class:'sluit', type:'button', text:'\u00d7', title:'Verslag sluiten', onclick:() => { vak.style.display = 'none'; }}));
-  vak.appendChild(el('h4', {text:'Werktekening' + (P.werktekening && P.werktekening.naam ? ' ' + P.werktekening.naam : '') + ': ' + mvTekst(a.lijnen || 0, 'lijn', 'lijnen') + ' met ' + mvTekst(a.labels || 0, 'nummer', 'nummers') + ', ' + mvTekst(a.modules || 0, 'armatuur', 'armaturen') + ' en ' + mvTekst(a.sensoren || 0, 'sensor', 'sensoren')
+  vak.appendChild(el('h4', {text:(dxf ? 'Tekening' : 'Werktekening') + (P.werktekening && P.werktekening.naam ? ' ' + P.werktekening.naam : '') + ': ' + mvTekst(a.lijnen || 0, 'lijn', 'lijnen') + ' met ' + mvTekst(a.labels || 0, 'nummer', 'nummers') + ', ' + mvTekst(a.modules || 0, 'armatuur', 'armaturen') + ' en ' + mvTekst(a.sensoren || 0, 'sensor', 'sensoren')
     + (paginas > 1 ? ' (alleen de eerste van ' + paginas + ' pagina\u2019s)' : '')}));
   vak.appendChild(el('ul', {}, verslag.map(v => el('li', {class:v.soort === 'letop' ? 'letop' : '', text:v.tekst}))));
-  vak.appendChild(el('p', {class:'veldnoot', text:'De tool leest elke lijn vanaf haar label (L1, L2, …); ligt de invoer aan het andere eind, klik dan "Spiegel" bij die lijn. De getekende lengte is gemeten op de steek van de armaturen, want de tekening heeft geen maten, en zegt niets over de muren. Welke sensor de master is zegt de tekening niet: de tool zet de master in het midden en de slaves eromheen, zoals bij de lijst. Nood staat niet op de tekening en blijft waar hij stond.'}));
+  vak.appendChild(el('p', {class:'veldnoot', text:dxf
+    ? 'De invoer ligt links (boven); ligt hij aan het andere eind, klik dan "Spiegel" bij die lijn. De lengte is muur tot muur op de wanden loodrecht op de lijn; DIALux verdeelt de modules over de lijn (1488 mm ertussen), de tool rekent met blindplaten van 1528 mm en de wandmarge, dus het aantal modules kan verschillen — het verslag zegt het per lijn. Welke sensor de master is zegt de tekening niet: de tool zet de master in het midden en de slaves eromheen, zoals bij de lijst. Alles is daarna gewoon aan te passen.'
+    : 'De tool leest elke lijn vanaf haar label (L1, L2, …); ligt de invoer aan het andere eind, klik dan "Spiegel" bij die lijn. De getekende lengte is gemeten op de steek van de armaturen, want de tekening heeft geen maten, en zegt niets over de muren. Welke sensor de master is zegt de tekening niet: de tool zet de master in het midden en de slaves eromheen, zoals bij de lijst. Nood staat niet op de tekening en blijft waar hij stond.'}));
 }
 function tekenWerktekening(){
   const vak = $('tekeningOverzicht'); if(!vak) return;
@@ -3337,7 +3951,7 @@ function tekenWerktekening(){
   vak.style.display = ''; vak.innerHTML = '';
   const a = wt.aantallen || {};
   vak.appendChild(el('div', {class:'balk'}, [
-    el('strong', {text:'Werktekening' + (wt.naam ? ' \u2014 ' + wt.naam : '')}),
+    el('strong', {text:(wt.dxf ? 'Tekening' : 'Werktekening') + (wt.naam ? ' \u2014 ' + wt.naam : '')}),
     el('span', {class:'veldnoot', text:mvTekst(a.lijnen || wt.lijnen.length, 'lijn', 'lijnen') + ' met ' + mvTekst(a.labels || 0, 'nummer', 'nummers') + ', ' + mvTekst(a.modules || 0, 'armatuur', 'armaturen') + ', ' + mvTekst(a.sensoren || 0, 'sensor', 'sensoren') + '; het nummer bij het begin van elke lijn is het nummer in dit project'}),
     el('span', {class:'rek'}),
     el('button', {class:'knop klein', type:'button', text:'Werktekening weghalen', onclick:verwijderWerktekening}),
