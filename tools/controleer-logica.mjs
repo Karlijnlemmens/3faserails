@@ -3301,7 +3301,7 @@ function is(wat, gekregen, verwacht){
   globalThis.__lichtlijnData = venster.LICHTLIJN_DATA;
   const m = await laadUit('lichtlijn.html',
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
-     'VERSTELBAAR', 'DAMWANDHAKEN', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS', 'MARGE_WAND',
+     'VERSTELBAAR', 'DAMWANDHAKEN', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS', 'MARGE_WAND', 'MARGE_LIEFST',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
@@ -3507,6 +3507,9 @@ function is(wat, gekregen, verwacht){
      25 modules en 24 blindplaten = 49 BU = 74,872 m. ---- */
   const B25 = m.lijnOpbouw(met({lengte:'39,2', patroon:'half'}));
   is('39,2 m muur tot muur: 25 BU met precies 0,25 m speling, geen fout (met 0,5 m waren het er 23)', [B25.n, B25.speling, m.lijnMeldingen(met({lengte:'39,2', patroon:'half'})).some(x => x.soort === 'fout')], [25, 250, false]);
+  /* 15-12-2026: "minimaal 250 mm per kant, en het liefst 500 mm" — tussen de twee een let-op, niet een fout */
+  is('tussen 0,25 en 0,5 m: een let-op die het liefst 0,5 m noemt, geen fout; vanaf 0,5 m niets', [m.lijnMeldingen(met({lengte:'39,2', patroon:'half'})).filter(x => /liefst 0,5 m/.test(x.tekst)).map(x => x.soort), (m.lijnMeldingen(met({lengte:'39,2', patroon:'half'})).find(x => /liefst/.test(x.tekst)) || {tekst:''}).tekst.slice(0, 57), m.lijnMeldingen(met({lengte:'39,7', patroon:'half'})).filter(x => /liefst|Minder dan/.test(x.tekst))], [['letop'], '0,25 m vanaf de muur aan elke kant: minstens 0,25 m, maar', []]);
+  is('de constanten: minstens 250, liefst 500', [m.MARGE_WAND, m.MARGE_LIEFST], [250, 500]);
   is('38,9 m: 23 BU, de 25 passen niet meer binnen 0,25 m', m.lijnOpbouw(met({lengte:'38,9', patroon:'half'})).n, 23);
   const L1z = met({lengte:'75,17', patroon:'half', aansluiting:'zelfbouw'});
   is('lijn 1 van de tekening (75,17 m, zelfbouw): 47 BU = 24 modules, 1,677 m speling; 49 BU laat 0,149 m over, minder dan 0,25', [m.lijnOpbouw(L1z).n, m.lijnOpbouw(L1z).speling], [47, 1677]);
@@ -3563,9 +3566,9 @@ function is(wat, gekregen, verwacht){
   is('zeventien kolommen worden zes lijnen: identieke kolommen in een ruimte tellen als een lijn met een aantal',
     M.lijnen.map(r => r.labels[0] + (r.labels.length > 1 ? '-' + r.labels[r.labels.length - 1] : '') + ' x' + r.lijn.aantal), ['L1-L6 x6', 'L7 x1', 'L8 x1', 'L9 x1', 'L10-L15 x6', 'L16-L17 x2']);
   const l1 = M.lijnen[0].lijn, l7 = M.lijnen[1].lijn, l9 = M.lijnen[3].lijn;
-  is('L1: 32 BU, 1 op 3, UO 4060-UO-L-DA, 49,896 m (de lijn plus 0,25 m per kant), ketting met damwandhaak 3,0 mm, ED en 2 x ES',
+  is('L1: 32 BU, 1 op 3, UO 4060-UO-L-DA, 50,396 m (de lijn plus de voorkeursmaat 0,5 m per kant), ketting met damwandhaak 3,0 mm, ED en 2 x ES',
     [M.lijnen[0].bu, l1.patroon, m.lijnModule(l1), l1.lengte, l1.montage, l1.damwand, l1.damwandType, l1.verstelbaar, Object.values(l1.sensoren).sort()],
-    [32, 'kwart', '4060-UO-L-DA', '49,896', 'ketting2', true, '3.0', false, ['ED', 'ES', 'ES']]);
+    [32, 'kwart', '4060-UO-L-DA', '50,396', 'ketting2', true, '3.0', false, ['ED', 'ES', 'ES']]);
   is('L1: de sensoren gelijk verdeeld over de blindplaten, de master in het midden', Object.entries(l1.sensoren).map(([i, id]) => i + ':' + id), ['5:ES', '13:ED', '21:ES']);
   is('L7: 22 BU, 1 op 2; L9 (Hal 3 Laden) zonder damwandhaak en met 40120-UO-L-DA', [M.lijnen[1].bu, l7.patroon, l9.damwand, m.lijnModule(l9)], [22, 'derde', false, '40120-UO-L-DA']);
   is('nagerekend: de 32 BU-lijnen kloppen met de lijst, de 22 BU-lijnen alleen in de montagepunten (19 tegen 18)',

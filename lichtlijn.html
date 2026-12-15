@@ -406,15 +406,19 @@ const KOP = 250;        /* mm: de invoer en de afdekking brengen elk 25 cm profi
 const DOORVOER = 540;   /* mm: het doorvoerstuk (fase-onderbreking) en de middenvoeding */
 const MIDDENVOEDING_VANAF_M = 50;   /* "Middenvoeding 7-aderig 540mm 1/2 groepen (v.a.50m)" */
 const MODULES_PER_SENSOR = 10;      /* sensorblad: max. armaturen per sensor 60 W: 10 stuks (max. 600 W) */
-/* De lijn zit aan beide kanten minstens 0,25 m van de muur (de gebruiker, 7-12-2026, na
-   de terugkoppeling van een installateur bij wie de maten van de opdrachtgever niet
-   klopten: 0,5 m; op 10-12-2026 naar 0,25 m, met de DIALux-tekening van een lijn van
-   49 BU in 75,17 m muur tot muur erbij). Minder is een fout, die alleen met het vinkje
-   "bewust toegestaan" op de lijn genegeerd wordt. De beschikbare lengte is muur tot
-   muur; de lijn ligt in het midden, de speling is aan beide kanten gelijk. De teksten
-   op het scherm en in het boek noemen de maat via mTekst(MARGE_WAND), zodat één getal
-   hier volstaat. */
+/* De lijn zit aan beide kanten minstens 0,25 m van de muur, en het liefst 0,5 m (de
+   gebruiker, 7-12-2026, na de terugkoppeling van een installateur bij wie de maten van
+   de opdrachtgever niet klopten: 0,5 m; op 10-12-2026 naar 0,25 m, met de
+   DIALux-tekening van een lijn van 49 BU in 75,17 m muur tot muur erbij; op 15-12-2026:
+   "minimaal 250 mm per kant, en het liefst 500 mm"). Minder dan MARGE_WAND is een fout,
+   die alleen met het vinkje "bewust toegestaan" op de lijn genegeerd wordt; tussen
+   MARGE_WAND en MARGE_LIEFST een let-op. De tool vult tot het minimum (zo past er meer),
+   de lijst uit Excel krijgt de lengte met de voorkeursmaat. De beschikbare lengte is
+   muur tot muur; de lijn ligt in het midden, de speling is aan beide kanten gelijk. De
+   teksten op het scherm en in het boek noemen de maten via mTekst(), zodat de twee
+   getallen hier volstaan. */
 const MARGE_WAND = 250;
+const MARGE_LIEFST = 500;
 
 const PATRONEN = [
   {id:'vol',   naam:'Vol — elke positie een armatuur',            blind:0},
@@ -880,6 +884,8 @@ function lijnMeldingen(lijn, ob, lijnen, ruimtes){
   if(ob.speling < MARGE_WAND - 1){
     if(!lijn.margeNegeren) uit.push({soort:'fout', tekst:'Minder dan ' + mTekst(MARGE_WAND) + ' m vanaf de muur: ' + mTekst(ob.speling) + ' m aan elke kant. Haal een blindplaat eruit (×) of maak de lijn korter, of vink "minder dan ' + mTekst(MARGE_WAND) + ' m vanaf de muur bewust toegestaan" aan.'});
     else uit.push({soort:'letop', tekst:'Bewust toegestaan: ' + mTekst(ob.speling) + ' m vanaf de muur aan elke kant, minder dan ' + mTekst(MARGE_WAND) + ' m.'});
+  } else if(ob.speling < MARGE_LIEFST - 1){
+    uit.push({soort:'letop', tekst:mTekst(ob.speling) + ' m vanaf de muur aan elke kant: minstens ' + mTekst(MARGE_WAND) + ' m, maar het liefst ' + mTekst(MARGE_LIEFST) + ' m. Haal een blindplaat eruit (×) als dat kan, of laat het zo.'});
   }
   if(!ob.posities.some(p => p.soort === 'module')) uit.push({soort:'letop', tekst:'Geen armatuur in de lijn: klik in de tekening de posities aan die een armatuur moeten worden.'});
   const noodGevraagd = ob.posities.filter(p => p.noodGevraagd && p.soort === 'module').length;
@@ -1097,9 +1103,9 @@ function lijnUitKolom(k){
   const mo = MONTAGES.find(x => n(x.set)); if(mo) lijn.montage = mo.id;
   lijn.verstelbaar = n(VERSTELBAAR) > 0;
   const dw = DAMWANDHAKEN.find(d => n(d.code)); lijn.damwand = !!dw; if(dw) lijn.damwandType = dw.id;
-  /* de lengte muur tot muur: wat de lijn nodig heeft plus de wandmarge aan beide kanten */
+  /* de lengte muur tot muur: wat de lijn nodig heeft plus de voorkeursmarge (0,5 m) aan beide kanten */
   const koppen = lijn.aansluiting === 'plug' ? 2 * KOP : 0;
-  lijn.lengte = mTekst(bu * UNIT + koppen + tussen.length * DOORVOER + 2 * MARGE_WAND);
+  lijn.lengte = mTekst(bu * UNIT + koppen + tussen.length * DOORVOER + 2 * MARGE_LIEFST);
   return {lijn, meld, bu};
 }
 /* Het hele blad: ruimtes, lijnen (identieke kolommen in een ruimte als een lijn met een
@@ -2411,7 +2417,7 @@ function tekenLijn(){
       ververs(); tekenLijn();
     }, groep ? 'De ruimte is van deze lijn alleen.' : ''),
     tekst('Aantal identieke lijnen', lijn.aantal, v => { lijn.aantal = Math.max(1, Math.round(Number(v) || 1)); ververs(); vernieuwKop(); }, {type:'number', min:1, step:1, noot:groep ? 'Het aantal is van deze lijn alleen.' : ''}),
-    tekst('Beschikbare lengte, muur tot muur (m)', lijn.lengte, v => { pasToe(l => { l.lengte = v; }); vernieuwTekening(lijn); ververs(); vernieuwKop(); }, {placeholder:'bijv. 39,7', noot:'De tool houdt aan beide kanten ' + mTekst(MARGE_WAND) + ' m vrij van de muur; invoer en afdekking tellen mee in de lijn.'}),
+    tekst('Beschikbare lengte, muur tot muur (m)', lijn.lengte, v => { pasToe(l => { l.lengte = v; }); vernieuwTekening(lijn); ververs(); vernieuwKop(); }, {placeholder:'bijv. 39,7', noot:'De tool houdt aan beide kanten minstens ' + mTekst(MARGE_WAND) + ' m vrij van de muur, het liefst ' + mTekst(MARGE_LIEFST) + ' m; invoer en afdekking tellen mee in de lijn.'}),
   ]));
   const rij2 = el('div', {class:'raster r4', style:'margin-top:10px'});
   rij2.appendChild(keuze('Patroon', lijn.patroon, PATRONEN.map(p => [p.id, p.naam]), v => wijzig(l => { l.patroon = v; if(v === 'vrij'){ l.armaturen = null; l.aantalBU = null; } })));
@@ -3013,7 +3019,7 @@ async function buildPdf(){
       const sens = ob.posities.filter(p => p.sensor).length, blind = ob.posities.filter(p => p.soort === 'blind').length;
       const blindTxt = [noodB ? noodB + ' met nood' : '', sens ? sens + ' met sensor' : ''].filter(Boolean).join(', ');
       para((keer > 1 ? keer + ' identieke lijnen.   ' : '') + ob.buTotaal + ' BU, lijn van ' + mTekst(ob.lengteMm) + ' m tussen muren van ' + mTekst(ob.lengteBeschikbaar) + ' m; speling ' + mTekst(ob.speling) + ' m aan elke kant'
-        + (ob.speling < MARGE_WAND - 1 ? ' (minder dan ' + mTekst(MARGE_WAND) + ' m, bewust toegestaan)' : '')
+        + (ob.speling < MARGE_WAND - 1 ? ' (minder dan ' + mTekst(MARGE_WAND) + ' m, bewust toegestaan)' : ob.speling < MARGE_LIEFST - 1 ? ' (minder dan de ' + mTekst(MARGE_LIEFST) + ' m die het liefst vrij blijft)' : '')
         + '   ·   ' + patroon(lijn.patroon).naam.toLowerCase() + '   ·   ' + modules + ' armaturen' + (noodN ? ' (' + noodN + ' met nood)' : '')
         + ', ' + blind + ' blindplaten' + (blindTxt ? ' (' + blindTxt + ')' : '') + '.', 8.5, C.tekst);
       tekenLijnPdf(ob);
@@ -3296,7 +3302,7 @@ function neemMaterialenOver(uit){
   });
   vak.appendChild(lijst);
   if(uit.meldingen.length) vak.appendChild(el('ul', {}, uit.meldingen.map(x => el('li', {text:x}))));
-  vak.appendChild(el('p', {class:'veldnoot', text:'De lengtes zijn afgeleid uit de materialen (de lijn plus ' + mTekst(MARGE_WAND) + ' m aan beide kanten); vul de echte maat muur tot muur in. Waar sensoren, nood en tussenstukken precies zitten zegt de lijst niet: ze staan gelijk verdeeld, verschuif ze naar de tekening.'}));
+  vak.appendChild(el('p', {class:'veldnoot', text:'De lengtes zijn afgeleid uit de materialen (de lijn plus ' + mTekst(MARGE_LIEFST) + ' m aan beide kanten); vul de echte maat muur tot muur in. Waar sensoren, nood en tussenstukken precies zitten zegt de lijst niet: ze staan gelijk verdeeld, verschuif ze naar de tekening.'}));
   /* een werktekening die er al was koppelt opnieuw aan de nieuwe lijnen */
   if(P.werktekening && P.werktekening.lijnen) toonTekeningVerslag(werktekeningToepassen(P, P.werktekening, P.werktekening.naam));
   zetProjectInScherm(); ververs();

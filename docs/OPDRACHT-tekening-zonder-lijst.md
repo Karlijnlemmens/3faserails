@@ -69,8 +69,9 @@ dus "om en om" (patroon **half**), met een blindplaat van 1528 mm in het echte
 systeem. Dat verschil telt op: **L1 heeft 25 modules en 24 blindplaten = 49 BU =
 74,872 m**; muur tot muur is volgens de gebruiker 75,17 m (in de DXF 75,35 m op de
 binnenkant van de wanden; de eerste module staat 535 mm van de linkerwand, de laatste
-955 mm van de rechter). Sinds 10-12-2026 houdt de tool 0,25 m vrij per kant (was
-0,5 m): 49 BU laat in 75,17 m 149 mm per kant over, dus de tool zegt 47 BU (24
+955 mm van de rechter). Sinds 10-12-2026 houdt de tool minstens 0,25 m vrij per kant
+(was 0,5 m; sinds 15-12-2026 is 0,5 m de voorkeur met een let-op ertussen): 49 BU
+laat in 75,17 m 149 mm per kant over, dus de tool zegt 47 BU (24
 modules), of met het vinkje "bewust toegestaan" de 49 BU van de tekening met een
 let-op — en met plug & play (2 × 25 cm profiel aan de koppen) past 49 BU ook met het
 vinkje niet (75,372 m nodig). Precies het verschil tussen tekening en materiaallijst
@@ -268,4 +269,5 @@ de wand (loodrecht op de lijn, ook bij L5), de sensoren (uit de middelpunten van
 cirkels van `DLX_AUX`, met een melding; het aantal en de plek blijven van de
 lichtadviseur, alles met de hand aanpasbaar), de sensorsoort (standaard de BEG zonder
 DALI, één master per lijn en de rest slave, op een DALI-lijn de DALI-master; samen
-geschakeld één master per ruimte — sinds 10-12-2026 in de tool), de marge (0,25 m).
+geschakeld één master per ruimte — sinds 10-12-2026 in de tool), de marge (minstens
+0,25 m per kant, het liefst 0,5 m — 15-12-2026).

@@ -24,7 +24,7 @@ is the one lookup; a code that is not in it does not exist for the tool. The pro
 rules sit as constants at the top of the script: `UNIT`, `KOP` (25 cm of profile that
 the invoer and the afdekking bring), `DOORVOER` (54 cm for a doorvoerstuk or
 middenvoeding), `MARGE_WAND` (0,25 m free from the wall at both ends since 10-12-2026, 0,5 m before; the available length is wall to
-wall; every screen and PDF text takes the figure from the constant through `mTekst(MARGE_WAND)`), `UO_MM` and `HALVE_BLINDPLAAT` (a UO module of 2039 mm always carries a half
+wall) and `MARGE_LIEFST` (0,5 m, the preferred clearance since 15-12-2026: between the two the line gets a let-op "minstens 0,25 m, maar het liefst 0,5 m", under the minimum a fout; the tool fills up to the minimum; every screen and PDF text takes the figures from the constants through `mTekst()`), `UO_MM` and `HALVE_BLINDPLAAT` (a UO module of 2039 mm always carries a half
 blind plate of 1015 mm behind it: one position of 2 BU), `DAMWANDHAKEN` (Ø 4,0 and
 Ø 3,0 mm, per line), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
 or zelfbouw), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERSTELBAAR`
@@ -59,7 +59,7 @@ between modules ((BU − m·modBU)/(m−1): 1 vol, 2 om en om, 3, 4; anything el
 free pattern with the armatures spread evenly), the sensors and nood spread evenly over
 the blind plates with the masters in the middle (`verdeel()`), tussenstukken evenly over
 the seams, the montage set, verstelbaar and the damwandhaak type, and a wall-to-wall
-length that fits the line with `MARGE_WAND` per side. `materialenUitRijen(rijen)` does the
+length that fits the line with `MARGE_LIEFST` (0,5 m) per side. `materialenUitRijen(rijen)` does the
 whole sheet: identical consecutive columns in one room become one line with an
 `aantal`, every line is recalculated with `lijnArtikelen()` and compared with its
 column, and the result carries `meldingen` (unknown codes), per line `meld` (what the
@@ -321,7 +321,9 @@ said about this line, `null` without one — see above).
   `speling` (= `begin`) half of it, the distance from the wall to the invoer. Only a
   blind plate dragged in on purpose (`aantalBU`, free pattern) may go beyond the margin,
   up to what fits without it — and then the line gets the fout "minder dan 0,25 m vanaf
-  de muur" until "bewust toegestaan" is ticked (a let-op then). The **free pattern** (`vrij`) takes everything that fits and fills it with
+  de muur" until "bewust toegestaan" is ticked (a let-op then); between 0,25 and 0,5 m
+  the let-op "… minstens 0,25 m, maar het liefst 0,5 m", which the PDF prints as
+  "(minder dan de 0,5 m die het liefst vrij blijft)". The **free pattern** (`vrij`) takes everything that fits and fills it with
   blind plates; `vrijeArmaturen(lijn, n)` says which positions are an armature: the ones
   in `lijn.armaturen`, or the two ends while that is still `null`. A tussenstuk whose
   seam no longer exists after that drops out (iterated).
@@ -914,6 +916,18 @@ purpose (`standaardSensor` without DALI, `kiesSensor` always master, the group i
 `samen`, the melding dropped, the DALI let-op back to info, the drawing not filling,
 `sensorenOpPlekken` ignoring `erbij`, the room count ignoring the neighbour's master).
 PDF regression equal.
+
+**Minimum and preference** (15-12-2026, the user, asked whether the 250 was per side or
+in total: "nee minimaal 250mm per kant. en het liefst 500mm"). So two figures:
+`MARGE_WAND` 250 stays the hard minimum (a fout, the tick "bewust toegestaan" the way
+past it), and `MARGE_LIEFST` 500 is the preference: a line that lands between the two
+gets a let-op that says both figures and suggests taking a blind plate out, the PDF
+prints it with the line, nothing is blocked. The tool keeps filling up to the minimum
+(that is what lowering it was for: the 25 BU in 39,2 m), while the Excel import derives
+its wall-to-wall length with the preferred 0,5 m per side again (10160's L1 back at
+50,396 m), so an imported line does not start with the let-op. The user's line 1 is
+unchanged by this: 149 mm per side is under the minimum. Two proofs added, one
+updated; with the preference set equal to the minimum three go red.
 
 **The review of the sensor rules** (15-12-2026, the four-reader workflow — the first run
 on 10-12 hit the usage limit after two readers, the rest ran on the 15th). What was
