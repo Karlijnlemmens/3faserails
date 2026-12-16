@@ -1960,8 +1960,14 @@ function dxfOntleden(d){
   rijen.forEach(r => {
     /* een deel van een rij met twee nummers eindigt waar het volgende deel begint, niet
        bij een wand erachter: de grens telt dan als het eind, en het verslag zegt het */
+    /* in een gesloten ruimte telt alleen een wand van die ruimte: het punt net vóór de
+       wand (DXF_WAND_TOL + 1 mm, zodat een wand die tot 20 mm scheef staat meetelt) ligt
+       erin. Zonder die toets liep een lijn bij een schuine eindwand door tot de wand van
+       de ruimte erachter (review 16-12-2026: 18,5 m in een hal van 14,9 m) */
+    const punten = r.ruimte != null ? ruimtes[r.ruimte].punten : null;
+    const vanDezeRuimte = (u, kant) => !punten || dxfBinnen(xy(r.hor, kant === 'links' ? u + DXF_WAND_TOL + 1 : u - DXF_WAND_TOL - 1, r.v), punten);
     const kand = dwarsWanden(r.hor, r.v).filter(u => (r.grens.links == null || u >= r.grens.links) && (r.grens.rechts == null || u <= r.grens.rechts));
-    const links0 = kand.filter(u => u <= r.u0 + 1).sort((a, b) => b - a)[0], rechts0 = kand.filter(u => u >= r.u1 - 1).sort((a, b) => a - b)[0];
+    const links0 = kand.filter(u => u <= r.u0 + 1 && vanDezeRuimte(u, 'links')).sort((a, b) => b - a)[0], rechts0 = kand.filter(u => u >= r.u1 - 1 && vanDezeRuimte(u, 'rechts')).sort((a, b) => a - b)[0];
     r.wand0 = {links:links0 != null ? links0 : null, rechts:rechts0 != null ? rechts0 : null};
   });
   /* een wand ver voorbij de getekende rij (meer dan DXF_WAND_VER, twee units) in een
@@ -1973,38 +1979,46 @@ function dxfOntleden(d){
      rij, hun wand binnen DXF_WAND_VER van hun laatste module): de dichtstbijzijnde
      voorbij de laatste module van deze rij (niet ervóór) en vóór de verre wand. Een rij
      die elders eindigt geeft haar wand niet door: een korte rij naast een lange, of een
-     rij met vier modules naast een met drie op een losse wand in een rechthoekige hal. Beide
+     rij met vier modules naast een met drie op een losse wand in een rechthoekige hal.
+     Heeft de rij ernaast zelf de wand van haar buur genomen, dan geeft zij die door (drie
+     rijen die elk 0,7 m verder eindigen: het herhaalt tot niets meer verandert). Beide
      lijnen worden zo even lang, en het verslag noemt de verre wand met de maat tot daar.
      Is er geen rij ernaast die eerder eindigt, dan blijft de verre wand het eind (zoals
      tot 16-12-2026 altijd: een rij van drie modules op een derde in een hal van 14,9 m
      loopt wand tot wand, ook al ligt de wand 3,6 m voorbij de laatste module), met een
-     melding. Op de vier echte tekeningen is de grootste afstand tot de wand 2,43 m (de
-     Opslagruimte L8); die blijven wand tot wand zonder melding. */
+     melding. Op de vier eerdere echte tekeningen is de grootste afstand tot de wand
+     2,43 m (de Opslagruimte L8); die blijven wand tot wand zonder melding. */
+  const afVan = (r, kant, u) => kant === 'links' ? r.u0 - u : u - r.u1;
+  const isVer = (r, kant) => r.wand0[kant] != null && afVan(r, kant, r.wand0[kant]) > DXF_WAND_VER;
+  /* de wand die een rij nu heeft aan die kant: die van haar buur, of haar eigen */
+  const effWand = (b, kant) => b.wandBuur[kant] != null ? b.wandBuur[kant] : b.wand0[kant];
+  const buurWand = (r, kant) => {
+    if(!isVer(r, kant)) return null;
+    const verAf = afVan(r, kant, r.wand0[kant]);
+    let beste = null;
+    rijen.forEach(b => {
+      if(b === r || b.hor !== r.hor || r.ruimte == null || b.ruimte !== r.ruimte) return;
+      if(Math.abs(kant === 'links' ? b.u0 - r.u0 : b.u1 - r.u1) > DXF_RIJ_EINDE) return;   /* die rij eindigt elders */
+      const w = effWand(b, kant);
+      if(w == null || afVan(b, kant, w) > DXF_WAND_VER) return;   /* die rij eindigt niet bij een wand */
+      const a = afVan(r, kant, w);
+      if(a < 0 || a >= verAf) return;   /* voorbij de laatste module van deze rij, vóór de verre wand */
+      if(!beste || a < beste.a) beste = {u:w, a};
+    });
+    return beste ? beste.u : null;
+  };
+  rijen.forEach(r => { r.wandBuur = {links:null, rechts:null}; });
+  for(let ronde = 0; ronde < rijen.length; ronde++){
+    let anders = false;
+    rijen.forEach(r => ['links', 'rechts'].forEach(k => { const w = buurWand(r, k); if(w !== r.wandBuur[k]){ r.wandBuur[k] = w; anders = true; } }));
+    if(!anders) break;
+  }
   rijen.forEach(r => {
-    const af = (kant, u) => kant === 'links' ? r.u0 - u : u - r.u1;
-    const buur = kant => {
-      const eigen = r.wand0[kant];
-      if(eigen == null || af(kant, eigen) <= DXF_WAND_VER) return null;
-      let beste = null;
-      rijen.forEach(b => {
-        if(b === r || b.hor !== r.hor || r.ruimte == null || b.ruimte !== r.ruimte) return;
-        if(Math.abs(kant === 'links' ? b.u0 - r.u0 : b.u1 - r.u1) > DXF_RIJ_EINDE) return;   /* die rij eindigt elders */
-        const w = b.wand0[kant];
-        if(w == null || (kant === 'links' ? b.u0 - w : w - b.u1) > DXF_WAND_VER) return;   /* die rij eindigt niet bij haar wand */
-        const a = af(kant, w);
-        if(a < 0 || a >= af(kant, eigen)) return;   /* voorbij de laatste module van deze rij, vóór de verre wand */
-        if(!beste || a < beste.a) beste = {u:w, a};
-      });
-      return beste ? beste.u : null;
-    };
-    const links0 = r.wand0.links, rechts0 = r.wand0.rechts;
-    const verL = links0 != null && af('links', links0) > DXF_WAND_VER ? links0 : null, verR = rechts0 != null && af('rechts', rechts0) > DXF_WAND_VER ? rechts0 : null;
-    const buurL = verL != null ? buur('links') : null, buurR = verR != null ? buur('rechts') : null;
-    const links = buurL != null ? buurL : links0, rechts = buurR != null ? buurR : rechts0;
+    const verL = isVer(r, 'links') ? r.wand0.links : null, verR = isVer(r, 'rechts') ? r.wand0.rechts : null;
+    const links = r.wandBuur.links != null ? r.wandBuur.links : r.wand0.links, rechts = r.wandBuur.rechts != null ? r.wandBuur.rechts : r.wand0.rechts;
     r.wand = {links:links != null ? links : r.grens.links, rechts:rechts != null ? rechts : r.grens.rechts};
     r.wandGrens = {links:links == null && r.grens.links != null, rechts:rechts == null && r.grens.rechts != null};
-    r.wandVer = {links:verL, rechts:verR};            /* de verre wand in de as van de rij, als die er is */
-    r.wandBuur = {links:buurL, rechts:buurR};         /* de wand van de rij ernaast die ervoor in de plaats kwam */
+    r.wandVer = {links:verL, rechts:verR};            /* de verre wand in de as van de rij, als die er is (r.wandBuur: de wand van de rij ernaast die ervoor in de plaats kwam) */
   });
   /* 8. de sensoren: elke cirkel op DLX_AUX (een veelhoek met alle hoekpunten even ver
         van het midden, of een CIRCLE) hoort bij de rij met de dichtstbijzijnde hoogte */
@@ -2031,7 +2045,8 @@ function dxfOntleden(d){
   const lijnen = rijen.map(r => {
     const mL = r.wand.links != null ? r.u0 - r.wand.links : null, mR = r.wand.rechts != null ? r.wand.rechts - r.u1 : null;
     /* de afstand van de andere kant spiegelen, maar niet die tot een verre wand zonder rij
-       ernaast (dan liep een lijn van 14,9 m in een hal met een schuine wand tot 31 m) */
+       ernaast (een lijn met de linkerwand 8,7 m vóór de eerste module en een schuine
+       rechterwand werd zo 30,992 m in plaats van 22,792 m) */
     const verZonderBuur = k => r.wandVer && r.wandVer[k] != null && r.wandBuur[k] == null;
     const spL = mL != null && !verZonderBuur('links') ? mL : null, spR = mR != null && !verZonderBuur('rechts') ? mR : null;
     const uA = r.wand.links != null ? r.wand.links : r.u0 - (spR != null ? spR : MARGE_LIEFST);
@@ -2486,11 +2501,11 @@ function lijnenUitTekening(P, tek){
       if(buur[k] != null){
         const buurAf = k === 'links' ? r.u0 - hier : hier - r.u1;
         const beide = k === 'rechts' && ver.links != null && buur.links != null ? ' (tot beide verre wanden ' + mTekst(ver.rechts - ver.links) + ' m)' : '';
-        return kop + ', de ruimte is daar niet rechthoekig: de lijn ' + (k === 'links' ? 'begint' : 'eindigt') + ' op de wand waar de lijn ernaast ' + (k === 'links' ? 'begint' : 'eindigt') + ', ' + mTekst(buurAf) + ' m ' + voorbij + '; moet hij toch tot die verre wand, vul dan ' + mTekst(dl.lengteMm + verAf - buurAf) + ' m in' + beide;
+        return kop + ', maar de lijn ernaast ' + (k === 'links' ? 'begint' : 'eindigt') + ' op dezelfde plek bij een wand ' + mTekst(buurAf) + ' m ' + voorbij + ': deze lijn ' + (k === 'links' ? 'begint' : 'eindigt') + ' daar ook; moet hij toch tot die verre wand, vul dan ' + mTekst(dl.lengteMm + verAf - buurAf) + ' m in' + beide;
       }
       const verder = (k === 'links' ? 'begint' : 'eindigt') + ' hij ' + (k === 'links' ? 'later' : 'eerder') + ', vul dan de echte maat in';
       if(r.ruimte == null) return kop + ' en de lijn ligt niet in een gesloten ruimte, dus is hij niet met de lijnen ernaast vergeleken: de lijn loopt tot die wand; ' + verder;
-      return kop + ' en geen lijn ernaast ' + (k === 'links' ? 'begint later' : 'eindigt eerder') + ': de lijn loopt tot die wand; ' + verder;
+      return kop + ' en geen lijn ernaast ' + (k === 'links' ? 'begint' : 'eindigt') + ' op dezelfde plek (binnen ' + mTekst(DXF_RIJ_EINDE) + ' m) bij een wand: de lijn loopt tot die wand; ' + verder;
     };
     if(ver.links != null) meld.push(verTekst('links', ver.links));
     if(ver.rechts != null) meld.push(verTekst('rechts', ver.rechts));

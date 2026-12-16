@@ -293,17 +293,24 @@ an L-shaped room the axis of a row runs on into the other leg while the lichtadv
 drew the line as long as the one beside it (the user, 16-12-2026: "wanneer ze hetzelfde
 zijn moeten ze evengroot afgebeeld worden"). Then the wall **where the rows beside it
 end** counts: a row in the same room and direction whose last (first) module lies within
-half a unit of this row's (`DXF_RIJ_EINDE`, 764 mm) and whose own wall is within two
-units of it; of those walls the nearest one beyond this row's last module (never before
-it) and before the far wall. So both lines come out the same length, `r.wandBuur` keeps
-that wall and `r.wandVer` the far one, and the report says so with the length to the far
+half a unit of this row's (`DXF_RIJ_EINDE`, 764 mm) and whose wall is within two units of
+it — its own wall, or the wall it took from its own neighbour, so three rows that each
+end 0,7 m further all take the same wall (the search repeats until nothing changes); of
+those walls the nearest one beyond this row's last module (never before it) and before
+the far wall. So both lines come out the same length, `r.wandBuur` keeps
+that wall and `r.wandVer` the far one, and the report says so ("maar de lijn ernaast eindigt
+op dezelfde plek bij een wand … : deze lijn eindigt daar ook") with the length to the far
 wall should the line have to reach it after all (with a leg on both sides, also the
 length to both far walls). A row that ends elsewhere passes nothing on: a short row
 beside a long one, or a row of four modules beside one of three on a loose wall in a
 rectangular hall. Is there no such row, the line runs to the far wall as it always did
 (a threshold alone would cut a row of three modules on a derde in a 14,9 m hall to
-12,0 m), and the report flags it — for a row outside any closed room it says the row was
-not compared. A far wall without a neighbour is never mirrored to a side without a wall:
+12,0 m), and the report flags it ("en geen lijn ernaast eindigt op dezelfde plek (binnen
+0,764 m) bij een wand") — for a row outside any closed room it says the row was not
+compared. Only a wall of the row's own room counts at all: the point just before it
+(`DXF_WAND_TOL` + 1 mm) must lie inside the room's contour, so behind a slanted end wall
+the line does not run on to the wall of the room beyond — that side has no wall. Both
+distances are assumptions (open point 37). A far wall without a neighbour is never mirrored to a side without a wall:
 that side gets `MARGE_LIEFST` and the report says so; a mirrored distance from an
 ordinary wall is named with its value. For a vertical row the report says "boven" and
 "onder" instead of "links" and "rechts". **The room** is the
@@ -913,7 +920,7 @@ wall lies 1,251 m past its last module where line 1's axis runs 6,768 m on. So n
 wall is replaced by the wall where the rows beside it end — same room, same direction,
 their own wall within two units of their last module, the nearest one beyond this row's
 last module and before the far wall (`r.wandBuur`) — and the line ends there, with the
-other wall still named in the report ("rechts ligt de wand in de as van de lijn 6,768 m
+other wall still named in the report ("onder ligt de wand in de as van de lijn 6,768 m
 voorbij de laatste module (meer dan 3,056 m), de ruimte is daar niet rechthoekig: de lijn
 eindigt op de wand waar de lijn ernaast eindigt, 1,251 m voorbij de laatste module; moet
 hij toch tot die verre wand, vul dan 24,758 m in"). Without such a row the far wall stays
@@ -940,7 +947,8 @@ rectangular proof hall L1 with four modules (its wall 3,624 m on) was cut from 1
 before the last module gave "laatste -0,001 m". Now a row only passes its wall on when its
 last module lies within half a unit of this row's (`DXF_RIJ_EINDE`), and the wall must lie
 beyond this row's last module. A far wall without a neighbour was mirrored to a side
-without a wall (a 14,9 m hall with a slanted right wall gave 30,992 m); now that side gets
+without a wall (a hall whose left wall lies 8,7 m before the first module and whose right
+wall is slanted gave 30,992 m, the 8,7 m mirrored; now 22,792 m); now that side gets
 0,5 m and the report says "daar is 0,5 m genomen (de wand links is ver)", and a mirrored
 ordinary distance is named ("daar is de afstand van links genomen (1 m)"). A row outside
 any closed room no longer claims "geen lijn ernaast eindigt eerder" — it was never
@@ -952,6 +960,34 @@ off: 2 MIS; the wall before the last module allowed, the mirroring of a far wall
 combined length, the wording outside a room: 1 MIS each): **1044 controles**. The five
 real drawings are unchanged: the third one 19,241 m for both lines, the other four the
 same lengths as before.
+
+**The third review (16 December 2026, six agents, the two lenses that had been cut off
+plus a fresh look at the geometry).** Two corrections to the paragraphs above: the third
+drawing's rows are vertical, so its message says "onder", not "rechts" (the quote of
+02a197d is corrected), and the 30,992 m case was a hall with its left wall 8,7 m before
+the first module, not a plain 14,9 m hall. Four faults, each reproduced with the real
+code and fixed. **A wall of another room** could be the far wall: with a slanted end
+wall (200 mm over the height, so not perpendicular) the line ran on to the next room's
+wall, 18,5 m in a 14,9 m hall (before 02a197d it ended as drawn) — now only a wall whose
+near side lies inside the row's own contour counts, and the line gets 14,992 m as before.
+The note **"geen lijn ernaast eindigt eerder"** was untrue when a line beside it did end
+earlier but elsewhere; it now says what the rule checks ("geen lijn ernaast eindigt op
+dezelfde plek (binnen 0,764 m) bij een wand"). **"De ruimte is daar niet rechthoekig"**
+was untrue when the neighbour ended on a loose stub in a rectangular hall; it now says
+"maar de lijn ernaast eindigt op dezelfde plek bij een wand … : deze lijn eindigt daar
+ook". **The rule was not passed along a chain**: of three rows each ending 0,7 m further
+in an L, the third ran to the far wall (22,9 m) although the second had taken the wall
+of the first; now a row passes on the wall it took, and the search repeats until nothing
+changes (all three 16 m, also when the processing order needs a second round). The
+proofs lens ran 41 sabotages on a copy, 27 stayed green: the room, orientation and
+null-room filters, the `DXF_RIJ_EINDE` value, the left-side variants, the neighbour's own
+wall, "before the far wall", "nearest wins", the mirroring branches and several message
+texts. The proof drawing got `halA`, `halB` (sizes), `schuin` (a slanted end wall),
+`rijen` and `wanden` (extra rows and walls), and 23 proofs cover each of those branches;
+all 27 sabotages (rerun one by one), plus the own-room test switched off, a single round
+and the combined length without a left neighbour, now turn red: **1067 controles**. The five real drawings
+are unchanged (the third 19,241 m twice). Open: the docs lens could not say which release
+the user had open with the third drawing (`docs/MELDINGEN.md` row 9 says main).
 
 ### December 2026 — the projectenboek and the side panel
 

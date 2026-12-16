@@ -62,6 +62,12 @@
  *   l1, rij2    de x van de modules van L1 en van de tweede rij (in plaats van de standaard; na
  *               lVorm, dus met lVorm en l1 houdt de tweede rij de vijf modules)
  *   losseWand   bij losseRij: de x van haar wand links (standaard 1000)
+ *   halA, halB  maten van de hallen die de standaard vervangen ({x1:16000, y1:12000}), vóór lVorm
+ *   schuin      {links:mm, rechts:mm}: de linker- of rechterwand van Hal A loopt zoveel scheef
+ *               naar buiten (boven verder dan onder), dus niet meer loodrecht op de rijen (niet
+ *               met lVorm true of 'beide'; met 'links' alleen rechts)
+ *   rijen       extra rijen modules zonder nummer: [{y, xs}] liggend, [{x, ys}] staand
+ *   wanden      extra wandstukken [[x0, y0, x1, y1], …] op DLX_CONT
  */
 export const PROEF_DXF = {
   halA:{x0:0, y0:0, x1:14900, y1:8000}, halB:{x0:16000, y0:0, x1:24000, y1:8000},
@@ -106,6 +112,8 @@ export function maakProefDxf(opties){
   if(o.lang){ D.halA.x1 = 44700; D.l1.xs = Array.from({length:15}, (_, k) => 700 + 3016 * k); D.naamA.x = 21000; D.halB.x0 += 30000; D.halB.x1 += 30000; D.l3.x += 30000; D.naamB.x += 30000; }
   if(o.tweeLabels) D.halB.x1 = 31000;
   if(o.uo) D.stub.x = 14400;   /* de UO-rij eindigt op 11,4 m: de losse wand 3,0 m verder (binnen DXF_WAND_VER), 9 BU */
+  if(o.halA) Object.assign(D.halA, o.halA);
+  if(o.halB) Object.assign(D.halB, o.halB);
   if(o.verreWand){ D.halA.x1 += 8000; D.naamA.x += 4000; D.halB.x0 += 8000; D.halB.x1 += 8000; D.l3.x += 8000; D.naamB.x += 8000; }
   if(o.verreLinks){ D.halA.x0 -= 8000; D.naamA.x -= 4000; }
   if(o.verreL3){ D.halB.y0 -= 8000; D.naamB.y -= 4000; }
@@ -120,18 +128,19 @@ export function maakProefDxf(opties){
   let e = '';
   /* Hal A: elk wandstuk twee keer; de bovenwand als LWPOLYLINE, de onderwand als LINE */
   const A = D.halA;
+  const sL = (o.schuin && o.schuin.links) || 0, sR = (o.schuin && o.schuin.rechts) || 0;
   if(poot){
     /* de L: zes wandstukken, elk twee keer; de poot op y 4000-8000 rechts (of links) van de romp */
     const yP = 4000, pts = poot[0] < A.x0 && poot[1] > A.x1
       ? [[poot[0], yP], [A.x0, yP], [A.x0, A.y0], [A.x1, A.y0], [A.x1, yP], [poot[1], yP], [poot[1], A.y1], [poot[0], A.y1]]
       : poot[0] < A.x0
-      ? [[poot[0], yP], [A.x0, yP], [A.x0, A.y0], [A.x1, A.y0], [A.x1, A.y1], [poot[0], A.y1]]
+      ? [[poot[0], yP], [A.x0, yP], [A.x0, A.y0], [A.x1, A.y0], [A.x1 + sR, A.y1], [poot[0], A.y1]]
       : [[A.x0, A.y0], [A.x1, A.y0], [A.x1, yP], [poot[1], yP], [poot[1], A.y1], [A.x0, A.y1]];
     pts.forEach((q, k) => { const r = pts[(k + 1) % pts.length]; e += wand(q, r) + wand(r, q); });
   } else {
-  e += wand([A.x0, A.y0], [A.x0, A.y1]) + wand([A.x0, A.y0], [A.x0, A.y1]);
-  e += wand([A.x1, A.y0], [A.x1, A.y1]) + wand([A.x1, A.y1], [A.x1, A.y0]);
-  e += p('0', 'LWPOLYLINE') + p('8', 'DLX_CONT') + p('90', '2') + p('70', '0') + p('10', A.x0) + p('20', A.y1) + p('10', A.x1) + p('20', A.y1);
+  e += wand([A.x0, A.y0], [A.x0 - sL, A.y1]) + wand([A.x0, A.y0], [A.x0 - sL, A.y1]);
+  e += wand([A.x1, A.y0], [A.x1 + sR, A.y1]) + wand([A.x1 + sR, A.y1], [A.x1, A.y0]);
+  e += p('0', 'LWPOLYLINE') + p('8', 'DLX_CONT') + p('90', '2') + p('70', '0') + p('10', A.x0 - sL) + p('20', A.y1) + p('10', A.x1 + sR) + p('20', A.y1);
   e += p('0', 'LINE') + p('8', 'DLX_CONT') + p('10', A.x0) + p('20', A.y0) + p('30', '0.0') + p('11', A.x1) + p('21', A.y0) + p('31', '0.0');
   }
   if(D.stub) e += wand([D.stub.x, D.stub.y0], [D.stub.x, D.stub.y1]);
@@ -139,12 +148,14 @@ export function maakProefDxf(opties){
   const B = D.halB;
   e += wand([B.x0, B.y0], [B.x0, B.y1]) + wand([B.x0, B.y1], [B.x1, B.y1]) + wand([B.x0, B.y0], [B.x1, B.y0]);
   e += p('0', 'INSERT') + p('8', 'DLX_CONT') + p('2', 'DEEL') + p('10', B.x1) + p('20', B.y0) + p('30', '0.0');
+  (o.wanden || []).forEach(w => { e += wand([w[0], w[1]], [w[2], w[3]]); });
   /* de rijen */
   if(!o.zonderArmaturen){
   D.l1.xs.forEach((x, k) => { e += module(x, D.l1.y, false, o.nood && (k === 1 || k === 3) ? '3' : '1'); });
   if(o.uo) [700, 4267, 9362].forEach(x => { e += module(x, D.rij2.y, false, '3', 2039); });
   else D.rij2.xs.forEach(x => { e += module(x, D.rij2.y, false); });
   D.l3.ys.forEach(y => { e += module(D.l3.x, y, true); });
+  (o.rijen || []).forEach(r => { if(r.xs) r.xs.forEach(x => { e += module(x, r.y, false); }); else r.ys.forEach(y => { e += module(r.x, y, true); }); });
   if(o.tussenmuur){ [16700, 19716].forEach(x => { e += module(x, D.rij2.y, false); }); e += tekst('DLX_TXT', B.x0 + 200, D.rij2.y + 500, 1812, 'L4'); }
   if(o.tweeLabels){ [16700, 19716, 26000, 29016].forEach(x => { e += module(x, D.rij2.y, false); }); e += tekst('DLX_TXT', B.x0 + 200, D.rij2.y + 500, 1812, 'L4') + tekst('DLX_TXT', 25300, D.rij2.y + 500, 1812, 'L5'); }
   if(o.losseRij){ [2000, 5016].forEach(x => { e += module(x, -3000, false); }); const xw = o.losseWand != null ? o.losseWand : 1000; e += wand([xw, -3500], [xw, -2500]); }
