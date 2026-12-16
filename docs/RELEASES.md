@@ -24,6 +24,34 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-q — 16-12-2026 — `38705b0`
+
+**Lichtlijn** (en de gedeelde armatuurherkenning): de armaturen uit de DIALux-tekening
+staan in stap 3 op de volgorde van het boek, met hun CODE.
+
+- **De volgorde van het boek.** Maakt de tool het project uit een DXF, dan komen de
+  armaturen die niet bij de lichtlijn horen (een Hermes, een PICTO, een Port-M) bij
+  Armaturen in stap 3 in de vaste volgorde van boven naar beneden: eerst inbouw
+  (downlight, paneel, bandraster, inlegarmatuur, spot), dan opbouw (opbouwarmatuur,
+  plafonnière, wandarmatuur, TL waterdicht), dan pendel, dan noodverlichting, dan
+  buitenverlichting (portiek, gevel, straatverlichting, breedstraler). Binnen een soort
+  blijft de volgorde van de tekening.
+- **De CODE staat er al.** Per verschillend armatuur de volgende letter van het alfabet
+  (A, B, C …), noodverlichting krijgt NV en buitenverlichting BV; een tweede nood- of
+  buitenarmatuur NV2 / BV2. Een CODE die je zelf al in het boek had gezet wordt
+  overgeslagen. Alles blijft per regel met de hand te veranderen.
+- **De soort uit de catalogus.** De tool leest de soort uit de catalogusnaam van de
+  artikelcode (of uit de naam in de tekening als de code onbekend is): het eerste
+  montagewoord in de naam telt, dus een "Portiek Port-M … noodverlichting" is
+  buitenverlichting en een "DOT inbouw noodarmatuur" noodverlichting; de
+  opbouwuitvoering van een bandraster of downlight staat bij opbouw. Een accessoire,
+  batterij of driver krijgt geen soort. Het verslag onder de knop zegt welke CODE elk
+  armatuur kreeg; wat de tool niet thuis kan brengen staat tussen pendel en nood met
+  een gewone letter. Aannames (highbay hangt, bulkhead is buiten, railspot is een
+  spot) staan in `docs/OPEN-PUNTEN.md`, punt 35.
+- Niets anders verandert: de Excel-lijst houdt haar eigen volgorde, het armaturenboek en
+  de railtool vullen zoals altijd.
+
 ## release-2026-12-p — 16-12-2026 — `840cc72`
 
 Alleen de **Lichtlijn**: de tekening uit DIALux (DXF) inlezen zonder de lijst.
