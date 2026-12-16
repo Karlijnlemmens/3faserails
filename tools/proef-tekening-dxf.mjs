@@ -68,6 +68,8 @@
  *               met lVorm true of 'beide'; met 'links' alleen rechts)
  *   rijen       extra rijen modules zonder nummer: [{y, xs}] liggend, [{x, ys}] staand
  *   wanden      extra wandstukken [[x0, y0, x1, y1], …] op DLX_CONT
+ *   nummers     extra nummers op DLX_TXT: [{x, y, t}] (letterhoogte 1208, zoals DIALux; x, y
+ *               het invoegpunt linksonder)
  */
 export const PROEF_DXF = {
   halA:{x0:0, y0:0, x1:14900, y1:8000}, halB:{x0:16000, y0:0, x1:24000, y1:8000},
@@ -171,6 +173,7 @@ export function maakProefDxf(opties){
   /* de nummers, de namen en het berekeningsvlak; L3 met een uitlijnpunt (72/73 met 11/21,
      de 10/20 wijzen dan ergens anders heen), de naam van Hal B als MTEXT met codes */
   e += tekst('DLX_TXT', -2500, D.l1.y - 500, 1812, 'L1');
+  (o.nummers || []).forEach(n => { e += tekst('DLX_TXT', n.x, n.y, 1208, n.t); });
   e += p('0', 'TEXT') + p('8', 'DLX_TXT') + p('10', '99999') + p('20', '99999') + p('30', '0.0') + p('40', 1812) + p('1', o.labelL3 || 'L3') + p('72', '1') + p('73', '0') + p('11', D.l3.x - 2000 + 1000) + p('21', B.y1 + 500) + p('31', '0.0');
   e += tekst('DLX_DESC', D.naamA.x, D.naamA.y, D.naamA.h, D.naamA.tekst);
   e += p('0', 'MTEXT') + p('8', 'DLX_DESC') + p('10', D.naamB.x) + p('20', D.naamB.y) + p('30', '0.0') + p('40', D.naamB.h) + p('1', '{\\fArial|b0|i0;Hal} B\\P');

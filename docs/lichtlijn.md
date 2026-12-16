@@ -303,26 +303,51 @@ op dezelfde plek bij een wand … : deze lijn eindigt daar ook") with the length
 wall should the line have to reach it after all (with a leg on both sides, also the
 length to both far walls). A row that ends elsewhere passes nothing on: a short row
 beside a long one, or a row of four modules beside one of three on a loose wall in a
-rectangular hall. Is there no such row, the line runs to the far wall as it always did
-(a threshold alone would cut a row of three modules on a derde in a 14,9 m hall to
-12,0 m), and the report flags it ("en geen lijn ernaast eindigt op dezelfde plek (binnen
-0,764 m) bij een wand") — for a row outside any closed room it says the row was not
-compared. Only a wall of the row's own room counts at all: the point just before it
+rectangular hall. **Is there no such row, the far wall is not the end: the line is as
+long as drawn** (the user, 16-12-2026, three short lines of three modules under a
+mezzanine that ran to the wall 60 m away: "je weet de lengtes van de armaturen en van de
+blindplaten, je mag zo nooit zo uitrekken"). That side counts as having no wall, the
+report keeps the far wall and gives the length to it ("… en geen lijn ernaast eindigt op
+dezelfde plek (binnen 0,764 m) bij een wand: de lijn eindigt zoals getekend, 2,077 m
+voorbij de laatste module (de afstand van onder); loopt hij toch tot die wand, vul dan
+71,991 m in") — for a row outside any closed room it says the row was not compared. The
+bill of materials never depended on it: the line keeps the drawn opbouw either way
+(`dxfPasMaken()`), only the available length, the line editor's walls and the overview
+did. Only a wall of the row's own room counts at all: the point just before it
 (`DXF_WAND_TOL` + 1 mm) must lie inside the room's contour, so behind a slanted end wall
-the line does not run on to the wall of the room beyond — that side has no wall. Both
-distances are assumptions (open point 37). A far wall without a neighbour is never mirrored to a side without a wall:
-that side gets `MARGE_LIEFST` and the report says so; a mirrored distance from an
-ordinary wall is named with its value. For a vertical row the report says "boven" and
-"onder" instead of "links" and "rechts". **The room** is the
+the line does not run on to the wall of the room beyond — that side has no wall. The two
+distances `DXF_WAND_VER` and `DXF_RIJ_EINDE` are assumptions (open point 37). **A side
+without a wall** gets the other side's distance (so the line lies around its drawn
+modules), `MARGE_LIEFST` when the other side has none either, and is never shorter than
+the drawn opbouw needs: the modules and blind plates at 1528 mm (DIALux draws 1488 mm
+between them), the heads of plug & play and `MARGE_WAND` on both sides — `MARGE_LIEFST`
+when neither side has a wall — so a side that says nothing about the room never makes the
+line tight or costs it a module; only the free side moves (`r.nodig`, and the report says
+"daar is 0,584 m genomen, wat de getekende opbouw met 0,25 m aan beide kanten nodig
+heeft"). The report's length reads "m muur tot muur" only with a wall on both sides, else
+"m lang (eerste module zonder wand ervoor, laatste 2,077 m van de wand)". For a vertical
+row the report says "boven" and "onder" instead of "links" and "rechts". **The numbers
+L1, L2, … go to a row along its axis up to the walls in that axis** (step 10, and the same
+in the split of a row with two numbers): DIALux puts the number by the wall, not by the
+last module, so a line that ends as drawn still finds its number 10 m on (L2 of the
+mezzanine drawing; measured along the line itself the long row beside it, 4,3 m away,
+took it — and a row with two numbers was cut in two). **The room** is the
 smallest closed wall contour of at least a square metre (`DXF_RUIMTE_MIN`) around the
 row's centre, and its name the `DLX_DESC` text nearest its centroid (within 2 m or
 15 % of its size), with the "(x W/m²)" that DIALux appends stripped; a text that lies
 inside a calculation plane is the plane's name and loses to one outside — the user,
 10-12-2026: "de naam van de ruimte staat gecentreerd in de ruimte, de namen van de
 berekeningsvlakken staan gecentreerd in de berekeningsvlakken". Labels go to the nearest
-line within `DXF_LABEL_AFSTAND` (8 m, or four text heights); the lines are ordered by
+line within `DXF_LABEL_AFSTAND` (8 m, or four text heights), measured along its axis to
+the walls (above); the lines are ordered by
 label number, then top to bottom; the contours become `vlakken` and the other walls
-`overig`, so `overzichtPrimitieven()` draws the overview as it does for a PDF.
+`overig`, so `overzichtPrimitieven()` draws the overview as it does for a PDF — with one
+difference: a DXF has measurements, so there the line's opbouw is drawn **at true scale,
+centred on the drawn modules**, and the blue line is the line itself (its profile with the
+heads), not the room from wall to wall; the number sits at its start. On a PDF without
+measurements the opbouw is spread over the drawn line, as before. Until 16 December 2026
+the DXF went the PDF way too, so a line of three modules (9,7 m) in a 72 m available
+length had its three modules spread over the whole 72 m.
 
 `lijnenUitTekening(P, tek)` makes the project from it, only when the project has no
 lines yet (`lijnenLeeg()`; otherwise the drawing couples on the numbers through
@@ -401,8 +426,9 @@ on a **teveel** line reads "maak de lijn langer (meet de maat muur tot muur na)"
 shorter line never holds more. A **binary DXF** ("AutoCAD Binary DXF") gets its own
 message (save as text DXF); a project with a room name but no lines is still empty for
 the DXF (`nieuw` looks at the lines, not `lijnenLeeg()`); and the overview page of the
-book says for a DXF that the lengths are wall to wall from the drawing, not "gemeten op
-de steek". The proofs run on an artificial DXF that `tools/proef-tekening-dxf.mjs` writes
+book says for a DXF that the lengths are wall to wall from the drawing (or as drawn where
+no wall is near) and that the armatures and blind plates stand at true scale, not
+"gemeten op de steek". The proofs run on an artificial DXF that `tools/proef-tekening-dxf.mjs` writes
 (two halls, three rows — one vertical, one without a label — a stub wall, a Maximus
 over a module end, sensor circles as a polygon and as a `CIRCLE`, a block inserted for
 a wall, a calculation plane with its own name, the `ACAD_TABLE`); the customer's
@@ -988,6 +1014,58 @@ all 27 sabotages (rerun one by one), plus the own-room test switched off, a sing
 and the combined length without a left neighbour, now turn red: **1067 controles**. The five real drawings
 are unchanged (the third 19,241 m twice). Open: the docs lens could not say which release
 the user had open with the third drawing (`docs/MELDINGEN.md` row 9 says main).
+
+### 16 December 2026 — never stretched: the line as drawn, the overview at true scale
+
+The user, with a fourth drawing (a warehouse of 34 × 72 m, one room "Magazijn totaal":
+five long lines L1–L5 between the racks, and under a mezzanine at the bottom three short
+vertical lines L6–L8 of three modules crossing a horizontal L9) and the tool's overview
+beside the DIALux view: "als ik de bijgevoegde DXF invoer krijg ik bij L6 L7 en L8
+volledig uit verhouding. dit zijn 3 korte lijntjes. Je weet de lengtes van de armaturen
+en van de blindplaten, je mag zo nooit zo uitrekken. ik wil dat dit niet meer gebeurd en
+ten alle tijden goed staat". Measured with the real code: the mezzanine is an object
+(`DLX_OBJ`), not a wall, so the only wall in the axis of L6–L8 above their first module
+was the top of the hall, 60,76 m away; no row beside them begins at the same place, so
+the far-wall rule of the same morning let them run to it — **71,991 m each** for 6 BU
+(9,668 m of profile). The bill of materials was right (the drawn opbouw, 6 BU), but the
+overview mapped that opbouw onto the drawn line from wall to wall (`mm / ob.lengteMm ×
+l.len`), so the three modules of L6 stood at the top, a third of the way down and at the
+bottom of the hall — the stretching the user saw, and the "uit te vergroten met de lengte
+van de ruimte" of the third drawing that morning. Two changes, and this answers the third
+question of open point 37 (should a line without a neighbour run to the far wall or stay
+as drawn): **as drawn**. A far wall without a row beside it that ends at the same place
+is no longer a wall: that side gets the other side's distance, and the report names the
+far wall with the length to it. And the overview of a DXF draws the opbouw at true scale
+centred on the drawn modules, with the blue line the profile itself and the number at its
+start; a PDF (no measurements) keeps spreading the opbouw over the drawn line. A free side
+is never shorter than the drawn opbouw needs with `MARGE_WAND` on both sides (`MARGE_LIEFST`
+without any wall): a mirrored 0,456 m left 0,186 m of speling, under the 0,25 m minimum.
+Making the lines as drawn exposed an older mismatch in the numbers: DIALux puts L2 by the
+wall, 10,5 m past its last module, and measured along the shortened line L3 beside it
+(4,3 m away) took it — both the label step and the split of a row with two numbers now
+measure along the row's axis up to the walls in that axis (`asVanRij()`), so a number by
+the wall past a short row no longer cuts the long row beside it in two either.
+
+Result on the fourth drawing: L1, L3, L4 and L5 59,767 m (L3–L5 take L1's wall by the
+neighbour rule), **L6, L7 and L8 13,308 m** (the 2,077 m to the bottom wall on both
+sides), L9 31,461 m (its left wall 3,375 m before the first module, just "far"), L2 50,894 m
+(its wall 10,621 m past the last module, as drawn; the bill of materials of every line is
+the same as before, 37/31/37/37/37/6/6/6/19 BU, and L2 now keeps its drawn pattern "een
+armatuur per 3 posities" instead of "zelf vormgeven"). In the overview L6–L8 are three
+short lines under the racks, as in DIALux. The real drawings of the first, second and
+third exports are unchanged (75,173/60,195/75,178/58,882 m and 19,241 m twice). In the
+proofs every far wall without a neighbour now expects the line as drawn (22 proofs
+rewritten, the message checked word for word), and six new ones cover the user's case
+(three short vertical rows in a hall of 68 m: 10,056 m each, 3 BU), the overview at true
+scale (L3 a blue line of 5,084 m centred on its modules, the modules 3056 mm apart; L1
+centred on its modules, not between its walls), the PDF overview unchanged, the number by
+the wall past a short row (`nummers` in `tools/proef-tekening-dxf.mjs`) and the minimum on
+a free side. Seventeen sabotages, each one at a time, all red (the far wall counting
+again: 8 and 15 MIS; the label and the split measured along the modules; the stretched
+overview, the blue line wall to wall, centred on the line, the number at the drawn start;
+no minimum, the minimum at 0,5 m, at the walled side, the PDF at true scale; the length to
+the far wall, "muur tot muur" always, the double "geen wand" message, the mirrored far
+distance): **1072 controles**.
 
 ### December 2026 — the projectenboek and the side panel
 
