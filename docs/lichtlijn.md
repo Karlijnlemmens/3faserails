@@ -229,7 +229,18 @@ columns by name), `DLX_TXT` the labels L1…L8, `DLX_DESC` the names, `DLX_CONT`
 walls, `DLX_CALC` the calculation planes and `DLX_AUX` the range circles of the
 sensors. A fixture is a **module** when its article parses as one (`moduleVelden()`),
 is a module in the article list, or — without a usable article — is about 1528 mm long;
-anything else (the Maximus, 1027791, 320 × 170 mm) is **nood**. Modules with the same
+anything else is **nood** (the Maximus, 1027791, 320 × 170 mm) — unless the article
+list calls it a sensor (`DXF_SENSOR_NAAM`: "sensor", "melder", "detector", "BEG",
+"PIR", "aanwezigheid", "beweging" in the name or the article): since 16 December 2026
+the lichtadviseur places the BEG in DIALux as a fixture of its own ("BEG sensor",
+article "Special", a 90 mm square with its index at a corner) instead of drawing its
+range circle, and such a fixture is a **sensor** at its centre, handled exactly like a
+circle (so the report says "De sensoren staan als armatuur in de tekening (BEG sensor
+(SPECIAL), 25 stuks): de tool zet ze op de blindplaat waar ze getekend zijn …" and the
+"Geen sensoren" note stays away). The inner line of a fixture is dropped only when it
+fills at least three quarters of the outer one in both directions (a module's 1435 in
+1528, a sensor's 70 in 90); a small figure inside a larger one — a sensor drawn on a
+Maximus — is a fixture of its own. Modules with the same
 height form a row (`DXF_RIJ`, 300 mm; vertical rows the same way with u along the line
 and v across it); a Maximus or a circle goes to the row it lies beside
 (`DXF_SENSOR_NAAST`, 2,5 m, on the circle's centre: the user, 10-12-2026, "in elk
@@ -276,8 +287,8 @@ module)". Sensors the same way, and a plate that already has nood or a sensor se
 the sensor to the nearest free plate with "(blindplaat M heeft nood)" / "(… heeft al
 een sensor)"; the kind comes from the rules of 15-12-2026 through
 `sensorenOpPlekken()` (BEG, one master per line, slaves around it, DALI when the line
-is DALI). No `DLX_AUX` layer means "Geen sensoren in de tekening" in the report, the
-lines stay without. The report (`toonTekeningVerslag()`, headed "Tekening") opens with
+is DALI). No `DLX_AUX` layer and no sensor fixtures means "Geen sensoren in de
+tekening" in the report, the lines stay without. The report (`toonTekeningVerslag()`, headed "Tekening") opens with
 the counts ("8 lijnen met 8 nummers, 179 modules 4090-L-HO, 20 Maximus, 16 sensoren en
 2 ruimtes (Montagehal, Opslagruimte)"), notes the Maximus article (the drawing's
 1027791 is the tool's 1005065-M, as the list has it), gives per line the wall-to-wall
@@ -660,6 +671,45 @@ a DXF in metres, and a rotated building (every module its own line: the reader e
 rows horizontal or vertical, as DIALux draws them). After the round: **969 controles**,
 seventeen new rules each made red once, the real drawing unchanged (8 lines, the same
 outcomes), `controleer-alles --pdf` green.
+
+### 16 December 2026 — the sensors as fixtures, and the drawing in metres
+
+The day after the release the user exported the same project again and sent
+`lichtlijnen_test.dxf`: "ik voeg nu een DXF toe maar hij herkent niks". Measured:
+`dxfOntleden()` found 0 lines, 0 modules, 0 rooms, while the layers were there
+(`DLX_LUM`, `DLX_OBJ`, `DLX_CONT`, …). The coordinates were 44,157 where the earlier
+file had 44 157: this export was **in metres**, with the same `$INSUNITS` 1 as the
+export in millimetres — exactly the case the review of 15-12 had refuted as "not DIALux
+input". Every threshold in the reader is in mm (a figure over 10 mm, a row within 300
+mm, a room over 1 m²), so nothing passed. Two more differences in this export: all
+fixtures on one layer `DLX_LUM` without an index number (the index text at the corner
+carries it, so that already worked), and **no `DLX_AUX`**: the sensors were in the
+fixture table as index 3, "BEG sensor", article "Special", 25 of them, drawn as a 90 mm
+square. The user then sent the same drawing in millimetres (`lichtlijnen_test2.dxf`),
+which read — 8 lines, 172 modules — but "hij zet de sensor nu als een extra maximus
+noodarmatuur": 48 Maximus instead of 23, every sensor a nood plate, because everything
+that is not a module was nood.
+
+Done, in two commits. **The sensors as fixtures**: a non-module whose table row
+names a sensor (`DXF_SENSOR_NAAM`) is a sensor at its centre and joins the circles in
+step 8 (`sensorArmaturen`, counted in `aantallen.sensoren`, `dxf.sensorArmaturen` and
+`dxf.sensorNamen` for the report line); the inner-line filter in step 1 demands that
+the inner figure fills three quarters of the outer one, because the proof's sensor on
+the Maximus (a 90 mm square inside the 320 × 170 box) was otherwise dropped as an inner
+line. Measured on `lichtlijnen_test2.dxf`: 23 Maximus and 25 sensors, line 1 "nood op
+positie 2, 30, 44; sensoren op positie 10 BEG Slave, 32 BEG Master, 46 BEG Slave", line 6
+one sensor moved from plate 44 (nood) to 42 with the note. **The unit**: `dxfNaarMm()`
+at the end of `dxfLezen()` (after the blocks are expanded), the rule above; measured on
+`lichtlijnen_test.dxf`: the same 8 lines, 172 modules, 23 Maximus, 25 sensors as the
+millimetre file, line 1 75,173 m, in the browser 0,4 s, the PDF 2,29 MB, no console
+errors, reading twice unchanged. The artificial drawing got `maakProefDxf({sensorArmatuur})`
+(no DLX_AUX, index 3 "BEG sensor"/Special as squares on the three sensor points, all
+fixtures on one layer `DLX_LUM`), `{eenheid:'m'|'cm'}` (every coordinate, text height and
+radius written in that unit) and `{zonderArmaturen}` for the extent fallback; four
+proofs, each made red once (the classification forced to false, the old inner-line
+filter, the "Geen sensoren" note without the second condition, the scale forced to 1,
+the extent rule removed): **972 controles**. The earlier customer drawing (mm, circles
+on DLX_AUX) reads as before: 179 modules, 20 Maximus, 16 sensors.
 
 ### December 2026 — the projectenboek and the side panel
 
