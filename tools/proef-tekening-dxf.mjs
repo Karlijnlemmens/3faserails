@@ -56,8 +56,12 @@
  *               rechts door op de hoogte van L1 (y 4000-8000, tot 22,9 m), de tweede rij krijgt
  *               dezelfde vijf modules als L1 en haar wand op 14,9 m, de losse wand vervalt; met
  *               lVorm:'links' ligt de poot links (x -8000 tot 0), de wand van de tweede rij op 0
+ *               lVorm:'beide' heeft een poot aan beide kanten (een T: x -8000 tot 22,9 m)
  *   stubOp      de x van de losse wand (standaard 12500): 12844 is precies DXF_WAND_VER voorbij
  *               de tweede rij, 12845 één mm meer
+ *   l1, rij2    de x van de modules van L1 en van de tweede rij (in plaats van de standaard; na
+ *               lVorm, dus met lVorm en l1 houdt de tweede rij de vijf modules)
+ *   losseWand   bij losseRij: de x van haar wand links (standaard 1000)
  */
 export const PROEF_DXF = {
   halA:{x0:0, y0:0, x1:14900, y1:8000}, halB:{x0:16000, y0:0, x1:24000, y1:8000},
@@ -107,14 +111,20 @@ export function maakProefDxf(opties){
   if(o.verreL3){ D.halB.y0 -= 8000; D.naamB.y -= 4000; }
   if(o.stubOp) D.stub.x = o.stubOp;
   let poot = null;   /* de L-vormige Hal A: de poot [x0, x1] op de hoogte van L1 (y 4000-8000) */
-  if(o.lVorm === 'links'){ poot = [-8000, 0]; D.naamA.x -= 3500; D.stub = null; D.rij2.xs = D.l1.xs.slice(); }
+  if(o.lVorm === 'beide'){ poot = [-8000, D.halA.x1 + 8000]; D.stub = null; D.rij2.xs = D.l1.xs.slice(); D.halB.x0 += 8000; D.halB.x1 += 8000; D.l3.x += 8000; D.naamB.x += 8000; }
+  else if(o.lVorm === 'links'){ poot = [-8000, 0]; D.naamA.x -= 3500; D.stub = null; D.rij2.xs = D.l1.xs.slice(); }
   else if(o.lVorm){ poot = [D.halA.x1, D.halA.x1 + 8000]; D.naamA.x += 2000; D.stub = null; D.rij2.xs = D.l1.xs.slice(); D.halB.x0 += 8000; D.halB.x1 += 8000; D.l3.x += 8000; D.naamB.x += 8000; }
+  /* na lVorm (die geeft de tweede rij de modules van L1): zo kan L1 korter zijn dan de rij ernaast */
+  if(o.l1) D.l1.xs = o.l1.slice();
+  if(o.rij2) D.rij2.xs = o.rij2.slice();
   let e = '';
   /* Hal A: elk wandstuk twee keer; de bovenwand als LWPOLYLINE, de onderwand als LINE */
   const A = D.halA;
   if(poot){
     /* de L: zes wandstukken, elk twee keer; de poot op y 4000-8000 rechts (of links) van de romp */
-    const yP = 4000, pts = poot[0] < A.x0
+    const yP = 4000, pts = poot[0] < A.x0 && poot[1] > A.x1
+      ? [[poot[0], yP], [A.x0, yP], [A.x0, A.y0], [A.x1, A.y0], [A.x1, yP], [poot[1], yP], [poot[1], A.y1], [poot[0], A.y1]]
+      : poot[0] < A.x0
       ? [[poot[0], yP], [A.x0, yP], [A.x0, A.y0], [A.x1, A.y0], [A.x1, A.y1], [poot[0], A.y1]]
       : [[A.x0, A.y0], [A.x1, A.y0], [A.x1, yP], [poot[1], yP], [poot[1], A.y1], [A.x0, A.y1]];
     pts.forEach((q, k) => { const r = pts[(k + 1) % pts.length]; e += wand(q, r) + wand(r, q); });
@@ -137,7 +147,7 @@ export function maakProefDxf(opties){
   D.l3.ys.forEach(y => { e += module(D.l3.x, y, true); });
   if(o.tussenmuur){ [16700, 19716].forEach(x => { e += module(x, D.rij2.y, false); }); e += tekst('DLX_TXT', B.x0 + 200, D.rij2.y + 500, 1812, 'L4'); }
   if(o.tweeLabels){ [16700, 19716, 26000, 29016].forEach(x => { e += module(x, D.rij2.y, false); }); e += tekst('DLX_TXT', B.x0 + 200, D.rij2.y + 500, 1812, 'L4') + tekst('DLX_TXT', 25300, D.rij2.y + 500, 1812, 'L5'); }
-  if(o.losseRij){ [2000, 5016].forEach(x => { e += module(x, -3000, false); }); e += wand([1000, -3500], [1000, -2500]); }
+  if(o.losseRij){ [2000, 5016].forEach(x => { e += module(x, -3000, false); }); const xw = o.losseWand != null ? o.losseWand : 1000; e += wand([xw, -3500], [xw, -2500]); }
   e += maximus(D.maximus.x, D.maximus.y) + maximus(D.maximus2.x, D.maximus2.y);
   if(o.downlights) for(let i = 0; i < 30; i++){ const x = B.x0 + 1000 + (i % 6) * 1000, y = B.y1 - 1000 - Math.floor(i / 6) * 1000, q = []; for(let j = 0; j < 32; j++) q.push([x + 80 * Math.cos(2 * Math.PI * j / 32), y + 80 * Math.sin(2 * Math.PI * j / 32)]); e += polyline('DLX_LUM 6', q, true) + tekst('DLX_LUMKEY_IDX', x + 80, y - 80, 180, '6'); }
   if(o.overig) e += armatuur(D.l1.xs[4] + 1528 + 1200, D.l1.y, 1500, 100, '4') + armatuur(2200, D.l1.y, 300, 150, '5');

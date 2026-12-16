@@ -292,13 +292,20 @@ units (`DXF_WAND_VER`, 3,056 m) before the first or beyond the last module** is 
 an L-shaped room the axis of a row runs on into the other leg while the lichtadviseur
 drew the line as long as the one beside it (the user, 16-12-2026: "wanneer ze hetzelfde
 zijn moeten ze evengroot afgebeeld worden"). Then the wall **where the rows beside it
-end** counts (same room, same direction, their own wall within two units of their last
-module; the nearest one beyond this row's last module and before the far wall), so both
-lines come out the same length, `r.wandBuur` keeps that wall and `r.wandVer` the far one,
-and the report says so with the length to the far wall should the line have to reach it
-after all. Is there no row beside it that ends earlier, the line runs to the far wall as
-it always did (a threshold alone would cut a row of three modules on a derde in a 14,9 m
-hall to 12,0 m), and the report flags it. For a vertical row the report says "boven" and
+end** counts: a row in the same room and direction whose last (first) module lies within
+half a unit of this row's (`DXF_RIJ_EINDE`, 764 mm) and whose own wall is within two
+units of it; of those walls the nearest one beyond this row's last module (never before
+it) and before the far wall. So both lines come out the same length, `r.wandBuur` keeps
+that wall and `r.wandVer` the far one, and the report says so with the length to the far
+wall should the line have to reach it after all (with a leg on both sides, also the
+length to both far walls). A row that ends elsewhere passes nothing on: a short row
+beside a long one, or a row of four modules beside one of three on a loose wall in a
+rectangular hall. Is there no such row, the line runs to the far wall as it always did
+(a threshold alone would cut a row of three modules on a derde in a 14,9 m hall to
+12,0 m), and the report flags it — for a row outside any closed room it says the row was
+not compared. A far wall without a neighbour is never mirrored to a side without a wall:
+that side gets `MARGE_LIEFST` and the report says so; a mirrored distance from an
+ordinary wall is named with its value. For a vertical row the report says "boven" and
 "onder" instead of "links" and "rechts". **The room** is the
 smallest closed wall contour of at least a square metre (`DXF_RUIMTE_MIN`) around the
 row's centre, and its name the `DLX_DESC` text nearest its centroid (within 2 m or
@@ -923,6 +930,28 @@ switched off (2 MIS), the threshold at infinity and at 2 999 mm (6 MIS each), th
 vertical wording (1 MIS): **1038 controles**. Open point 36 became 37 (the offerte
 reader of the same morning had taken 36 on `main`) and asks both questions now: the
 threshold, and whether a line without a row beside it should run to the far wall.
+
+**A second review of the neighbour rule (16 December 2026, six agents, four of them cut
+off by a usage limit).** Every finding of the two that finished was reproduced with the
+real code. The neighbour was taken at any distance and from any row: in the L a row of two
+modules beside the long row got "laatste 9,656 m (de wand van de lijn ernaast)", in the
+rectangular proof hall L1 with four modules (its wall 3,624 m on) was cut from 14,9 to
+12,5 m by the loose wall of the second row, which ends 1,488 m earlier, and a wall 1 mm
+before the last module gave "laatste -0,001 m". Now a row only passes its wall on when its
+last module lies within half a unit of this row's (`DXF_RIJ_EINDE`), and the wall must lie
+beyond this row's last module. A far wall without a neighbour was mirrored to a side
+without a wall (a 14,9 m hall with a slanted right wall gave 30,992 m); now that side gets
+0,5 m and the report says "daar is 0,5 m genomen (de wand links is ver)", and a mirrored
+ordinary distance is named ("daar is de afstand van links genomen (1 m)"). A row outside
+any closed room no longer claims "geen lijn ernaast eindigt eerder" — it was never
+compared, and the report now says that — and with a leg on both sides the second message
+adds the length to both far walls ("(tot beide verre wanden 30,9 m)"). The proof drawing
+got `l1`/`rij2` (the modules of L1 and of the second row, applied after `lVorm`),
+`lVorm:'beide'` (a T) and `losseWand`; six proofs, each made red once (the end-point check
+off: 2 MIS; the wall before the last module allowed, the mirroring of a far wall, the
+combined length, the wording outside a room: 1 MIS each): **1044 controles**. The five
+real drawings are unchanged: the third one 19,241 m for both lines, the other four the
+same lengths as before.
 
 ### December 2026 — the projectenboek and the side panel
 
