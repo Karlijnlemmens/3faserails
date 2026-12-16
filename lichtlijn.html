@@ -2451,16 +2451,22 @@ const overigTekst = o => (o.naam || 'armatuur zonder naam') + (o.code ? ' (' + o
    de tekening. slots: de regels in volgorde; nieuw(): een regel erbij. Geeft de ids
    van de gevulde regels en welke codes de catalogus niet kent. */
 function overigNaarArmaturen(overig, slots, nieuw, naamUitCode){
-  const gevuld = [], onbekend = [];
-  (overig || []).forEach(o => {
+  const gevuld = [], onbekend = [], codes = [];
+  /* de volgorde van het boek en de CODE per regel (armVolgorde, armatuur-groepen.js):
+     inbouw, opbouw, pendel, nood (NV), buiten (BV), op de catalogusnaam als de code
+     bekend is, anders op de naam uit de tekening; een CODE die al in het boek staat
+     wordt overgeslagen (de gebruiker, 16-12-2026) */
+  const regels = (overig || []).map(o => { const naam = o.code ? naamUitCode(o.code) : ''; return {o, naam}; });
+  const bezet = slots.filter(x => !armSlotLeeg(x.slot)).map(x => x.slot.aanduiding);
+  armVolgorde(regels, r => r.naam || r.o.naam || '', bezet).forEach(v => {
+    const o = v.regel.o, naam = v.regel.naam;
     let s = slots.find(x => armSlotLeeg(x.slot));
     if(!s) s = nieuw();
-    const naam = o.code ? naamUitCode(o.code) : '';
-    Object.assign(s.slot, {aanduiding:'', code:o.code || '', name:naam || o.naam || '', naamUitCatalogus:naam || '', groep:'', qty:o.aantal, opmerking:''});
-    gevuld.push(s.id);
+    Object.assign(s.slot, {aanduiding:v.code, code:o.code || '', name:naam || o.naam || '', naamUitCatalogus:naam || '', groep:'', qty:o.aantal, opmerking:''});
+    gevuld.push(s.id); codes.push({code:v.code, klasse:v.klasse, naam:naam || o.naam || ''});
     if(!naam && o.code) onbekend.push(o.code);
   });
-  return {gevuld, onbekend};
+  return {gevuld, onbekend, codes};
 }
 /* De lijnen van het project uit de tekening (dxfOntleden): per rij een lijn met de
    lengte muur tot muur, het nummer van het label, de module uit de tabel, het patroon
@@ -4111,6 +4117,7 @@ function laadDxf(bytes, naam){
     if(ont.dxf && ont.dxf.overig && ont.dxf.overig.length){
       const r = overigNaarArmaturen(ont.dxf.overig, ARMATUREN.map(a => ({id:a.id, slot:P.boek.armaturen[a.id] || (P.boek.armaturen[a.id] = leegArmSlot())})), () => { const a = voegArmatuurSlotToe(); return {id:a.id, slot:P.boek.armaturen[a.id]}; }, code => { const x = armNaamUitCode({}, code); return x.soort === 'gevuld' ? x.naam : ''; });
       if(r.onbekend.length) verslag.push({soort:'letop', tekst:'Artikelcode ' + r.onbekend.join(', ') + ' staat niet in de catalogus van de tool: bij Armaturen staat de naam uit de tekening, kijk hem na.'});
+      verslag.push({soort:'info', tekst:'Bij Armaturen staan ze op de volgorde van het boek (inbouw, opbouw, pendel, nood NV, buiten BV) met hun CODE: ' + r.codes.map(c => c.code + ' ' + c.naam.replace(/^Pragmalux\s+(LED\s+)?/i, '').split(/\s+/).slice(0, 4).join(' ') + (c.klasse ? '' : ' (soort niet herkend)')).join(', ') + '.'});
       buildArmList();
     }
   }

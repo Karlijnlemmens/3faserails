@@ -51,7 +51,7 @@ A suite of standalone HTML tools, in Dutch, for Distrilight's inside-sales staff
 | `suite-stijl.css`, `fonts/` | palette, badge row, focus ring; the screen fonts |
 | `zijpaneel.css` | the two-column layout with the dark-blue "live overzicht" side panel and the bottom button bar on a narrow screen, shared by the railtool, the armaturenboek, the lichtlijn and the bandrasters |
 | `pdf-huisstijl.js` | the PDF drawing layer shared by the three PDF tools |
-| `armatuur-groepen.js` | fixture types (`ARM_GROEPEN`) and their recognition (`matchArmGroep`) |
+| `armatuur-groepen.js` | fixture types (`ARM_GROEPEN`) and their recognition (`matchArmGroep`); the mounting class of a fixture and the order of the book with its CODE stamps when a tool fills the fixture rows from an uploaded document (`armMontageKlasse`, `armVolgorde`) |
 | `armatuur-rij.js` | one fixture row and the book that follows from it (the code stamp with its red remark, the armaturenlijst and its column ticks), shared by the armaturenboek and the railtool so both make it the same way |
 | `medewerkers.js`, `medewerker-fotos.js` | the colleagues who can appear as contact persons in the armaturenboek and the railtool (contact details, personal notes, photos); public by agreement — see `docs/armaturenboek.md` |
 | `armaturen-excel.js` | fills the fixture rows from inside sales' Excel list (A the code, F the total quantity, I the article code with its accessories behind a +, J the description, L the remark for the presenter), the name from the catalogue and the list's description as the check, with a choice window where they differ — shared by the armaturenboek and the railtool |

@@ -67,10 +67,52 @@ function is(wat, gekregen, verwacht){
      'ARM_VOCAB', 'armSchoon', 'armZinvolleTokens', 'ARM_TYPEWOORDEN', 'ARM_TUSSENWOORDEN',
      'ARM_NAAMWOORDEN', 'armNaamZone', 'ARM_SOORT', 'armSoorten', 'ARM_GROEP_SOORT', 'armBeginSoorten',
      'armBesteGroep', 'matchArmGroep', 'ARM_SCHRIJFWIJZE', 'armSuggestie',
-     'ARM_SERIES', 'armSerieKeuze', 'armKeuzeBlijft'],
+     'ARM_SERIES', 'armSerieKeuze', 'armKeuzeBlijft',
+     'ARM_KLASSEN', 'ARM_KLASSE_LEEG', 'armKlasseUitTekst', 'armMontageKlasse', 'armLetter', 'armVolgorde'],
     /* armSuggestie() rekent met bewerkAfstand() uit zoeken.js, dat de tools ook laden */
     readFileSync(join(root, 'zoeken.js'), 'utf8'), ['bewerkAfstand']);
   const groep = (t) => { const g = m.matchArmGroep(t); return g ? g.id : null; };
+
+  /* De montageklasse en de volgorde van het boek (de gebruiker, 16-12-2026): inbouw,
+     opbouw, pendel, nood (NV), buiten (BV), per armatuur de volgende letter. */
+  console.log('montageklasse en CODE-volgorde');
+  const klasse = t => m.armMontageKlasse(t);
+  is('het eerste klassewoord in de naam wint: een portiek met noodfunctie is buiten, een Dot die wordt ingebouwd is nood, een opbouw downlight is opbouw, een in-/opbouw downlight inbouw, een opbouwspot opbouw, een inbouwspot Uni inbouw',
+    ['Pragmalux LED Portiek Port-M PKVW IP66 IK10 2,75-5W DALI noodverlichting', 'Pragmalux DOT inbouw noodarmatuur, niet-continu, 1 Watt', 'Pragmalux LED Opbouw Downlight Mado 205 Mat IP40 12W',
+     'Pragmalux LED Inbouw/Opbouw Downlight Luna G2 IP44 8W/12W', 'Pragmalux Opbouwspot Penda Rond Kantelbaar wit RAL9003', 'DLC Inbouwspot Uni 8.5W 3000K 680lm'].map(klasse),
+    ['buiten', 'nood', 'opbouw', 'inbouw', 'opbouw', 'inbouw']);
+  is('de woorden van de gebruiker: downlight, paneel, bandraster, inlegarmatuur en spot zijn inbouw; opbouwarmatuur, plafonnière, wandarmatuur en TL waterdicht opbouw; pendelarmatuur pendel; noodverlichting (Uni, Picto, Dot Plus, Dot XL) nood; portiek, gevel, straatverlichting en breedstraler buiten',
+    ['Pragmalux LED Downlight Spectre SR IP54 13W Ø145 Buitenmaat', 'Pragmalux LED Paneel 60x60cm Sigma G2 IP44 38W Excl. LED Driver', 'LED Panel 60x60', 'Pragmalux LED Bandrasterarmatuur 1720x147 inbouw 38W', 'Pragmalux LED Inlegarmatuur Modul 60x60cm 30W', 'DLC LED Spot Juni 8W 4000K',
+     'LED Opbouwarmatuur Opus 1300mm', 'Pragmalux LED Plafonnière / Wandarmatuur Polo G3 IP64 12W', 'Pragmalux LED Wandarmatuur Blocq', 'Pragmalux LED TL Waterdicht Armatuur Hermes IP66 150cm 30-53W',
+     'Pragmalux LED Pendelarmatuur Circo Ø600mm', 'Pragmalux UNI vluchtroute noodarmatuur', 'Pragmalux PICTO vluchtroute noodarmatuur zelf test IP65 opbouw', 'Dot plus', 'DOTXL', 'noodverlichting',
+     'Pragmalux LED Portiek Port-M PKVW IP66', 'Pragmalux LED Gevelarmatuur Deca IP65', 'Pragmalux LED Straatverlichting Strada 40W', 'Pragmalux LED Breedstraler Auva G3 IP66'].map(klasse),
+    ['inbouw', 'inbouw', 'inbouw', 'inbouw', 'inbouw', 'inbouw', 'opbouw', 'opbouw', 'opbouw', 'opbouw', 'pendel', 'nood', 'nood', 'nood', 'nood', 'nood', 'buiten', 'buiten', 'buiten', 'buiten']);
+  is('aangevuld uit de catalogus: floodlight, bulkhead, grondspot en "Buiten Wandlamp" zijn buiten (niet "Buitenmaat"), hanglamp en highbay pendel, spiegelarmatuur en montagebalk opbouw; een los "nood" telt niet (bandraster + Nood, wandarmatuur NOOD, schroefset voor Nood); een module, driver, batterij of component is niets (de LED module UNI is geen Uni)',
+    ['Pragmalux LED Floodlight Auva IP66 50-150W Muursteun', 'Pragmalux LED Bulkhead Venus G2 IP65 8W-18W', 'DLC Grondspot Styx 100mm x D110mm', 'DLC Cannoli Buiten Wandlamp Antraciet', 'DLC Esra Hanglamp Opaal Glas 3-spot', 'Pragmalux LED Highbay Storm G3 100W', 'Pragmalux LED Spiegelarmatuur Spigo LED module 600mm', 'Pragmalux LED Montagebalk Linea 60cm',
+     'Pragmalux LED Bandraster Opaal 295x1560mm 43W + driver + Nood', 'DLC Led Wandarmatuur FR 19W 2370 lm zwart NOOD', 'Pragmalux LED Gevelarmatuur Squalo component schroefset voor Nood',
+     'Pragmalux PRX-component LED module UNI 1528mm dipswitch', 'Pragmalux LED Strip 24V LED Driver Max. 35W', 'Pragmalux batterij voor Picto noodarmatuur', 'Pragmalux Skyline component track adaptor set', 'Opvulring buitenmaat Ø190 gat Ø125 wit'].map(klasse),
+    ['buiten', 'buiten', 'buiten', 'buiten', 'pendel', 'pendel', 'opbouw', 'opbouw', 'inbouw', 'opbouw', 'buiten', '', '', '', '', '']);
+  is('zegt de naam niets, dan de naam van het herkende type: Hermes → Waterdicht Hermes → opbouw, Port M → Portiekarmatuur → buiten, Sigma → Paneel → inbouw, Circo → Pendelarmatuur → pendel, Juno → Noodverlichting → nood; Punto en een onbekende naam blijven leeg',
+    ['Hermes', 'Port M', 'SIGMA', 'Circo', 'Juno', 'Punto', 'Blabla 123'].map(klasse), ['opbouw', 'buiten', 'inbouw', 'pendel', 'nood', '', '']);
+  /* de catalogus zelf (6167 omschrijvingen op 16-12-2026): per klasse een ondergrens
+     die alleen omhoog mag, en wat als nood telt is klein en alleen noodverlichting */
+  {
+    const venster = {};
+    new Function('window', readFileSync(join(root, 'catalogus-data.js'), 'utf8'))(venster);
+    const namen = Object.values(venster.CATALOGUS).map(String);
+    const tel = {}; namen.forEach(n => { const k = klasse(n) || 'leeg'; tel[k] = (tel[k] || 0) + 1; });
+    is('de catalogus per klasse: minstens 3200 inbouw, 1000 opbouw, 150 pendel, 50 nood, 200 buiten; hoogstens 1500 zonder klasse',
+      [tel.inbouw >= 3200, tel.opbouw >= 1000, tel.pendel >= 150, tel.nood >= 50, tel.buiten >= 200, tel.leeg <= 1500, namen.length >= 6000], [true, true, true, true, true, true, true]);
+    is('elke catalogusnaam die nood is noemt een noodarmatuur, een vluchtroute of een naam van de noodverlichting; geen downlight met noodmodule zit erbij',
+      namen.filter(n => klasse(n) === 'nood').filter(n => !/nood ?(armatuur|verlichting)|vluchtroute|picto|uni|dot|maximus|norma|juno|notra/i.test(n) || /downlight|paneel/i.test(n)), []);
+  }
+  is('de letters: A, Z, AA, AB', [0, 25, 26, 27].map(m.armLetter), ['A', 'Z', 'AA', 'AB']);
+  const vo = m.armVolgorde([{n:'Pragmalux PICTO vluchtroute noodarmatuur'}, {n:'Pragmalux LED TL Waterdicht Armatuur Hermes'}, {n:'Sigma'}, {n:'Port M'}, {n:'Pragmalux UNI vluchtroute noodarmatuur'}, {n:'Punto'}, {n:'Pendelarmatuur Circo'}], r => r.n, ['A']);
+  is('armVolgorde: inbouw, opbouw, pendel, zonder klasse, nood, buiten; de letters lopen door en slaan de A over die al in het boek staat; de tweede nood is NV2; de buiten BV',
+    vo.map(x => [x.code, x.klasse, x.regel.n.split(' ').pop()]),
+    [['B', 'inbouw', 'Sigma'], ['C', 'opbouw', 'Hermes'], ['D', 'pendel', 'Circo'], ['E', '', 'Punto'], ['NV', 'nood', 'noodarmatuur'], ['NV2', 'nood', 'noodarmatuur'], ['BV', 'buiten', 'M']]);
+  is('binnen een klasse blijft de volgorde van het document: twee downlights in de volgorde waarin ze kwamen, A en B',
+    m.armVolgorde([{n:'Downlight Zone'}, {n:'Downlight Spectre'}], r => r.n, []).map(x => x.code + ' ' + x.regel.n), ['A Downlight Zone', 'B Downlight Spectre']);
 
   console.log('armatuurherkenning');
   /* De twee fouten die aanleiding waren voor de naam-achter-het-soortwoord-regel. */
@@ -3318,8 +3360,10 @@ function is(wat, gekregen, verwacht){
      'dxfPlek', 'dxfPasMaken', 'lijnenUitTekening', 'DWG_TEKST', 'DXF_BINAIR_TEKST', 'tekeningSoort', 'ruimteNummer', 'leegRuimte'],
     /* de selectie werkt op het project P van de pagina: hier een leeg project, dat de proeven vullen */
     'const DATA = globalThis.__lichtlijnData;\nlet P = {lijnen:[], ruimtes:[], actief:null};\n'
-    /* overigNaarArmaturen() kijkt met armSlotLeeg() uit armatuur-rij.js of een regel leeg is */
-    + snijUit(readFileSync(join(root, 'armatuur-rij.js'), 'utf8'), 'armSlotLeeg') + '\n' + snijUit(readFileSync(join(root, 'armatuur-rij.js'), 'utf8'), 'armAccessoires'), ['P', 'armSlotLeeg']);
+    /* overigNaarArmaturen() kijkt met armSlotLeeg() uit armatuur-rij.js of een regel leeg is,
+       en zet de regels op volgorde met armVolgorde() uit armatuur-groepen.js (dat zoeken.js nodig heeft) */
+    + snijUit(readFileSync(join(root, 'armatuur-rij.js'), 'utf8'), 'armSlotLeeg') + '\n' + snijUit(readFileSync(join(root, 'armatuur-rij.js'), 'utf8'), 'armAccessoires')
+    + '\n' + readFileSync(join(root, 'zoeken.js'), 'utf8') + '\n' + readFileSync(join(root, 'armatuur-groepen.js'), 'utf8'), ['P', 'armSlotLeeg', 'armVolgorde']);
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
   /* Sinds 7-12-2026 houdt de tool een marge vrij van de muur aan beide kanten (0,5 m,
@@ -4131,7 +4175,11 @@ function is(wat, gekregen, verwacht){
   /* de overige armaturen in de regels van stap 3: de eerste lege regel, de naam uit de catalogus als de code erin staat, anders die van de tekening; een regel erbij als ze op zijn */
   const dx_slots = [{id:'arm01', slot:{aanduiding:'A', name:'Al gevuld', code:'1', groep:'', qty:2}}, {id:'arm02', slot:m.leegArmSlot()}];
   const dx_ov_r = m.overigNaarArmaturen(dx_ov.T.dxf.overig, dx_slots, () => { const s = {id:'arm03', slot:m.leegArmSlot()}; dx_slots.push(s); return s; }, code => code === '1005102' ? 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)' : '');
-  is('overigNaarArmaturen: de Hermes in de eerste lege regel (arm02) met de naam uit de tekening (code niet in de catalogus, gemeld), de PICTO in een nieuwe regel (arm03) met de naam uit de catalogus; aantal uit de tekening; de gevulde regel blijft staan', [dx_ov_r, dx_slots.map(x => [x.id, x.slot.code, x.slot.name, x.slot.naamUitCatalogus, x.slot.qty])], [{gevuld:['arm02', 'arm03'], onbekend:['1000480']}, [['arm01', '1', 'Al gevuld', undefined, 2], ['arm02', '1000480', 'LED Waterproof Hermes IP66 30-53W', '', 1], ['arm03', '1005102', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)', 1]]]);
+  is('overigNaarArmaturen: de Hermes in de eerste lege regel (arm02) met de naam uit de tekening (code niet in de catalogus, gemeld), de PICTO in een nieuwe regel (arm03) met de naam uit de catalogus; aantal uit de tekening; de gevulde regel blijft staan; de CODE: de Hermes (opbouw) B omdat A al in het boek staat, de PICTO (nood) NV', [dx_ov_r, dx_slots.map(x => [x.id, x.slot.aanduiding, x.slot.code, x.slot.name, x.slot.naamUitCatalogus, x.slot.qty])], [{gevuld:['arm02', 'arm03'], onbekend:['1000480'], codes:[{code:'B', klasse:'opbouw', naam:'LED Waterproof Hermes IP66 30-53W'}, {code:'NV', klasse:'nood', naam:'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)'}]}, [['arm01', 'A', '1', 'Al gevuld', undefined, 2], ['arm02', 'B', '1000480', 'LED Waterproof Hermes IP66 30-53W', '', 1], ['arm03', 'NV', '1005102', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)', 1]]]);
+  /* de volgorde van het boek (de gebruiker, 16-12-2026): de tekening heeft de PICTO vóór de Hermes, het boek zet inbouw, opbouw, pendel, nood, buiten - dus de Hermes (A) boven de PICTO (NV), en een Port-M (buiten) onderaan als BV */
+  const dx_vo_slots = [{id:'arm01', slot:m.leegArmSlot()}, {id:'arm02', slot:m.leegArmSlot()}, {id:'arm03', slot:m.leegArmSlot()}];
+  const dx_vo_r = m.overigNaarArmaturen([{code:'1005102', naam:'PICTO', aantal:2}, {code:'2023456', naam:'Port M', aantal:1}, {code:'1000480', naam:'LED Waterproof Hermes IP66 30-53W', aantal:2}], dx_vo_slots, () => { throw new Error('geen regel nodig'); }, code => ({'1005102':'Pragmalux PICTO vluchtroute noodarmatuur zelf test IP65 opbouw', '1000480':'Pragmalux LED TL Waterdicht Armatuur Hermes IP66 150cm 30-53W'})[code] || '');
+  is('uit de tekening PICTO, Port M, Hermes; in het boek Hermes A (opbouw), PICTO NV (nood), Port M BV (buiten, de klasse uit het type Portiekarmatuur Port M omdat de code niet in de catalogus staat)', [dx_vo_r.codes.map(c => c.code + ' ' + c.klasse), dx_vo_slots.map(x => x.slot.aanduiding + ' ' + x.slot.code), dx_vo_r.onbekend], [['A opbouw', 'NV nood', 'BV buiten'], ['A 1000480', 'NV 1005102', 'BV 2023456'], ['2023456']]);
   const dx_muur = dx_var({tussenmuur:true});
   is('twee ruimtes naast elkaar met een rij op dezelfde hoogte: de wand ertussen splitst de rij; L4 in Hal B, 8 m muur tot muur, 2 modules', [dx_muur.T.aantallen.lijnen, dx_muur.T.dxf.ruimtes.map(r => [r.naam, r.rijen]), dx_muur.lijn(4).lengte, dx_muur.pos(dx_muur.lijn(4)), dx_muur.P.ruimtes[dx_muur.P.ruimtes.findIndex(r => r.id === dx_muur.lijn(4).ruimte)].naam, dx_muur.lijn(2).lengte], [4, [['Hal B', 2], ['Hal A', 2]], '8', 'mbm', 'Hal B', '14,5']);
   const dx_twee = dx_var({tweeLabels:true});
@@ -4149,7 +4197,7 @@ function is(wat, gekregen, verwacht){
   is('de DXF een tweede keer inlezen (niet stil): de Maximus blijft op zijn plaat en de sensoren waar ze stonden (de sensor op de noodplaat naar de vrije plaat, niet de nood opzij); het verslag zegt het', [dx_twee2.P.lijnen.map(l => [l.nood.slice(), JSON.stringify(l.sensoren)]), dx_v4.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('sensor van positie 4 naar 6 en 6 naar 8 (de blindplaat heeft nood of al een sensor)'), dx_v4.some(v => v.tekst.includes('nood van positie'))], [dx_voor, true, false]);
   is('een binaire DXF (AutoCAD Binary DXF) heeft zijn eigen melding; zonder lijnen (ook met een ruimtenaam) maakt de DXF het project; de overzichtspagina van het boek zegt bij een DXF "muur tot muur"', [m.tekeningSoort(dx_bytes('AutoCAD Binary DXF\r\n\u001a\u0000...'), 'a.dxf'), m.DXF_BINAIR_TEKST, llBron.includes("if(soort === 'dxf-binair'){ Melding.fout(DXF_BINAIR_TEKST); return; }"), llBron.includes("const nieuw = P.lijnen.every(l => !lengteMm(l) && !(l.naam || '').trim());"), llBron.includes("(P.werktekening && P.werktekening.dxf ? 'De lengte van elke lijn is de maat muur tot muur uit de tekening (de wanden loodrecht op de lijn) en staat op haar eigen pagina.' : 'De tekening heeft geen maten:")], ['dxf-binair', 'Dit is een binaire DXF; sla de tekening op als DXF in tekstvorm (ASCII), zoals DIALux hem exporteert.', true, true, true]);
   is('MTEXT met codes (de naam van Hal B), een TEXT met uitlijnpunt (L3 op 11/21) en een blok in een blok (de rechterwand van Hal B) worden gelezen', [dx_d.entiteiten.find(e => e.laag === 'DLX_DESC' && /Hal B/.test(e.tekst)).tekst, dx_d.entiteiten.find(e => e.tekst === 'L3').x, dx_d.entiteiten.find(e => e.tekst === 'L3').y, dx_d.entiteiten.filter(e => e.soort === 'lijn' && e.laag === 'DLX_CONT' && e.punten.every(q => q[0] === 24000)).length], ['Hal B', 19000, 8500, 1]);
-  is('de knop leest PDF, DXF en DWG en zegt bij een DWG wat te doen; de DXF-lezer en lijnenUitTekening staan in de tool', [llBron.includes('accept="application/pdf,.pdf,.dxf,.dwg"'), llBron.includes("if(soort === 'dwg'){ Melding.fout(DWG_TEKST); return; }"), llBron.includes("verslag = lijnenUitTekening(P, ont); verbergVerslagen();"), llBron.includes("overigNaarArmaturen(ont.dxf.overig, ARMATUREN.map(")], [true, true, true, true]);
+  is('de knop leest PDF, DXF en DWG en zegt bij een DWG wat te doen; de DXF-lezer en lijnenUitTekening staan in de tool; het verslag noemt de CODE per armatuur in stap 3', [llBron.includes('accept="application/pdf,.pdf,.dxf,.dwg"'), llBron.includes("if(soort === 'dwg'){ Melding.fout(DWG_TEKST); return; }"), llBron.includes("verslag = lijnenUitTekening(P, ont); verbergVerslagen();"), llBron.includes("overigNaarArmaturen(ont.dxf.overig, ARMATUREN.map("), llBron.includes("met hun CODE: ' + r.codes.map(")], [true, true, true, true, true]);
 }
 
 /* ---------------------------------------------------------------- verslag ---- */

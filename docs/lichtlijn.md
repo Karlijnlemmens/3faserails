@@ -239,7 +239,16 @@ filled into the fixture rows of step 3 by `overigNaarArmaturen()` the way the Ex
 list is (the first empty row, or a new one; the article code; the name from the
 catalogue when the code is in it, otherwise the name from the drawing with a let-op
 "staat niet in de catalogus van de tool … kijk hem na"; the count from the drawing;
-the user, 16-12-2026: "wel invullen in het armaturenboek eronder"), reported as "4
+the user, 16-12-2026: "wel invullen in het armaturenboek eronder") — **in the order
+of the book, with their CODE** (the user, the same day: inbouw, opbouw, pendel,
+noodverlichting, buitenverlichting from top to bottom, the next letter per fixture,
+NV for nood and BV for buiten — "CODE A Sigma, CODE B Hermes, CODE NV Dot Plus, CODE
+BV Port M"): `armVolgorde()` in `armatuur-groepen.js` (`docs/gedeeld.md`) reads the
+class from the catalogue name, or from the drawing's name and the recognised type
+when the code is unknown, sorts, skips a CODE the user already put in the book and
+stamps the rest, and the report says "Bij Armaturen staan ze op de volgorde van het
+boek (inbouw, opbouw, pendel, nood NV, buiten BV) met hun CODE: A TL Waterdicht
+Armatuur Hermes, NV PICTO vluchtroute noodarmatuur" — reported first as "4
 armaturen in de tekening horen niet bij de lichtlijn (geen module, Maximus of sensor):
 bij Armaturen gezet (stap 3) …: … ×2" — unless the article
 list calls it a sensor (`DXF_SENSOR_NAAM`: "sensor", "melder", "detector", "BEG",
@@ -787,6 +796,33 @@ test goes first. Refuted: a sensor square without its index text (not a DIALux e
 every fixture gets one, at distance 0 in all 231 + 210 + 20 texts), and the wording
 "four proofs". Six proofs, each made red once; **981 controles**; the four real
 drawings unchanged.
+
+**The order of the book and the CODE per fixture** (the user, later on 16-12-2026):
+"wanneer je het armaturenboek invult vanaf een geupload document (op excel na) altijd
+de volgende volgorde: eerst inbouwarmaturen (downlight, paneel of panel, bandraster,
+inlegarmatuur, spot), vervolgens opbouw (opbouwarmatuur, plafonniere, wandarmatuur,
+TL waterdicht), vervolgens pendel (pendelarmatuur), vervolgens noodverlichting (CODE
+NV: Uni, Picto, Dot plus, Dot XL), vervolgens buitenverlichting (CODE BV:
+portiekarmatuur, gevelarmatuur, straatverlichting, breedstraler); per verschillend
+armatuur opeenvolgend van het alfabet — CODE A Sigma, CODE B Hermes, CODE NV Dot plus,
+CODE BV Port M; de zoekwoorden aanvullen en verbeteren aan de hand van de catalogus."
+The recogniser and the ordering live in `armatuur-groepen.js` so the armaturenboek
+and the railtool can call the same thing when they fill from a document one day
+(`armMontageKlasse()`, `armVolgorde()`; the words, the catalogue counts and the
+assumptions — highbay hangs, bulkhead is buiten, a second nood type is NV2 — are in
+`docs/gedeeld.md`); `overigNaarArmaturen()` sorts the overig fixtures through it before
+it fills the rows and stamps the CODE, and skips a CODE that is already in the book.
+On the third drawing the Hermes (opbouw) now comes first as A and the PICTO (nood) as
+NV, the report naming both; in the browser no errors. Proofs: the first class word
+wins (a Port-M with "noodverlichting" in its name is buiten, a DOT "inbouw
+noodarmatuur" nood, an "Opbouw Downlight" opbouw), the user's words and the ones
+added from the catalogue, the fallback on the type name ("Hermes" → opbouw, "Port M"
+→ buiten), the catalogue counts per class as lower bounds, the letters past Z, the
+order with a used A skipped and NV2 for a second nood type, and on
+`overigNaarArmaturen()` a drawing with the PICTO before the Hermes and a Port M with an
+unknown code — Hermes A, PICTO NV, Port M BV. Three sabotages red (nood first in the
+order; "buitenmaat" counted as buiten; the tool filling in drawing order): **991
+controles**.
 
 ### December 2026 — the projectenboek and the side panel
 

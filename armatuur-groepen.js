@@ -471,3 +471,107 @@ function armKeuzeBlijft(gekozenId, oudeNaam, nieuweNaam){
   const voor = matchArmGroep(oudeNaam), na = matchArmGroep(nieuweNaam);
   return (voor ? voor.id : null) === (na ? na.id : null);
 }
+
+/* ---------------------------------------------------------------------------
+   De montageklasse van een armatuur, en de CODE-stempels op volgorde (16-12-2026).
+
+   De gebruiker: wordt het armaturenboek gevuld vanuit een geüpload document - op de
+   Excel-lijst na, die houdt haar eigen volgorde - dan staan de armaturen altijd van
+   boven naar beneden: eerst inbouw, dan opbouw, dan pendel, dan noodverlichting
+   (CODE NV), dan buitenverlichting (CODE BV); per verschillend armatuur de volgende
+   letter van het alfabet: "CODE A Sigma, CODE B Hermes, CODE NV Dot Plus, CODE BV
+   Port M". Vandaag vult alleen de lichtlijn zo (de DIALux-DXF, overigNaarArmaturen()
+   in lichtlijn.html); een volgende tool die uit een document vult, roept hetzelfde aan.
+
+   De klasse volgt uit de omschrijving: de catalogusnaam als de code bekend is, anders
+   de naam uit het document. Het EERSTE klassewoord in de naam wint, want de catalogus
+   zet het soortwoord vooraan ("Pragmalux LED Portiek Port-M … DALI noodverlichting"
+   is een portiekarmatuur met noodfunctie, "Pragmalux DOT inbouw noodarmatuur" een
+   noodarmatuur die wordt ingebouwd, "Opbouw Downlight Mado" opbouw, "Inbouw/Opbouw
+   Downlight Luna" inbouw, "Opbouwspot Penda" opbouw en "Inbouwspot Uni" inbouw). Zegt
+   de naam niets, dan de naam van het herkende type (matchArmGroep: "Hermes" uit een
+   tekening zonder code → Waterdicht Hermes → opbouw, "Port M" → Portiekarmatuur Port M
+   → buiten). Zegt ook die niets, dan is de klasse leeg: zo'n armatuur staat tussen
+   pendel en nood en krijgt gewoon een letter.
+
+   De woorden zijn die van de gebruiker, nagelopen en aangevuld in de catalogus
+   (catalogus-data.js, 6167 omschrijvingen, geteld op 16-12-2026):
+     inbouw  downlight 1178, paneel 912 (panel 6), bandraster 269, inleg 247,
+             inbouw(spot) 485, spot 36 - "spot" is van de gebruiker: een kale "Spot
+             Juni" is inbouw, een opbouwspot/pendelspot/buitenspot/grondspot niet,
+             want dat woord staat ervóór
+     opbouw  opbouw 429, plafonnière 396, wandarmatuur 433, waterdicht 180 (de "TL
+             waterdicht" van de gebruiker, TL 181 - alle Hermes), wandlamp, batten,
+             montagebalk, spiegelarmatuur 62
+     pendel  pendel 130 (pendelarmatuur, pendelspot), hanglamp, pendant; highbay 57
+             en lowbay hangen (aanname, docs/OPEN-PUNTEN.md)
+     nood    noodarmatuur/noodverlichting 67, vluchtroute 15, en de namen van de
+             noodverlichting als woord - Dot (ook DotXL, Dot Plus), Uni, Picto,
+             Maximus, Norma, Juno, Notra - zodat "Dot plus" uit een tekening zonder
+             code ook nood is. Een los "nood" telt niet: "Bandraster … + driver +
+             Nood" en "Wandarmatuur FR … NOOD" zijn armaturen met noodfunctie, en
+             "noodmodule" (529) is een downlight met een noodmodule erin.
+     buiten  portiek 45, gevelarmatuur 54, straatverlichting 20, breedstraler 19
+             (floodlight 13, schijnwerper), bulkhead 42 (galerij en portiek:
+             aanname), buiten 13 - niet "buitenmaat" -, grondspot 9, paaltop, mast
+     geen    een los accessoire, driver, batterij, component of module is geen
+             armatuur van een klasse (de "LED module UNI" van de lichtlijn is geen
+             Uni-noodarmatuur).
+   De klasse is leeg voor wat niets van dit zegt. ARM_KLASSEN staat in de volgorde
+   van het boek; de CODE van nood en buiten is vast (NV, BV), een tweede type in die
+   klasse telt door: NV2, NV3 (aanname, docs/OPEN-PUNTEN.md). */
+const ARM_KLASSEN = [
+  {klasse:'inbouw', volgorde:0, re:/inbouw|downlight|paneel|panel|bandraster|inleg|spot/},
+  {klasse:'opbouw', volgorde:1, re:/opbouw|plafonni|plafond|wandarmatuur|wandlamp|waterdicht|\btl\b|batten|montagebalk|spiegel/},
+  {klasse:'pendel', volgorde:2, re:/pendel|hanglamp|pendant|highbay|lowbay/},
+  {klasse:'nood',   volgorde:4, code:'NV', re:/nood ?(armatuur|armaturen|verlichting|unit)|vluchtroute|vluchtweg|\bpicto|\bmaximus|\bnorma\b|\bjuno\b|\bnotra\b|\bdot ?(xl|plus)?\b|\buni\b/},
+  {klasse:'buiten', volgorde:5, code:'BV', re:/buiten(?!maat)|portiek|gevel|straat|breedstraler|floodlight|schijnwerper|bulkhead|grondspot|paaltop|lichtmast|\bmast\b|bollard|bolder/},
+  {klasse:'',       volgorde:3, re:/\bmodule\b|\bdriver\b|batterij|accessoire|component/},
+];
+const ARM_KLASSE_LEEG = 3; /* de plek van een armatuur zonder klasse: tussen pendel en nood */
+/* De klasse uit één tekst: het eerste klassewoord wint ('' als dat woord zegt dat
+   het geen armatuur is); null als er geen klassewoord in staat. */
+function armKlasseUitTekst(txt){
+  const t = String(txt || '').toLowerCase();
+  let beste = null;
+  ARM_KLASSEN.forEach(k => {
+    const m = k.re.exec(t);
+    if(m && (!beste || m.index < beste.index)) beste = {index:m.index, klasse:k.klasse};
+  });
+  return beste ? beste.klasse : null;
+}
+/* De montageklasse van een armatuur: 'inbouw', 'opbouw', 'pendel', 'nood', 'buiten'
+   of '' - uit de naam; zegt die niets, uit de naam van het herkende type. */
+function armMontageKlasse(naam){
+  const uitNaam = armKlasseUitTekst(naam);
+  if(uitNaam !== null) return uitNaam;
+  const g = matchArmGroep(naam);
+  return (g && armKlasseUitTekst(g.naam)) || '';
+}
+/* De letter bij een volgnummer: 0 → A, 25 → Z, 26 → AA. */
+function armLetter(i){
+  let s = ''; i++;
+  while(i > 0){ i--; s = String.fromCharCode(65 + i % 26) + s; i = Math.floor(i / 26); }
+  return s;
+}
+/* De regels op de volgorde van het boek met hun CODE: inbouw, opbouw, pendel,
+   (zonder klasse), nood, buiten; binnen een klasse blijft de volgorde van het
+   document. naamVan(regel) geeft de omschrijving; gebruikt zijn de codes die al in
+   het boek staan (een regel die de gebruiker zelf al had gevuld), die worden
+   overgeslagen. Geeft [{regel, klasse, code}] terug. */
+function armVolgorde(regels, naamVan, gebruikt){
+  const bezet = new Set((gebruikt || []).map(c => String(c || '').trim().toUpperCase()).filter(Boolean));
+  const plek = k => { const d = ARM_KLASSEN.find(x => x.klasse === k); return d ? d.volgorde : ARM_KLASSE_LEEG; };
+  const rij = regels.map((regel, i) => ({regel, klasse:armMontageKlasse(naamVan(regel)), i}));
+  rij.sort((a, b) => plek(a.klasse) - plek(b.klasse) || a.i - b.i);
+  let letter = 0; const vast = {};
+  return rij.map(r => {
+    const def = ARM_KLASSEN.find(x => x.klasse === r.klasse);
+    let code;
+    if(def && def.code){
+      do { vast[def.code] = (vast[def.code] || 0) + 1; code = def.code + (vast[def.code] > 1 ? vast[def.code] : ''); } while(bezet.has(code));
+    }
+    else { do { code = armLetter(letter++); } while(bezet.has(code)); }
+    return {regel:r.regel, klasse:r.klasse, code};
+  });
+}
