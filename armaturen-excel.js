@@ -16,6 +16,12 @@
    De regels komen in de lege regels van de tool, achter wat er al staat; er wordt niets
    overschreven.
 
+   Sinds december 2026 komt ook de offerte (offerte-lezer.js) hierlangs: die leest zelf
+   de PDF en geeft de regels in dezelfde vorm aan ArmaturenExcel.laadRegels(), met per
+   artikel de omschrijving al los (regel.delen), zodat de catalogus-controle, het
+   keuzevenster en de melding voor allebei hetzelfde zijn. De teksten in het venster
+   noemen de bron (BRONNEN).
+
    Een .xlsx is een zip met XML erin. Lezen gaat zonder bibliotheek: de inhoudsopgave van
    de zip aflopen, de onderdelen uitpakken met DecompressionStream('deflate-raw') en de
    cellen uit de XML halen. Een .csv (komma of puntkomma) mag ook; een oud .xls-bestand
@@ -241,6 +247,12 @@ const ArmaturenExcel = (function(){
   'use strict';
   let o = null;   /* wat de tool bij koppel() meegaf */
 
+  /* waar de regels vandaan komen, voor de teksten: de Excel-lijst of de offerte */
+  const BRONNEN = {
+    excel:   {Label:'Excel-lijst', label:'de Excel-lijst', plek: r => 'Excel-rij ' + r.rij},
+    offerte: {Label:'Offerte', label:'de offerte', plek: r => 'offerte, pagina ' + r.pagina + ', rij ' + r.rij},
+  };
+
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'})[c]);
   const metVerschil = woorden => woorden.map(x => x.mee ? esc(x.w) : '<mark>' + esc(x.w) + '</mark>').join(' ');
 
@@ -260,7 +272,8 @@ const ArmaturenExcel = (function(){
      artikelcode, de naam, het aantal, de opmerking en de accessoires. Bij een verschil
      staat eerst de omschrijving uit de catalogus erin; de keuze volgt in het venster.
      Een accessoire krijgt het aantal van zijn regel: "1000947-OS + 1000282" met 8 in
-     de totaalkolom is acht keer het paneel met zijn noodmodule. */
+     de totaalkolom is acht keer het paneel met zijn noodmodule - tenzij de bron het
+     aantal per deel al weet (de offerte: elk artikel op zijn eigen regel, regel.delen). */
   function vul(regels){
     const telling = {gelijk:0, anders:0, catalogus:0, excel:0, leeg:0}, verschillen = [];
     let plek = 0, accessoires = 0;
@@ -269,7 +282,7 @@ const ArmaturenExcel = (function(){
       while(plek < ids.length && !armSlotLeeg(o.regel(ids[plek]))) plek++;
       const id = plek < ids.length ? ids[plek] : o.nieuweRegel();
       plek++;
-      const s = o.regel(id), delen = excelDelen(regel);
+      const s = o.regel(id), delen = regel.delen || excelDelen(regel);
       const namen = delen.map((d, i) => {
         const v = excelVergelijk(d);
         telling[v.soort]++;
@@ -284,7 +297,7 @@ const ArmaturenExcel = (function(){
       s.groep = '';
       s.qty = regel.aantal;
       s.opmerking = regel.opmerking;
-      s.accessoires = delen.slice(1).map((d, i) => ({code: d.artikelcode, name: namen[i + 1].naam, naamUitCatalogus: namen[i + 1].auto, qty: regel.aantal}));
+      s.accessoires = delen.slice(1).map((d, i) => ({code: d.artikelcode, name: namen[i + 1].naam, naamUitCatalogus: namen[i + 1].auto, qty: d.aantal != null ? d.aantal : regel.aantal}));
       accessoires += s.accessoires.length;
     });
     return {telling, verschillen, accessoires};
@@ -301,14 +314,14 @@ const ArmaturenExcel = (function(){
   }
 
   /* De keuze per verschil, in een venster dat pas dicht gaat als alles gekozen is. */
-  function kies(verschillen, klaar){
+  function kies(verschillen, bron, klaar){
     const dlg = document.createElement('dialog'); dlg.className = 'axl-venster';
     dlg.innerHTML = '<h3>De omschrijving wijkt af van de catalogus</h3>'
       + '<p class="axl-uitleg">Bij ' + (verschillen.length === 1 ? 'dit artikel' : 'deze ' + verschillen.length + ' artikelen')
-      + ' is de omschrijving in de Excel-lijst niet woord voor woord gelijk aan die in de catalogus. Kies per artikel welke blijft; '
+      + ' is de omschrijving in ' + esc(bron.label) + ' niet woord voor woord gelijk aan die in de catalogus. Kies per artikel welke blijft; '
       + 'wat verschilt, is gemarkeerd.</p>'
       + '<div class="axl-alles"><button type="button" data-alles="catalogus">Overal de catalogus</button>'
-      + '<button type="button" data-alles="excel">Overal de Excel-lijst</button></div>'
+      + '<button type="button" data-alles="excel">Overal ' + esc(bron.label) + '</button></div>'
       + '<div class="axl-lijst"></div>'
       + '<div class="axl-voet"><span class="axl-nog"></span><button type="button" class="axl-ok" disabled>Overnemen</button></div>';
     const lijst = dlg.querySelector('.axl-lijst'), ok = dlg.querySelector('.axl-ok'), nog = dlg.querySelector('.axl-nog');
@@ -321,9 +334,9 @@ const ArmaturenExcel = (function(){
       const [wc, wx] = woordVerschil(v.catalogus, v.excel);
       const blok = document.createElement('fieldset'); blok.className = 'axl-regel';
       blok.innerHTML = '<legend>' + esc(v.regel.code || 'Regel ' + v.regel.rij) + ' &middot; ' + (v.deel ? 'accessoire ' : '') + esc(v.artikelcode)
-        + ' <span>(Excel-rij ' + v.regel.rij + ')</span></legend>'
+        + ' <span>(' + esc(bron.plek(v.regel)) + ')</span></legend>'
         + '<label><input type="radio" name="axl' + i + '" value="catalogus"><b>Catalogus</b><span>' + metVerschil(wc) + '</span></label>'
-        + '<label><input type="radio" name="axl' + i + '" value="excel"><b>Excel-lijst</b><span>' + metVerschil(wx) + '</span></label>';
+        + '<label><input type="radio" name="axl' + i + '" value="excel"><b>' + esc(bron.Label) + '</b><span>' + metVerschil(wx) + '</span></label>';
       blok.querySelectorAll('input').forEach(r => r.addEventListener('change', () => { v.keuze = r.value; bij(); }));
       lijst.appendChild(blok);
     });
@@ -348,24 +361,32 @@ const ArmaturenExcel = (function(){
         + 'de omschrijving uit J en de opmerking uit L - een regel telt als er in I of J iets staat.', {bij: o.knop});
       return;
     }
+    laadRegels(regels, {naam: bestand.name, bron: 'excel'});
+  }
+
+  /* De regels (uit excelArmatuurRegels(), of uit de offerte) in de tool, met de melding
+     en het keuzevenster. opties: naam (het bestand), bron ('excel' of 'offerte'), vooraf
+     (een stukje tekst vóór de melding: wat de offerte verder al deed). */
+  function laadRegels(regels, opties){
+    const bron = BRONNEN[opties.bron] || BRONNEN.excel;
     const {telling, verschillen, accessoires} = vul(regels);
     o.herbouw(); o.opWijziging();
-    const kop = regels.length + (regels.length === 1 ? ' armatuur' : ' armaturen')
-      + (accessoires ? ' met ' + accessoires + (accessoires === 1 ? ' accessoire' : ' accessoires') : '') + ' ingeladen uit ' + bestand.name;
+    const kop = (opties.vooraf ? opties.vooraf + '; ' : '') + regels.length + (regels.length === 1 ? ' armatuur' : ' armaturen')
+      + (accessoires ? ' met ' + accessoires + (accessoires === 1 ? ' accessoire' : ' accessoires') : '') + ' ingeladen uit ' + opties.naam;
     const delen = [];
     if(telling.gelijk) delen.push(telling.gelijk + ' gelijk aan de catalogus');
-    if(telling.catalogus) delen.push(telling.catalogus + ' zonder omschrijving in de lijst, naam uit de catalogus');
-    if(telling.excel) delen.push(telling.excel + ' niet in de catalogus, omschrijving uit de lijst (controleer die)');
+    if(telling.catalogus) delen.push(telling.catalogus + ' zonder omschrijving in ' + bron.label + ', naam uit de catalogus');
+    if(telling.excel) delen.push(telling.excel + ' niet in de catalogus, omschrijving uit ' + bron.label + ' (controleer die)');
     if(telling.leeg) delen.push(telling.leeg + ' niet in de catalogus en zonder omschrijving: vul de naam zelf in');
     /* niet in de catalogus: dan heeft niets de omschrijving gecontroleerd. Een lange
        melding, dus hij blijft langer staan dan een gewone. */
     const meld = () => (telling.excel || telling.leeg ? Melding.letop : Melding.goed)(kop + ': ' + delen.join(' · ') + '.', {duur: 12000});
     if(!verschillen.length){ meld(); return; }
-    kies(verschillen, () => {
+    kies(verschillen, bron, () => {
       verschillen.forEach(zetKeuze);
       o.herbouw(); o.opWijziging();
       const xl = verschillen.filter(v => v.keuze === 'excel').length, cat = verschillen.length - xl;
-      delen.push(verschillen.length + ' afwijkend, gehouden: ' + [cat ? cat + '× de catalogus' : '', xl ? xl + '× de Excel-lijst' : ''].filter(Boolean).join(', '));
+      delen.push(verschillen.length + ' afwijkend, gehouden: ' + [cat ? cat + '× de catalogus' : '', xl ? xl + '× ' + bron.label : ''].filter(Boolean).join(', '));
       meld();
     });
   }
@@ -426,5 +447,5 @@ const ArmaturenExcel = (function(){
   .axl-nog{font-size:12.5px; color:var(--slate, #5A6B84);}`;
   document.head.appendChild(stijl);
 
-  return {koppel};
+  return {koppel, laadRegels};
 })();

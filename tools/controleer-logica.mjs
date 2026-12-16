@@ -3077,6 +3077,144 @@ function is(wat, gekregen, verwacht){
   is('en een met komma\'s', xl.csvRijen('a,b,"c,d"\n1,2,3'), [['a', 'b', 'c,d'], ['1', '2', '3']]);
 }
 
+
+/* ============== de offerte (PDF): pdf-lezer.js en offerte-lezer.js ============== */
+{
+  /* Het armaturenboek leest de Distrilight-offerte in: de projectnaam uit "Uw
+     Referentie", de installateur uit "Offerte aan", de CODE-regels en de artikelen
+     eronder. Drie proefoffertes met dezelfde inhoud uit drie PDF-makers
+     (tools/maak-proef-offerte.mjs): Chromium (Type0 met ToUnicode, de tekst per stuk,
+     twee pagina's met de kop op beide), pdf-lib met Helvetica (geen ToUnicode, WinAnsi)
+     en LibreOffice (het aantal in het midden van een rij van drie regels, de kop in het
+     midden boven zijn kolom). Alle drie moeten hetzelfde opleveren. */
+  console.log('\nde offerte (PDF) inlezen');
+  const PDFLIB = require(join(root, 'vendor/pdf-lib.min.js'));
+  const m = await laadUit('pdf-lezer.js',
+    ['pdfOpdrachten', 'cmapTabel', 'PDF_WINANSI_HOOG', 'PDF_GLYPHNAMEN', 'pdfWinAnsi', 'pdfOpenen', 'pdfTekstLezen', 'pdfTekstRegels'],
+    ['OFFERTE_MODULE', 'OFFERTE_CODE', 'OFFERTE_KOPWOORD', 'offerteCode', 'offerteKolommen', 'offerteKolomStart', 'offerteKop', 'offertePlak', 'offerteTabel', 'offerteBlokken', 'offerteArmaturen']
+      .map(n => snijUit(readFileSync(join(root, 'offerte-lezer.js'), 'utf8'), n)).join('\n'),
+    ['OFFERTE_MODULE', 'offerteCode', 'offerteKolommen', 'offerteKolomStart', 'offerteKop', 'offertePlak', 'offerteTabel', 'offerteBlokken', 'offerteArmaturen']);
+  const venster = {};
+  new Function('window', readFileSync(join(root, 'catalogus-data.js'), 'utf8'))(venster);
+  const CAT = venster.CATALOGUS;
+
+  /* de tekstlezer zelf: een pagina uit losse opdrachten en fonts, via een echte PDF
+     die pdf-lib hier maakt */
+  async function leesPdf(ops, fontsDict){
+    const doc = await PDFLIB.PDFDocument.create();
+    const page = doc.addPage([300, 200]);
+    const ctx = doc.context;
+    const fonts = {};
+    Object.entries(fontsDict || {}).forEach(([k, v]) => { fonts[k] = ctx.register(ctx.obj(v)); });
+    const res = ctx.obj({Font: ctx.obj(fonts)});
+    page.node.set(PDFLIB.PDFName.of('Resources'), res);
+    page.node.set(PDFLIB.PDFName.of('Contents'), ctx.register(ctx.stream(ops)));
+    const bytes = await doc.save({useObjectStreams:false});
+    return m.pdfTekstLezen(bytes, PDFLIB);
+  }
+  {
+    /* Helvetica uit de standaardfonts: WinAnsi, breedtes uit het font zelf */
+    const g = await leesPdf('BT /F1 10 Tf 1 0 0 1 20 100 Tm (Uw Referentie:) Tj 1 0 0 1 100 100 Tm (Boonman) Tj ( Goes) Tj 1 0 0 1 20 80 Tm [(Aan) -2000 (tal)] TJ 1 0 0 1 20 60.2 Tm (\\330 \\200 10,00) Tj ET',
+      {F1: {Type:'Font', Subtype:'Type1', BaseFont:'Helvetica', Encoding:'WinAnsiEncoding', FirstChar:32, LastChar:33, Widths:[278, 278]}});
+    const r = m.pdfTekstRegels(g.paginas[0].teksten);
+    is('stukken met hun plaats: een stuk zonder breedte in het font krijgt de standaardbreedte, de regels van boven naar beneden',
+      [g.paginas.length, g.paginas[0].teksten.length, r.map(x => x.cellen.map(c => c.tekst))],
+      [1, 6, [['Uw Referentie:', 'Boonman Goes'], ['Aan', 'tal'], ['Ø € 10,00']]]);
+    is('een gat van twee em in een TJ is een nieuwe cel; WinAnsi zonder ToUnicode: \\330 is Ø, \\200 is €', [r[1].cellen.length, r[2].cellen[0].tekst], [2, 'Ø € 10,00']);
+  }
+  {
+    /* een gewoon font met /Differences, en Tc/Tw/Tz in de breedte */
+    const g = await leesPdf('BT /F1 8 Tf 2 Tw 1 0 0 1 10 50 Tm (A B) Tj (\\001) Tj ET',
+      {F1: {Type:'Font', Subtype:'TrueType', BaseFont:'Arial', FirstChar:1, LastChar:66, Widths:[500].concat(new Array(64).fill(250)).concat([700]),
+            Encoding: {Type:'Encoding', Differences:[1, 'Oslash']}}});
+    const t = g.paginas[0].teksten;
+    /* A 250, spatie 250, B 700 duizendsten bij 8 pt = 9,6 pt, plus Tw 2 voor de spatie */
+    is('/Differences: code 1 is Oslash; de woordafstand (Tw) telt mee in de breedte van een spatie', [t.map(x => x.tekst), Math.round((t[0].x2 - t[0].x) * 100) / 100], [['A B', 'Ø'], 9.6 + 2]);
+  }
+  {
+    /* een Type0-font met ToUnicode en /W, twee bytes per teken, en een XObject met zijn eigen matrix */
+    const doc = await PDFLIB.PDFDocument.create();
+    const page = doc.addPage([300, 200]);
+    const ctx = doc.context;
+    const tu = ctx.register(ctx.stream('1 begincodespacerange <0000> <FFFF> endcodespacerange 2 beginbfchar <0013> <0030> <002F> <004C> endbfchar 1 beginbfrange <0014> <0016> <0031> endbfrange'));
+    const cid = ctx.register(ctx.obj({Type:'Font', Subtype:'CIDFontType2', BaseFont:'X', DW:600, W: ctx.obj([0x13, ctx.obj([500, 500, 500, 500]), 0x2F, 0x2F, 800])}));
+    const f = ctx.register(ctx.obj({Type:'Font', Subtype:'Type0', BaseFont:'X', Encoding:'Identity-H', DescendantFonts: ctx.obj([cid]), ToUnicode: tu}));
+    const xo = ctx.register(ctx.stream('BT /F1 10 Tf 1 0 0 1 0 0 Tm <002F0014> Tj ET', {Type:'XObject', Subtype:'Form', BBox: ctx.obj([0, 0, 100, 100]), Matrix: ctx.obj([1, 0, 0, 1, 50, 20]), Resources: ctx.obj({Font: ctx.obj({F1: f})})}));
+    page.node.set(PDFLIB.PDFName.of('Resources'), ctx.obj({Font: ctx.obj({F1: f}), XObject: ctx.obj({X1: xo})}));
+    page.node.set(PDFLIB.PDFName.of('Contents'), ctx.register(ctx.stream('BT /F1 10 Tf 1 0 0 1 10 100 Tm <00130014> Tj ET q 2 0 0 2 0 0 cm /X1 Do Q')));
+    const g = await m.pdfTekstLezen(await doc.save({useObjectStreams:false}), PDFLIB);
+    const t = g.paginas[0].teksten;
+    is('Type0 met ToUnicode en /W: twee bytes per teken, de breedte per code; het XObject met zijn matrix onder de cm, de tekst twee keer zo groot',
+      t.map(x => [x.tekst, Math.round(x.x), Math.round(x.y), Math.round(x.x2), x.grootte]), [['01', 10, 100, 20, 10], ['L1', 100, 40, 126, 20]]);
+  }
+  {
+    /* de grenzen van pdfTekstRegels: twee stukken aan weerskanten blijven twee cellen */
+    const t = [{tekst:'Pragmalux paneel', x:160, y:50, x2:371, grootte:8}, {tekst:'8720391000930', x:372, y:50, x2:420, grootte:8}];
+    is('aaneensluitend wordt één cel; met een kolomgrens ertussen niet', [m.pdfTekstRegels(t)[0].cellen.length, m.pdfTekstRegels(t, {grenzen:[370]})[0].cellen.length], [1, 2]);
+  }
+
+  /* de kop en de CODE-regels */
+  is('een CODE-regel: zonder productcode en kort; het woord CODE gaat eraf; een tekstregel is het niet',
+    [m.offerteCode('-', 'CODE A1'), m.offerteCode('-', 'CODE C - NV'), m.offerteCode('-', 'NV1'), m.offerteCode('-', 'LICHTLIJNEN'), m.offerteCode('', 'code b'),
+     m.offerteCode('1000930', 'CODE A1'), m.offerteCode('-', 'Levering franco huis'), m.offerteCode('-', 'Pragmalux LED Paneel 60x60cm Sigma G2')],
+    ['A1', 'C - NV', 'NV1', 'LICHTLIJNEN', 'b', null, null, null]);
+  is('een LED-module van de lichtlijn aan zijn code', ['4090-L-HO', '3060-L-DA-HO', '40120-L-HO', '30120-L-DA-HO-NA', '1060-L-CCT', '1027692', '1005065-M', '4090-L-HO-X-Y-Z-Q-R'].map(c => m.OFFERTE_MODULE.test(c)),
+    [true, true, true, true, true, false, false, false]);
+  is('twee regels van een omschrijving: met een spatie, of zonder na een koppelteken in een woord',
+    [m.offertePlak('3000K-', '3500K-4000K'), m.offertePlak('BØ226 -', 'GØ200-210'), m.offertePlak('wit', '7x2,5mm2'), m.offertePlak('', 'x')], ['3000K-3500K-4000K', 'BØ226 - GØ200-210', 'wit 7x2,5mm2', 'x']);
+  const regel = (y, ...cellen) => ({y, grootte:8, cellen: cellen.map(([x, tekst]) => ({x, x2: x + tekst.length * 4, tekst, grootte:8, stukken:[{x, tekst}]}))});
+  is('de kop: de waarde achter het label in dezelfde cel of in de cel ernaast (en niet verder); de installateur onder "Offerte aan" op dezelfde x',
+    m.offerteKop([regel(500, [30, 'Offertenummer: 3127224'], [300, 'Offerte aan:']), regel(490, [30, 'Uw Referentie:'], [100, 'Boonman Goes'], [300, 'Intec Installatietechniek']), regel(480, [30, 'Offertedatum:'], [100, '15-12-2026'], [300, 'Kloosterweg 16'])]),
+    {nummer:'3127224', datum:'15-12-2026', projectnaam:'Boonman Goes', installateur:'Intec Installatietechniek'});
+  is('de kolommen uit de kopregel: een kopwoord dat met een ander in één cel kwam, op de x van zijn eigen stuk; zonder Productcode of Omschrijving geen kopregel',
+    [m.offerteKolommen({cellen:[{x:40, x2:114, tekst:'Aantal Productcode', stukken:[{x:40, tekst:'Aantal'}, {x:70, tekst:'Productcode'}]}, {x:160, x2:208, tekst:'Omschrijving', stukken:[{x:160, tekst:'Omschrijving'}]}, {x:372, x2:384, tekst:'Ean', stukken:[{x:372, tekst:'Ean'}]}]}),
+     m.offerteKolommen(regel(100, [40, 'Aantal'], [160, 'Omschrijving']))],
+    [{aantal:40, productcode:70, omschrijving:160, ean:372}, null]);
+  is('waar een kolom echt begint: de x waar de meeste cellen eronder beginnen, tot net voorbij de kop (LibreOffice zet de kop in het midden)',
+    m.offerteKolomStart({aantal:31, productcode:67, omschrijving:256, ean:461}, [regel(90, [30, '1'], [58, '-'], [123, 'CODE A1']), regel(80, [58, '1000930'], [123, 'Pragmalux'], [439, '8720391000930']), regel(70, [30, '3'], [58, '1000480'], [123, 'Pragmalux'], [439, '8720391000480'])]),
+    {aantal:31, productcode:58, omschrijving:123, ean:439});
+
+  /* de drie proefoffertes: hetzelfde resultaat */
+  const verwacht = {
+    kop: {nummer:'3127224', datum:'15-12-2026', projectnaam:'Proefproject Goes', installateur:'Proef Installatietechniek B.V.'},
+    blokken: ['A1:WSF1092393-PH-ST3×3', 'A2:WF1036357-ST3×3', 'B:1000930×12,4396326-900-GST3×12', 'C - NV:2028548-N×2', 'D:1029085-S×2', 'E:1000480×2',
+              'LICHTLIJNEN:1027692×2,1027708×6,1027715×2,1027722×2,1006444×20,1044365×20,1088204×2,4090-L-HO×12,1006314×6,1005065-M×4', 'NV1:1036571×2'],
+    armaturen: ['A1:WSF1092393-PH-ST3×3', 'A2:WF1036357-ST3×3', 'B:1000930×12+4396326-900-GST3×12', 'C - NV:2028548-N×2', 'D:1029085-S×2', 'E:1000480×2', 'LICHTLIJNEN:4090-L-HO×12', 'NV1:1036571×2'],
+    overgeslagen: ['1027692', '1027708', '1027715', '1027722', '1006444', '1044365', '1088204', '1006314', '1005065-M'],
+    /* de omschrijving woord voor woord tegen de catalogus: één wijkt af (Excl. Driver in
+       de offerte, Excl. LED Driver in de catalogus), de rest is gelijk of staat er niet in */
+    catalogus: {'WSF1092393-PH-ST3':'gelijk', 'WF1036357-ST3':'niet in de catalogus', '1000930':'anders', '4396326-900-GST3':'niet in de catalogus', '2028548-N':'gelijk', '1029085-S':'gelijk', '1000480':'gelijk', '4090-L-HO':'niet in de catalogus', '1036571':'gelijk'},
+  };
+  for(const [bestand, paginas] of [['tools/proef-offerte.pdf', 2], ['tools/proef-offerte-helvetica.pdf', 1], ['tools/proef-offerte-libreoffice.pdf', 2]]){
+    const t0 = Date.now();
+    const gelezen = await m.pdfTekstLezen(readFileSync(join(root, bestand)), PDFLIB);
+    const tabel = m.offerteTabel(gelezen);
+    const blokken = m.offerteBlokken(tabel.rijen);
+    const arm = m.offerteArmaturen(blokken);
+    const ms = Date.now() - t0;
+    is(bestand + ': ' + paginas + ' pagina(s), de kop', [gelezen.paginas.length, tabel.kop], [paginas, verwacht.kop]);
+    is(bestand + ': de blokken per CODE met de artikelen en hun aantal', blokken.map(b => b.code + ':' + b.rijen.map(r => r.artikelcode + '×' + r.aantal).join(',')), verwacht.blokken);
+    is(bestand + ': de armaturen (het eerste artikel onder een CODE, de rest accessoire; bij de lichtlijnen alleen de module)',
+      [arm.regels.map(r => r.code + ':' + r.delen.map(d => d.artikelcode + '×' + d.aantal).join('+')), arm.overgeslagen.map(r => r.artikelcode)], [verwacht.armaturen, verwacht.overgeslagen]);
+    const cat = {};
+    tabel.rijen.filter(r => verwacht.catalogus[r.artikelcode]).forEach(r => { const c = CAT[r.artikelcode.toUpperCase()]; cat[r.artikelcode] = c == null ? 'niet in de catalogus' : c === r.omschrijving ? 'gelijk' : 'anders'; });
+    is(bestand + ': de omschrijving over regels en pagina\'s heen weer precies die van de catalogus', cat, verwacht.catalogus);
+    is(bestand + ': de regels in de vorm van de Excel-lijst (rij, pagina, code, codes, omschrijving, aantal, opmerking)',
+      [Object.keys(arm.regels[2]).sort(), arm.regels[2].codes, arm.regels[2].aantal, arm.regels[2].opmerking, arm.regels[2].delen[1].omschrijving.slice(0, 23)],
+      [['aantal', 'artikelcode', 'code', 'codes', 'delen', 'omschrijving', 'opmerking', 'pagina', 'rij'], ['1000930', '4396326-900-GST3'], 12, '', 'Philips Driver Xitanium']);
+    if(ms > 2000){ mis++; console.log('  MIS  ' + bestand + ' leest te traag: ' + ms + ' ms'); } else gedaan++;
+  }
+  /* wat geen offerte is */
+  is('zonder tabelkop een duidelijke fout', await (async () => { try{ m.offerteTabel({paginas:[{teksten:[{tekst:'hallo', x:10, y:10, x2:30, grootte:8}]}]}); return 'gelezen'; }catch(e){ return e.message.slice(0, 11); } })(), 'de tabelkop');
+  is('geen PDF, leeg, beveiligd: dezelfde meldingen als de werktekening',
+    await Promise.all([m.pdfTekstLezen(new TextEncoder().encode('dit is tekst'), PDFLIB), m.pdfTekstLezen(new Uint8Array(0), PDFLIB), m.pdfTekstLezen(readFileSync(join(root, 'tools/proef-beveiligd.pdf')), PDFLIB)].map(p => p.then(() => 'gelezen', e => e.message.slice(0, 23)))),
+    ['dit is geen PDF-bestand', 'het bestand is leeg', 'de PDF is beveiligd (te']);
+  /* een rij vóór de eerste CODE en een tekstregel zonder artikel */
+  is('rijen vóór de eerste CODE krijgen een lege code; een tekstregel zonder artikel telt niet; een blok zonder artikelen vervalt',
+    m.offerteBlokken([{artikelcode:'1000930', omschrijving:'x', aantal:1}, {artikelcode:'-', omschrijving:'Levering franco', aantal:1}, {artikelcode:'-', omschrijving:'CODE B', aantal:1}, {artikelcode:'-', omschrijving:'CODE C', aantal:1}, {artikelcode:'1000480', omschrijving:'y', aantal:2}])
+      .map(b => b.code + ':' + b.rijen.map(r => r.artikelcode).join(',')), [':1000930', 'C:1000480']);
+}
+
 /* ======================= railtool: ruimtes per tekenvlak ======================= */
 {
   /* Eén ontwerp in meer ruimtes (twintig gelijke kantoren) is één tekenvlak met twintig
@@ -3378,7 +3516,7 @@ function is(wat, gekregen, verwacht){
      'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities',
      'KOLOM_LIJN', 'excelDatum', 'verdeel', 'materialenKolommen', 'lijnUitKolom', 'materialenUitRijen',
      'WT_MIN_LIJN', 'WT_LIJN_AFSTAND', 'WT_SYMBOOL_GAT', 'WT_SYMBOOL_LANG', 'WT_OP_LIJN', 'WT_LABEL_AFSTAND', 'WT_OVERIG_MAX', 'WT_LABEL',
-     'pdfOpdrachten', 'cmapTabel', 'tekeningUitOpdrachten', 'kleurKlasse', 'lijnenUitStukken', 'symbolenUitVormen', 'afstandTotLijn', 'werktekeningOntleden',
+     'tekeningUitOpdrachten', 'kleurKlasse', 'lijnenUitStukken', 'symbolenUitVormen', 'afstandTotLijn', 'werktekeningOntleden',
      'werktekeningLezen', 'tekstBreedte', 'WT_BREED', 'plaatsingUitLijn', 'mvTekst', 'lijnSensorPlekken', 'sensorenOpPlekken', 'werktekeningKoppelen', 'werktekeningToepassen', 'spiegelLijn', 'overzichtPrimitieven', 'overzichtSvg',
      'actieveLijn', 'SELECTIE', 'geselecteerdeLijnen', 'selecteer', 'lijnHandtekening', 'selecteerZelfde',
      'standaardSensor', 'schakelGroep', 'lijnMasters', 'kiesSensor',
@@ -3389,7 +3527,10 @@ function is(wat, gekregen, verwacht){
     /* overigNaarArmaturen() kijkt met armSlotLeeg() uit armatuur-rij.js of een regel leeg is,
        en zet de regels op volgorde met armVolgorde() uit armatuur-groepen.js (dat zoeken.js nodig heeft) */
     + snijUit(readFileSync(join(root, 'armatuur-rij.js'), 'utf8'), 'armSlotLeeg') + '\n' + snijUit(readFileSync(join(root, 'armatuur-rij.js'), 'utf8'), 'armAccessoires')
-    + '\n' + readFileSync(join(root, 'zoeken.js'), 'utf8') + '\n' + readFileSync(join(root, 'armatuur-groepen.js'), 'utf8'), ['P', 'armSlotLeeg', 'armVolgorde']);
+    + '\n' + readFileSync(join(root, 'zoeken.js'), 'utf8') + '\n' + readFileSync(join(root, 'armatuur-groepen.js'), 'utf8')
+    /* de werktekening leest de PDF met pdfOpdrachten() en cmapTabel() uit pdf-lezer.js (sinds december 2026 gedeeld met de offerte-lezer) */
+    + '\n' + snijUit(readFileSync(join(root, 'pdf-lezer.js'), 'utf8'), 'pdfOpdrachten') + '\n' + snijUit(readFileSync(join(root, 'pdf-lezer.js'), 'utf8'), 'cmapTabel'),
+    ['P', 'armSlotLeeg', 'armVolgorde', 'pdfOpdrachten', 'cmapTabel']);
   delete globalThis.__lichtlijnData;
   console.log('\nlichtlijn: het voorbeeld uit het werkboek');
   /* Sinds 7-12-2026 houdt de tool een marge vrij van de muur aan beide kanten (0,5 m,

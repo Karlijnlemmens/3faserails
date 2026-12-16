@@ -170,6 +170,11 @@ PAGINAS.forEach(p => {
     /* en met de Excel-lijst: beide tools lezen hem op dezelfde manier */
     for(const f of ['excelRijen','csvRijen','excelArmatuurRegels','excelDelen','excelVergelijk','woordVerschil'])
       if(new RegExp('function\\s+' + f + '\\s*\\(').test(t)) meld(p + ' heeft een eigen ' + f + '(); die hoort alleen in armaturen-excel.js');
+    /* en met het lezen van een PDF: de lichtlijn (werktekening) en het armaturenboek (offerte) delen de lezer */
+    for(const f of ['pdfOpdrachten','cmapTabel','pdfOpenen','pdfTekstLezen','pdfTekstRegels'])
+      if(new RegExp('function\\s+' + f + '\\s*\\(').test(t)) meld(p + ' heeft een eigen ' + f + '(); die hoort alleen in pdf-lezer.js');
+    for(const f of ['offerteTabel','offerteBlokken','offerteArmaturen','offerteKop','offerteCode'])
+      if(new RegExp('function\\s+' + f + '\\s*\\(').test(t)) meld(p + ' heeft een eigen ' + f + '(); die hoort alleen in offerte-lezer.js');
     if(['index.html','armaturenboek.html'].includes(p) && /function\s+(paintBadge|updateSpecialUI|updateStempelUI|stempelCode)\s*\(/.test(t))
       meld(p + ' bouwt zijn eigen armatuurlabel, uploadknop of stempel; die horen uit armRijDelen()/stempelPresenter() in armatuur-rij.js');
   });
@@ -213,6 +218,14 @@ PAGINAS.forEach(p => {
     ['armatuur-rij.js',  /\bArmaturenExcel\./],
     ['catalogus-data.js', /\bArmaturenExcel\./],
     ['melding.js',       /\bArmaturenExcel\./],
+    /* de PDF-lezer: de werktekening van de lichtlijn en de offerte van het armaturenboek */
+    ['pdf-lezer.js',     /\b(pdfOpdrachten|cmapTabel|pdfOpenen|pdfTekstLezen|pdfTekstRegels)\(/],
+    ['offerte-lezer.js', /\bOfferteLezer\./],
+    /* offerte-lezer.js leest met pdf-lezer.js en zet de regels via ArmaturenExcel */
+    ['pdf-lezer.js',     /\bOfferteLezer\./],
+    ['armaturen-excel.js', /\bOfferteLezer\./],
+    ['melding.js',       /\bOfferteLezer\./],
+    ['vendor/pdf-lib.min.js', /\bOfferteLezer\./],
   ];
   PAGINAS.forEach(p => {
     const t = lees(p);
