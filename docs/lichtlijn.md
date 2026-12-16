@@ -249,16 +249,24 @@ article "Special", a 90 mm square with its index at a corner) instead of drawing
 range circle, and such a fixture is a **sensor** at its centre, handled exactly like a
 circle (so the report says "De sensoren staan als armatuur in de tekening (BEG sensor
 (SPECIAL), 25 stuks): de tool zet ze op de blindplaat waar ze getekend zijn …" and the
-"Geen sensoren" note stays away). The inner line of a fixture is dropped only when it
+"Geen sensoren" note stays away); a sensor fixture within `DXF_SENSOR_DUBBEL` (0,5 m)
+of a circle's centre is that same sensor and counts once. The Maximus test goes
+before the sensor words, so "MAXIMUS … met bewegingsmelder" stays nood. The inner line of a fixture is dropped only when it
 fills at least three quarters of the outer one in both directions (a module's 1435 in
 1528, a sensor's 70 in 90); a small figure inside a larger one — a sensor drawn on a
 Maximus — is a fixture of its own. **The unit**: DIALux writes `$INSUNITS` 1 (inch)
 whatever unit it exports in, so `dxfNaarMm()` reads the unit off the drawing itself —
-the closed figures on the fixture layers that, in mm, cm or m, are a module (1528 or
-2039 mm) or a Maximus (320 mm); the unit with the most hits wins, and without fixtures
-the smallest unit in which the drawing's extent reaches 2 m — and multiplies every
-coordinate, text height and radius so the rest of the reader works in mm; the report
-then says "(DXF, AutoCAD 2018, maten in m, omgerekend naar mm)". **More than one
+the closed **elongated** figures on the fixture layers (long side at least 1,5 × the
+short side, so a round downlight of 160 mm — a module in cm — does not vote) that, in
+mm, cm or m, are a module (1528 or 2039 mm) or a Maximus (320 mm); the unit with the
+most hits wins. Without such fixtures the text heights DIALux always writes decide
+(`DXF_LETTERS`: a room name 300 mm, an index number 180 mm, measured on four exports),
+and only without those the smallest unit in which the drawing's extent reaches 2 m,
+with the let-op "De eenheid van de tekening is niet aan de armaturen of de letters te
+zien: aangenomen mm — kijk de maten na" (`d.eenheidUit` armaturen / letters /
+aangenomen). It then multiplies every coordinate, text height and radius so the rest
+of the reader works in mm; the report says "(DXF, AutoCAD 2018, maten in m, omgerekend
+naar mm)". **More than one
 building**: DIALux then puts the building in every layer name (`DLX_BLD1_LUM 1`,
 `DLX_BLD1_CONT`, …); `dxfGebouwen()` strips that prefix before anything else looks at
 the layers and keeps the numbers in `d.gebouwen` (two buildings in one file get a
@@ -763,6 +771,22 @@ recognised as the type Noodverlichting Picto, the side panel counting 4 fixtures
 PDF 4,18 MB with their pages. A proof on `overigNaarArmaturen()` with two slots (one
 filled, one empty) and a code the catalogue does not know, made red once: **975
 controles**.
+
+**The review of 16-12-2026** (six agents on the sensor and unit commits; five findings
+confirmed, two refuted). Confirmed and done: the unit vote counted every closed figure,
+so thirty round downlights of 160 mm (a module in cm) in a mm drawing outvoted ten
+modules and read the drawing as cm (L1 149 m) — only elongated figures vote now; the
+extent fallback could not tell a cm drawing of 20 m or more from mm — the text heights
+DIALux writes decide first, and when nothing decides the report says the unit was
+assumed; the proofs did not see the text height and the radius being converted (the
+index text sits exactly on the corner, so an unscaled height changed nothing) — the
+converted entities are now asserted directly; a sensor drawn both as a fixture and as
+a range circle counted twice — within 0,5 m of a circle's centre it is the same
+sensor; and a Maximus whose name mentions a sensor word became a sensor — the Maximus
+test goes first. Refuted: a sensor square without its index text (not a DIALux export:
+every fixture gets one, at distance 0 in all 231 + 210 + 20 texts), and the wording
+"four proofs". Six proofs, each made red once; **981 controles**; the four real
+drawings unchanged.
 
 ### December 2026 — the projectenboek and the side panel
 

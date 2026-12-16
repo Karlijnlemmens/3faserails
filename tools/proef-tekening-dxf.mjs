@@ -24,6 +24,9 @@
  *   eenheid     'm' of 'cm': alle maten (coördinaten, letterhoogtes, stralen) in die eenheid
  *               geschreven, met dezelfde $INSUNITS 1 als DIALux altijd schrijft
  *   zonderArmaturen  geen modules, Maximus of sensoren (alleen de wanden en de teksten)
+ *   ookCirkels  bij sensorArmatuur: óók de drie cirkels op DLX_AUX (dezelfde sensor twee keer getekend)
+ *   downlights  dertig ronde armaturen van 160 mm (index 6, 32-hoeken) op een eigen laag, in Hal B
+ *   maximusNaam de naam van de Maximus in de tabel (standaard 'Pragmalux MAXIMUS Opbouw Noodverlichting')
  *   gebouw      elke laag met het gebouw in de naam (DLX_BLD2_LUM 1, DLX_BLD2_CONT, …), zoals
  *               DIALux schrijft bij een project met meer dan één gebouw
  *   overig      twee armaturen die geen module, Maximus of sensor zijn: een Hermes van 1500 mm
@@ -106,9 +109,10 @@ export function maakProefDxf(opties){
   if(o.tweeLabels){ [16700, 19716, 26000, 29016].forEach(x => { e += module(x, D.rij2.y, false); }); e += tekst('DLX_TXT', B.x0 + 200, D.rij2.y + 500, 1812, 'L4') + tekst('DLX_TXT', 25300, D.rij2.y + 500, 1812, 'L5'); }
   if(o.losseRij){ [2000, 5016].forEach(x => { e += module(x, -3000, false); }); e += wand([1000, -3500], [1000, -2500]); }
   e += maximus(D.maximus.x, D.maximus.y) + maximus(D.maximus2.x, D.maximus2.y);
+  if(o.downlights) for(let i = 0; i < 30; i++){ const x = B.x0 + 1000 + (i % 6) * 1000, y = B.y1 - 1000 - Math.floor(i / 6) * 1000, q = []; for(let j = 0; j < 32; j++) q.push([x + 80 * Math.cos(2 * Math.PI * j / 32), y + 80 * Math.sin(2 * Math.PI * j / 32)]); e += polyline('DLX_LUM 6', q, true) + tekst('DLX_LUMKEY_IDX', x + 80, y - 80, 180, '6'); }
   if(o.overig) e += armatuur(D.l1.xs[4] + 1528 + 1200, D.l1.y, 1500, 100, '4') + armatuur(2200, D.l1.y, 300, 150, '5');
   if(o.sensorArmatuur) D.sensoren.forEach(c => { e += sensorArmatuur(c.x, c.y); });
-  else if(!o.zonderAux){
+  if(!o.sensorArmatuur || o.ookCirkels) if(!o.zonderAux){
     e += cirkel(D.sensoren[0].x, D.sensoren[0].y, D.sensoren[0].r, 32) + cirkel(D.sensoren[1].x, D.sensoren[1].y, D.sensoren[1].r, 48);
     e += p('0', 'CIRCLE') + p('8', 'DLX_AUX') + p('10', D.sensoren[2].x) + p('20', D.sensoren[2].y) + p('30', '0.0') + p('40', D.sensoren[2].r);
   }
@@ -124,9 +128,9 @@ export function maakProefDxf(opties){
   [[[V.x0, V.y0], [V.x1, V.y0]], [[V.x1, V.y0], [V.x1, V.y1]], [[V.x1, V.y1], [V.x0, V.y1]], [[V.x0, V.y1], [V.x0, V.y0]]].forEach(([a, b]) => { e += polyline('DLX_CALC', [a, b], false); });
   e += tekst('DLX_DESC', D.vlak.x0 + 400, D.vlak.y0 + 50, 300, D.vlak.naam);
   e += tabel('DLX_LUMKEY', [['Armaturenlijst (Gebouw 1, Etage 1)', '', '', '', ''], ['Index', 'Fabrikant', 'Artikelnaam', 'Artikelnummer', 'Aantal'],
-    ['1', 'PRAGMALUX', 'PRX LED module HO 1528mm', o.tabelCode || '4090-L-HO', '10'], ['2', 'PRAGMALUX', 'Pragmalux MAXIMUS Opbouw Noodverlichting', '1027791', '2']]
-    .concat(o.uo ? [['3', 'PRAGMALUX', 'PRX LED module UO 2039mm', '3030-UO-L-DA', '3']] : o.nood ? [['3', 'PRAGMALUX', 'PRX LED module HO nood', '4090-L-HO-NA', '2']] : o.sensorArmatuur ? [['3', 'PRAGMALUX', 'BEG sensor', 'Special', '3']] : []).concat(o.overig ? [['4', 'PRAGMALUX', 'LED Waterproof Hermes IP66 30-53W', '1000480', '1'], ['5', 'PRAGMALUX', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W', '1005102', '1']] : []));
-  const lagen = ['0', 'DLX_LUM 1', 'DLX_LUM 2', 'DLX_LUMKEY_IDX', 'DLX_LUMKEY', 'DLX_TXT', 'DLX_DESC', 'DLX_CONT', 'DLX_CALC'].concat(o.zonderAux || o.sensorArmatuur ? [] : ['DLX_AUX']).concat(o.uo || o.nood || o.sensorArmatuur ? ['DLX_LUM 3'] : []).concat(o.overig ? ['DLX_LUM 4', 'DLX_LUM 5'] : []);
+    ['1', 'PRAGMALUX', 'PRX LED module HO 1528mm', o.tabelCode || '4090-L-HO', '10'], ['2', 'PRAGMALUX', o.maximusNaam || 'Pragmalux MAXIMUS Opbouw Noodverlichting', '1027791', '2']]
+    .concat(o.uo ? [['3', 'PRAGMALUX', 'PRX LED module UO 2039mm', '3030-UO-L-DA', '3']] : o.nood ? [['3', 'PRAGMALUX', 'PRX LED module HO nood', '4090-L-HO-NA', '2']] : o.sensorArmatuur ? [['3', 'PRAGMALUX', 'BEG sensor', 'Special', '3']] : []).concat(o.overig ? [['4', 'PRAGMALUX', 'LED Waterproof Hermes IP66 30-53W', '1000480', '1'], ['5', 'PRAGMALUX', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W', '1005102', '1']] : []).concat(o.downlights ? [['6', 'PRAGMALUX', 'Downlight rond 160', 'DL-160', '30']] : []));
+  const lagen = ['0', 'DLX_LUM 1', 'DLX_LUM 2', 'DLX_LUMKEY_IDX', 'DLX_LUMKEY', 'DLX_TXT', 'DLX_DESC', 'DLX_CONT', 'DLX_CALC'].concat(o.zonderAux || (o.sensorArmatuur && !o.ookCirkels) ? [] : ['DLX_AUX']).concat(o.uo || o.nood || o.sensorArmatuur ? ['DLX_LUM 3'] : []).concat(o.overig ? ['DLX_LUM 4', 'DLX_LUM 5'] : []).concat(o.downlights ? ['DLX_LUM 6'] : []);
   const uit = p('0', 'SECTION') + p('2', 'HEADER') + p('9', '$ACADVER') + p('1', 'AC1032') + p('9', '$INSUNITS') + p('70', '1') + p('0', 'ENDSEC')
     + p('0', 'SECTION') + p('2', 'TABLES') + p('0', 'TABLE') + p('2', 'LAYER') + [...new Set(lagen.map(l => o.sensorArmatuur ? l.replace(/^DLX_LUM \d+$/, 'DLX_LUM') : l))].map(l => p('0', 'LAYER') + p('2', l)).join('') + p('0', 'ENDTAB') + p('0', 'ENDSEC')
     + p('0', 'SECTION') + p('2', 'BLOCKS') + p('0', 'BLOCK') + p('8', '0') + p('2', 'MUUR') + p('10', '0.0') + p('20', '0.0') + p('30', '0.0')
