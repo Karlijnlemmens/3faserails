@@ -3510,9 +3510,9 @@ function is(wat, gekregen, verwacht){
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
      'VERSTELBAAR', 'DAMWANDHAKEN', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS', 'MARGE_WAND', 'MARGE_LIEFST',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
-     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnKanten', 'maatVanMuur', 'maatUitleg', 'muurKop', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
+     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnPlek', 'lijnKanten', 'maatVanMuur', 'profielMaat', 'maatUitleg', 'muurKop', 'kantenTekst', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'metVersie',
+     'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'SVG_B', 'lijnSvg', 'metVersie',
      'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities',
      'KOLOM_LIJN', 'excelDatum', 'verdeel', 'materialenKolommen', 'lijnUitKolom', 'materialenUitRijen',
      'WT_MIN_LIJN', 'WT_LIJN_AFSTAND', 'WT_SYMBOOL_GAT', 'WT_SYMBOOL_LANG', 'WT_OP_LIJN', 'WT_LABEL_AFSTAND', 'WT_OVERIG_MAX', 'WT_LABEL',
@@ -4368,13 +4368,13 @@ function is(wat, gekregen, verwacht){
   const dx_lv = dx_var({lVorm:true}), dx_lvl = dx_var({lVorm:'links'});
   is('Hal A als L: de wand in de as van L1 ligt 8,608 m voorbij de laatste module, de rij ernaast (dezelfde vijf modules) eindigt op 14,9 m: L1 eindigt daar ook, beide 14,9 m, ook in millimeters (dezelfde lengte in de handtekening van "Zelfde lijnen erbij"); de verre wand en de buurwand onthouden, het verslag noemt ze',
     [dx_lv.lijn(1).lengte, dx_lv.lijn(2).lengte, m.lengteMm(dx_lv.lijn(1)) === m.lengteMm(dx_lv.lijn(2)) && m.lengteMm(dx_lv.lijn(1)) === 14900, dx_lv.T.lijnen[0].rij.wand, dx_lv.T.lijnen[0].rij.wandVer, dx_lv.T.lijnen[0].rij.wandBuur, dx_lv.T.lijnen[0].rij.marge,
-     dx_lv.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.startsWith('Lijn 1 (Hal A), L1: 14,9 m muur tot muur (eerste module 0,7 m van de wand, laatste 0,608 m (de wand van de lijn ernaast)); getekend 5 modules om en om (9 BU, 1488 mm tussen de modules)'),
+     dx_lv.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.startsWith('Lijn 1 (Hal A), L1: 14,9 m lang (eerste module 0,7 m van de wand, laatste 0,608 m van de wand (de wand van de lijn ernaast)); getekend 5 modules om en om (9 BU, 1488 mm tussen de modules)'),
      dx_lv.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('Let op: rechts ligt de wand in de as van de lijn 8,608 m voorbij de laatste module (meer dan 3,056 m), maar de lijn ernaast eindigt op dezelfde plek bij een wand 0,608 m voorbij de laatste module: deze lijn eindigt daar ook; moet hij toch tot die verre wand, vul dan 22,9 m in;'),
      dx_lv.v.find(v => v.tekst.startsWith('Lijn 2')).tekst.includes('ligt de wand'), dx_lv.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('geen wand'), dx_lv.lijn(3).lengte, dx_lv.T.dxf.ruimtes.map(x => x.naam).sort()],
     ['14,9', '14,9', true, {links:0, rechts:14900}, {links:null, rechts:22900}, {links:null, rechts:14900}, {links:700, rechts:608}, true, true, false, false, '8', ['Hal A', 'Hal B']]);
   is('de poot links: de wand in de as van L1 ligt 8,7 m vóór de eerste module, de rij ernaast begint op 0: L1 begint daar ook (14,9 m), met de melding voor links',
     [dx_lvl.lijn(1).lengte, dx_lvl.lijn(2).lengte, dx_lvl.T.lijnen[0].rij.wand, dx_lvl.T.lijnen[0].rij.wandVer, dx_lvl.T.lijnen[0].rij.wandBuur,
-     dx_lvl.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('14,9 m muur tot muur (eerste module 0,7 m van de wand (de wand van de lijn ernaast), laatste 0,608 m); getekend'),
+     dx_lvl.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('14,9 m lang (eerste module 0,7 m van de wand (de wand van de lijn ernaast), laatste 0,608 m van de wand); getekend'),
      dx_lvl.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('Let op: links ligt de wand in de as van de lijn 8,7 m vóór de eerste module (meer dan 3,056 m), maar de lijn ernaast begint op dezelfde plek bij een wand 0,7 m vóór de eerste module: deze lijn begint daar ook; moet hij toch tot die verre wand, vul dan 22,9 m in;'), dx_lvl.T.dxf.ruimtes.map(x => x.naam).sort()],
     ['14,9', '14,9', {links:0, rechts:14900}, {links:-8000, rechts:null}, {links:0, rechts:null}, true, true, ['Hal A', 'Hal B']]);
   const dx_ver = dx_var({verreWand:true}), dx_verL = dx_var({verreLinks:true}), dx_verL3 = dx_var({verreL3:true});
@@ -4528,18 +4528,18 @@ function is(wat, gekregen, verwacht){
   const dx_schuinR = dx_var({halA:{x1:14000}, schuin:{rechts:400}, l1:[100, 3116, 6132, 9148, 12164]});
   is('rechts een schuine wand op 14,3 m in de as van L1: het minimum (14,752 m) duwt de lijn er niet doorheen, ze houdt op aan de rand van de ruimte (14,3 m) en het verslag zegt het',
     [dx_schuinR.lijn(1).lengte, dx_schuinR.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('laatste 0,608 m van de rand van de ruimte)'), dx_schuinR.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('rechts geen wand gevonden: daar is 0,608 m genomen, tot waar de ruimte ophoudt'), dx_schuinR.T.lijnen[0].kanten], ['14,3', true, true, {begin:null, eind:null}]);
-  is('een kant met een schuine wand vlak voorbij het eind (0,058 m): die wand telt als de wand verderop, niet "geen wand"', [dx_buurSp.T.lijnen[0].kanten, dx_buurSp.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('laatste 0,7 m van het eind van de lijn (de wand staat 0,058 m verder))'), m.muurKop(m.lijnOpbouw(dx_buurSp.lijn(1)), 'eind')], [{begin:null, eind:{verder:58}}, true, 'wand +0,058 m']);
+  is('een kant met een schuine wand vlak voorbij het eind (0,058 m): die wand telt als de wand verderop, niet "geen wand"; het begin ligt bij de wand van de rij ernaast, 8 m vóór de eigen wand in de as: daar staat geen wand (geen muur op de lijnpagina)', [dx_buurSp.T.lijnen[0].kanten, dx_buurSp.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('laatste 0,7 m van het eind van de lijn (de wand staat 0,058 m verder))'), m.muurKop(m.lijnOpbouw(dx_buurSp.lijn(1)), 'eind')], [{begin:{verder:8000}, eind:{verder:58}}, true, 'wand +0,058 m']);
   /* de lijnpagina: aan een kant zonder wand geen muur, en de maten vanaf een echte wand */
   const obMezz = m.lijnOpbouw(dx_mezz.lijn(3));
   is('de lijnpagina van een korte rij onder de mezzanine (boven geen wand, de wand 57,944 m verder): boven "wand +57,944 m" en geen muur, onder de muur; de maten vanaf de muur onder (het begin van het profiel 7,57 m), niet vanaf een muur die er niet is (2,486 m)',
     [obMezz.kanten, m.muurKop(obMezz, 'begin'), m.muurKop(obMezz, 'eind'), obMezz.maat, m.maatVanMuur(obMezz, obMezz.begin), m.maatUitleg(obMezz)],
-    [{begin:{verder:57944}, eind:null}, 'wand +57,944 m', 'muur', {van:'eind', af:0}, 7570, 'vanaf de muur aan het eind, want aan de kant van de invoer staat geen wand (de lijn is daar zo lang als getekend)']);
+    [{begin:{verder:57944}, eind:null}, 'wand +57,944 m', 'muur', {van:'eind', af:0}, 7570, 'vanaf de muur aan het eind, want aan de kant van de invoer staat geen wand dichtbij (de lijn is daar zo lang als getekend)']);
   const dx_wandBij = dx_var({halA:{x0:-2700}}), obWandBij = m.lijnOpbouw(dx_wandBij.lijn(1));
   is('links de wand 3,4 m vóór de eerste module (net te ver om de lijn erheen te laten lopen, 2,792 m voorbij haar begin): de maten vanaf die wand (het profiel begint 3,07 m ervan, 0,278 m na het begin van de lijn), met de uitleg',
     [obWandBij.maat, m.maatVanMuur(obWandBij, obWandBij.begin), m.muurKop(obWandBij, 'begin'), m.maatUitleg(obWandBij)],
-    [{van:'begin', af:2792}, 3070, 'wand +2,792 m', 'vanaf de wand aan de kant van de invoer; die staat 2,792 m vóór het begin van de lijn (de lijn loopt niet tot die wand: ze is zo lang als getekend)']);
+    [{van:'begin', af:2792}, 3070, 'wand +2,792 m', 'vanaf de wand aan de kant van de invoer (de lijn loopt niet tot die wand: ze is daar zo lang als getekend)']);
   const obGeen = m.lijnOpbouw(Object.assign(m.leegLijn(), {lengte:'6', werktekening:{lengteMm:6000, gespiegeld:false, kanten:{begin:{verder:null}, eind:{verder:null}}}}));
-  is('aan geen kant een wand: de maten vanaf het begin van de lijn, met de uitleg', [obGeen.maat, m.maatVanMuur(obGeen, 500), m.muurKop(obGeen, 'begin'), m.maatUitleg(obGeen)], [{van:'lijn', af:0}, 500, 'geen wand', 'vanaf het begin van de lijn, want in de as van de lijn staat geen wand: zet haar uit zoals op de werktekening']);
+  is('aan geen kant een wand: de maten vanaf het begin van de lijn zelf (het begin van het profiel is 0), met de uitleg', [obGeen.maat, m.maatVanMuur(obGeen, obGeen.begin), m.maatVanMuur(obGeen, obGeen.begin + 500), m.muurKop(obGeen, 'begin'), m.maatUitleg(obGeen)], [{van:'lijn', af:0}, 0, 500, 'geen wand', 'vanaf het begin van de lijn, want in de as van de lijn staat geen wand: zet haar uit zoals op de werktekening']);
   /* gespiegeld: de kanten gaan mee; een ingevulde lengte is weer muur tot muur */
   const mezzSp = JSON.parse(JSON.stringify(dx_mezz.lijn(3))); m.spiegelLijn(mezzSp);
   const mezzLang = Object.assign(JSON.parse(JSON.stringify(dx_mezz.lijn(3))), {lengte:'68'});
@@ -4571,6 +4571,101 @@ function is(wat, gekregen, verwacht){
   is('de maat tot beide verre wanden staat één keer, bij de tweede melding', [dx_Tvorm.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.split('tot beide verre wanden').length - 1, dx_lv.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('tot beide')], [1, false]);
   is('op de gewone proeftekening ligt geen wand ver voorbij een rij (L1 0,7 en 0,608 m): wand tot wand, zonder melding', [dx_basis.T.lijnen.map(l => [l.rij.wandVer.links, l.rij.wandVer.rechts, l.rij.wandBuur.links, l.rij.wandBuur.rechts]), dx_basis.v.some(v => v.tekst.includes('ligt de wand in de as'))], [[[null, null, null, null], [null, null, null, null], [null, null, null, null]], false]);
   is('een rij buiten de contouren met alleen links een wand: rechts de afstand van links (1 m), 6,544 m, in een eigen ruimte zonder naam, met de melding', [dx_los.T.aantallen.lijnen, dx_los.lijn(4).lengte, dx_los.lijn(4).werktekening.lengteMm, dx_los.T.lijnen[3].rij.wand, dx_los.P.ruimtes.length, dx_los.v.find(v => v.tekst.startsWith('Lijn 4')).tekst.includes('rechts geen wand gevonden: daar is de afstand van links genomen'), dx_los.v.some(v => v.tekst.includes('niet in een gesloten contour'))], [4, '6,544', 6544, {links:1000, rechts:null}, 3, true, true]);
+  /* review 16-12-2026 (tweede ronde): één plek voor de lijnpagina en het overzicht
+     (lijnPlek), ook met een ingevulde lengte; de maten vanaf een echte wand */
+  {
+    const X = dx_var({halA:{x0:-5000, x1:14900}, verreWand:true});   /* L1: links de wand 4,87 m voor het begin, rechts 7,778 m na het eind */
+    const wandL = -4870, wandR = X.lijn(1).werktekening.lengteMm + 7778;
+    /* de maat van het begin van het profiel op de lijnpagina en uit het overzicht, gemeten
+       vanaf dezelfde wand: ze moeten gelijk zijn */
+    const meet = len => {
+      const lijn = Object.assign(JSON.parse(JSON.stringify(X.lijn(1))), {lengte:len}), ob = m.lijnOpbouw(lijn), pl = ovzPlek(X, lijn);
+      const pagina = m.maatVanMuur(ob, ob.begin), ovz = ob.maat.van === 'eind' ? wandR - pl.s0 : ob.maat.van === 'begin' ? pl.s0 - wandL : null;
+      return [m.muurKop(ob, 'begin'), m.muurKop(ob, 'eind'), ob.maat.van, pagina, ovz, pl.s0 >= wandL - 1 && pl.s1 <= wandR + 1,
+        m.lijnMeldingen(lijn, ob, [lijn], []).filter(x => x.tekst.includes('door de wand')).map(x => x.tekst)];
+    };
+    is('beide kanten een verre wand, zo lang als getekend (15,252 m): aan beide kanten "wand +", de maten vanaf de wand bij de invoer, op de lijnpagina en in het overzicht dezelfde',
+      meet('15,252'), ['wand +4,87 m', 'wand +7,778 m', 'begin', 5370, 5370, true, []]);
+    is('de lengte uit de tip links (20,122 m): links nu een muur, rechts nog de verre wand; pagina en overzicht gelijk (was: muur | muur en 2,4 m verschil)',
+      meet('20,122'), ['muur', 'wand +7,778 m', 'begin', 1407, 1407, true, []]);
+    is('de lengte uit de tip rechts (23,03 m): rechts een muur, links nog "wand +4,87 m"; gemeten vanaf de muur aan het eind (21,697 m), niet vanaf een muur bij de invoer die er niet is (1,333 m)',
+      meet('23,03'), ['wand +4,87 m', 'muur', 'eind', 21697, 21697, true, []]);
+    is('tot beide verre wanden (27,9 m): muur tot muur, het profiel niet door de linkerwand (was 0,742 m erdoor)',
+      meet('27,9'), ['muur', 'muur', 'begin', 712, 712, true, []]);
+    is('een lengte ertussen (18 m): in het midden, binnen de wanden, aan beide kanten "wand +"',
+      meet('18'), ['wand +3,496 m', 'wand +6,404 m', 'begin', 3842, 3842, true, []]);
+    is('te lang voor de ruimte (29 m): de lijn ligt tegen de linkerwand en de melding zegt dat ze 1,1 m door de wand aan het eind loopt',
+      meet('29').slice(0, 4).concat([meet('29')[6]]), ['muur', 'muur', 'begin', 1262, ['Op de werktekening loopt deze lijn van 29 m 1,1 m door de wand aan het eind: zo lang past ze daar niet. Controleer de lengte.']]);
+    /* de grens van 1 mm: 1 mm langer is nog de getekende lengte / de wand, 2 mm is het niet meer */
+    const plekMet = len => { const l = Object.assign(JSON.parse(JSON.stringify(X.lijn(1))), {lengte:len}); const p = m.lijnPlek(l); return [p.a, p.kanten.begin, p.kanten.eind, p.door.eind]; };
+    is('de grens van 1 mm: 15,253 m is nog zo lang als getekend; 23,031 m ligt nog tegen de wand rechts, 23,032 m weer in het midden; 27,901 m is nog tot beide wanden, 27,902 m loopt 2 mm door de wand aan het eind',
+      [plekMet('15,253'), plekMet('23,031'), plekMet('23,032'), plekMet('27,901'), plekMet('27,902')],
+      [[0, {verder:4870}, {verder:7777}, 0], [0, {verder:4870}, null, 0], [-3890, {verder:980}, {verder:3888}, 0], [-4870, null, null, 0], [-4870, null, null, 2]]);
+    /* een ingevulde lengte bij één vrije kant: de lijn ligt tegen de wand, de vrije kant
+       blijft vrij (L9 met 31,5 m: was een muur aan de kant van de invoer, 2,147 m fout) */
+    const wb = Object.assign(JSON.parse(JSON.stringify(dx_wandBij.lijn(1))), {lengte:'15'}), obWb = m.lijnOpbouw(wb), pWb = ovzPlek(dx_wandBij, wb);
+    is('links de wand 2,792 m voor het begin, de lengte ingevuld (15 m in plaats van 14,808): de lijn ligt tegen de muur rechts en groeit naar links; links blijft "wand +2,6 m", de maten vanaf die wand, gelijk aan het overzicht',
+      [m.muurKop(obWb, 'begin'), m.muurKop(obWb, 'eind'), obWb.maat, m.maatVanMuur(obWb, obWb.begin), pWb.s0 + 2792],
+      ['wand +2,6 m', 'muur', {van:'begin', af:2600}, 2600 + obWb.begin, 2600 + obWb.begin]);
+    const mz = Object.assign(JSON.parse(JSON.stringify(dx_mezz.lijn(3))), {lengte:'13,5'}), obMz = m.lijnOpbouw(mz);
+    is('een korte rij onder de mezzanine met een ingevulde lengte (13,5 m): boven blijft "wand +", geen muur waar geen wand staat (was: muur | muur)',
+      [m.muurKop(obMz, 'begin'), m.muurKop(obMz, 'eind'), obMz.maat.van], ['wand +54,5 m', 'muur', 'eind']);
+  }
+  /* de kanten uit de meetkunde: de dichtstbijzijnde wand of rand in de as */
+  const dx_binnen = dx_var({halA:{x0:-2900}, wanden:[[-2600, 5000, -2600, 7000]]});
+  is('een binnenwand vóór de rand van de ruimte (op -2,6 m, de rand op -2,9 m): de wand verderop is die binnenwand, 2,692 m (niet 2,992 m), in de kanten en in het verslag',
+    [dx_binnen.T.lijnen[0].kanten.begin, dx_binnen.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('(de wand staat 2,692 m verder)')], [{verder:2692}, true]);
+  const dx_lWand = dx_var({lVorm:'links', halA:{x1:16000}, halB:{x0:18500, x1:26500}, l1:[3700, 6716, 9732], rij2:[3000, 6016, 9032], wanden:[[14460, 5000, 14460, 7000]]});
+  is('een wand in de as die de gespiegelde afstand afsnijdt (op 14,46 m): de lijn loopt er niet doorheen (was 0,5 m erdoor) en eindigt tegen die wand, zonder "niet loodrecht" en zonder tip met haar eigen lengte',
+    [dx_lWand.lijn(1).lengte, dx_lWand.T.lijnen[0].kanten.eind, dx_lWand.T.lijnen[0].rij.aanRand.rechts, dx_lWand.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('de lijn eindigt tegen die wand, 3,2 m voorbij de laatste module (verder mag ze niet)'),
+     dx_lWand.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('niet loodrecht'), dx_lWand.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('vul dan 14,46 m in')],
+    ['14,46', null, 'wand', true, false, false]);
+  const dx_split = dx_var({tweeLabels:true});
+  is('twee nummers op één rij: waar L4 eindigt en L5 begint staat geen wand (op de lijnpagina geen muur, "wand +" tot de wand verderop), en het verslag zegt niet "muur tot muur"',
+    [dx_split.T.lijnen.filter(l => /L[45]/.test(l.labels.map(x => x.tekst).join())).map(l => l.kanten), dx_split.v.find(v => v.tekst.startsWith('Lijn 4')).tekst.includes('L4: 7,622 m lang (eerste module 0,7 m van de wand, laatste 2,378 m van het begin van de lijn erna)'),
+     dx_split.v.find(v => v.tekst.startsWith('Lijn 5')).tekst.includes('L5: 7,378 m lang (eerste module 2,378 m van het eind van de lijn ervoor, laatste 0,456 m van de wand)')],
+    [[{begin:null, eind:{verder:7378}}, {begin:{verder:7622}, eind:null}], true, true]);
+  const dx_tekort = dx_var({verreLinks:true, halA:{x1:14300}, schuin:{rechts:133}});
+  is('rechts een schuine wand die de lijn afsnijdt (0,108 m na de laatste module): wat de opbouw tekortkomt gaat naar links, waar geen wand dichtbij is; de lijn houdt 15,252 m en het verslag zegt waarom',
+    [dx_tekort.lijn(1).lengte, Math.round(dx_tekort.T.lijnen[0].rij.begin), dx_tekort.T.lijnen[0].rij.aanRand, dx_tekort.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('de lijn begint zoals getekend, 1,552 m vóór de eerste module (wat de getekende opbouw met 0,5 m aan beide kanten nodig heeft)')],
+    ['15,252', -852, {links:false, rechts:'schuin'}, true]);
+  const dx_tekortL = dx_var({verreWand:true, halA:{x0:600}, schuin:{links:133}});
+  is('en gespiegeld: links een schuine wand 0,2 m vóór de eerste module, rechts de verre wand: het tekort gaat naar rechts, de lijn houdt 15,252 m',
+    [dx_tekortL.lijn(1).lengte, Math.round(dx_tekortL.T.lijnen[0].rij.eind), dx_tekortL.T.lijnen[0].rij.aanRand, dx_tekortL.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('de lijn eindigt zoals getekend, 1,46 m voorbij de laatste module (wat de getekende opbouw met 0,5 m aan beide kanten nodig heeft)')],
+    ['15,252', 15752, {links:'schuin', rechts:false}, true]);
+  const dx_tweeSchuin = dx_var({schuin:{links:400, rechts:400}, halA:{x1:14000}, l1:[100, 3116, 6132, 9148, 12164]});
+  const dx_vrij = dx_var({rijen:[{y:-20000, xs:[0, 3016, 6032]}]});
+  is('aan beide kanten een schuine wand: niet "geen wand loodrecht … 0,5 m aan beide kanten" maar per kant tot waar de ruimte ophoudt; een rij buiten alles zonder enige wand krijgt die melding wel',
+    [dx_tweeSchuin.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('geen wand loodrecht'), dx_tweeSchuin.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.split('tot waar de ruimte ophoudt').length - 1,
+     dx_vrij.v.some(v => v.tekst.includes('zonder nummer: 9,14 m lang; getekend 3 modules om en om (5 BU, 1488 mm tussen de modules). Let op: geen wand loodrecht op de lijn gevonden: de lengte is de getekende opbouw (modules, blindplaten en koppen) plus 0,5 m aan beide kanten; vul de echte maat in.'))],
+    [false, 2, true]);
+  /* de maten: van 'lijn' vanaf het begin van het profiel, de profieltabel vanaf de kant bij de muur, de woorden */
+  is('de profieltabel: gemeten vanaf de muur aan het eind de kant van het profiel bij die muur (onder de mezzanine: het eerste profiel van 4,584 m na de invoerkop van 0,25 m, 7,57 - 0,25 - 4,584 = 2,736 m), zonder wand vanaf het begin van de lijn (0,25 m: na de kop), muur tot muur vanaf de muur bij de invoer',
+    [m.profielMaat(obMezz, obMezz.profielen[0]), obMezz.profielen[0].mm, m.profielMaat(obGeen, obGeen.profielen[0]), m.profielMaat(obBasis, obBasis.profielen[0])],
+    [2736, 4584, 250, 574]);
+  is('de eerste regel van de lijnpagina zegt aan welke kant de lijn niet tot een wand loopt, en of daar verderop een wand staat', [m.kantenTekst(obMezz), m.kantenTekst(obGeen), m.kantenTekst(obBasis), m.kantenTekst(m.lijnOpbouw(dx_ver.lijn(1)))],
+    ['aan de kant van de invoer niet tot de wand', 'aan beide kanten geen wand', '', 'aan het eind niet tot de wand']);
+  /* de tekening op de lijnpagina (scherm): een muur alleen waar een wand staat, de maatcijfers vanaf die wand */
+  const muren = ob => (m.lijnSvg(ob, false).match(/<rect class="muur"/g) || []).length;
+  const cijfers = ob => [...m.lijnSvg(ob, false).matchAll(/class="maatcijfer"[^>]*>([^<]*)</g)].map(x => x[1]);
+  is('de tekening van de lijn: twee muren bij muur tot muur, één onder de mezzanine, geen zonder wand; de koppen erboven; de maatcijfers vanaf de wand (3,07 bij de wand 2,792 m voor het begin, 7,57 vanaf de muur aan het eind, 0 zonder wand)',
+    [muren(obBasis), muren(obMezz), muren(obGeen), m.lijnSvg(obMezz, false).includes('>wand +57,944 m</text>'), cijfers(obWandBij)[0], cijfers(obMezz)[0], cijfers(obGeen)[0]],
+    [2, 1, 0, true, '3,07', '7,57', '0']);
+  is('de lijnpagina in het boek: de muur, de maatcijfers, de profieltabel en de uitleg komen uit dezelfde hulpfuncties',
+    [llBron.includes("if(kb === 'muur') rect(xMuur0 - 3"), llBron.includes('mTekst(maatVanMuur(ob, mp.mm)), {color:C.grey'), llBron.includes('mTekst(profielMaat(ob, pr))'), llBron.includes("'. De maten onder de tekening zijn gemeten ' + maatUitleg(ob)"), llBron.includes("' (' + kantenTekst(ob) + ')'")],
+    [true, true, true, true, true]);
+  /* twee lijnen van het project op één getekende lijn: elk nummer bij zijn eigen stuk */
+  {
+    const T = m.dxfOntleden(m.dxfLezen(maakProefDxf({verreWand:true, nummers:[{x:-2500, y:6600, t:'L9'}]})));
+    const P = {lijnen:[Object.assign(m.leegLijn(), {labels:[1], lengte:'14,992', patroon:'half'}), Object.assign(m.leegLijn(), {labels:[9], lengte:'20', patroon:'half'})], ruimtes:[], actief:null, werktekening:null};
+    m.werktekeningToepassen(P, T, 'x.dxf', {stil:true});
+    P.lijnen[1].werktekening.gespiegeld = true;
+    const prim = m.overzichtPrimitieven(P.werktekening, P.lijnen, P.ruimtes);
+    const stuk = id => prim.items.find(i => i.soort === 'lijn' && i.lijnId === id), nr = t => prim.items.find(i => i.soort === 'nummer' && i.tekst === t);
+    const s9 = stuk(P.lijnen[1].id), s1 = stuk(P.lijnen[0].id);
+    is('twee lijnen van het project op één getekende lijn (L1 14,992 m, L9 20 m gespiegeld): het nummer van L9 staat 10 mm voorbij het eind van haar eigen stuk, niet bij het eind van L1',
+      [Math.round(nr('2').x - Math.max(s9.x1, s9.x2)), Math.round(Math.min(s1.x1, s1.x2) - nr('1').x)], [10, 10]);
+  }
   const dx_lang = dx_var({lang:true});
   is('15 modules om en om in 44,7 m met plug & play: teveel, 27 BU (14 modules), en het advies is langer (nameten), niet korter', [dx_lang.lijn(1).lengte, m.lijnOpbouw(dx_lang.lijn(1)).buTotaal, dx_lang.lijn(1).werktekening.verschillen, dx_lang.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('passen er 27 BU (14 modules), ook zonder marge niet 29. De lijn staat op 27 BU — kies zelfbouw (geen koppen) of maak de lijn langer (meet de maat muur tot muur na) als het er 29 moeten zijn'), dx_lang.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('korter')], ['44,7', 27, ['tekening 15 armaturen, lijn 14'], true, false]);
   /* dezelfde DXF een tweede keer op het project dat hij maakte: de nood blijft staan, de sensoren ook */

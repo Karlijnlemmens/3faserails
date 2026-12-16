@@ -324,28 +324,54 @@ between them), the heads of plug & play and `MARGE_WAND` on both sides — `MARG
 when neither side has a wall — so a side that says nothing about the room never makes the
 line tight or costs it a module; only the free side moves (`r.nodig`, and the report says
 "daar is 0,584 m genomen, wat de getekende opbouw met 0,25 m aan beide kanten nodig
-heeft"). **A free side never crosses the edge of the row's own room** (`r.rand`: where the
-row's axis leaves the room contour, also at a slanted wall): the mirror and the minimum stop
-there (`r.aanRand`), even when the opbouw then gets tight — `lijnMeldingen()` says so — and
-the report says "daar is 0,608 m genomen, tot waar de ruimte ophoudt (een wand die niet
-loodrecht op de lijn staat)". The report's length reads "m muur tot muur" only with a wall
-on both sides, else "m lang (eerste module 2,077 m van het begin van de lijn (de wand staat
-58,683 m verder), laatste 2,077 m van de wand)" — "(geen wand)" outside any room, "van de
-rand van de ruimte" where it stopped at the edge. **The line page knows the free sides**
-(`l.kanten` from step 9, carried into `lijn.werktekening.kanten` and read by `lijnKanten()`,
-turned around for a mirrored line, and only while the length is the drawing's — a length
-typed in is wall to wall again): there it draws no wall, only "wand +58,683 m" (the edge of
-the room further on in the axis) or "geen wand", and its dimensions are measured from a
-real wall (`ob.maat`, `maatVanMuur()`, `maatUitleg()`): from the wall on the invoer side;
-is that side free, from its wall further on if that is near (within `DXF_WAND_VER`: L9 of
-the fourth drawing, 2,186 m before the start of the line, so the first profile is at 3,151
-m — before, the page put it 0,965 m from a wall that was not there), else from the wall at
-the end (L6: 1,82 to 11,488 m from the bottom wall, not 60 m from the top), else from the
-far wall on either side, and without any wall from the start of the line. The page says
-which ("De maten onder de tekening zijn gemeten vanaf de muur aan het eind, want aan de
-kant van de invoer staat geen wand …"), the profile table measures the same way, and the
-first line of the page says "lijn van 9,668 m in 13,308 m zoals getekend (aan de kant van
-de invoer geen wand)" instead of "tussen muren van". The report's tip for a far wall reads
+heeft"). **A free side never crosses the edge of the row's own room or a wall in its axis**
+(`r.rand`: where the row's axis leaves the room contour, also at a slanted wall; `randK`
+takes the nearer of that and the nearest perpendicular wall `r.wand0`, so an inner wall
+before the contour counts — kept as `r.randAs`): the mirror and the minimum stop there
+(`r.aanRand`: `'schuin'` when the contour runs along the axis there, `'wand'` when it is
+square to it), and what the opbouw then lacks goes to the other side if that one is free,
+up to its own edge; is there still too little, the opbouw gets tight and `lijnMeldingen()`
+says so. The report says "daar is 0,608 m genomen, tot waar de ruimte ophoudt (een wand
+die niet loodrecht op de lijn staat)" for a slanted edge and "de lijn eindigt tegen die
+wand, 3,2 m voorbij de laatste module (verder mag ze niet)" for a square one (without a tip
+to type in the length it already has). "Geen wand loodrecht op de lijn gevonden … 0,5 m aan
+beide kanten" only comes when neither side stopped at an edge. The report's length reads
+"m muur tot muur" only with a real wall on both sides — not where the line ends at the
+wall of the row beside it or where the next part of its row begins — else "m lang (eerste
+module 2,077 m van het begin van de lijn (de wand staat 58,683 m verder), laatste 2,077 m
+van de wand)" — "(geen wand)" outside any room, "van de rand van de ruimte" where it stopped
+at a slanted edge, "van het begin van de lijn erna" at a split. **The sides come from the
+geometry** (step 9, `l.kanten`): a side is a wall when the line ends at its own wall or
+within `DXF_WAND_TOL` of the nearest wall or edge in its axis; where it ends anywhere else —
+as drawn, at the wall of the row beside it (the L-shaped Werkplaats: L1 ends 5,516 m before
+the wall in its own axis), where the next part of its row begins — that side is free, with
+the distance to the wall further on (`verder`, null when there is none). **One place says
+where a DXF line lies on its drawn line**: `lijnPlek(lijn)`, from the drawn length, the
+length and the sides. As drawn it starts at the drawn start; wall to wall a typed length is
+the room, centred, as always; with one wall it lies against that wall and grows or shrinks
+on the free side; with two free sides it is centred but never through a wall that is
+there, and the report's tip lengths put it against that wall (the length to the far wall
+on one side, or to both). Within 1 mm of a wall a free side becomes a wall; past it,
+`door` says by how much, and `lijnMeldingen()` warns ("Op de werktekening loopt deze lijn
+van 29 m 1,1 m door de wand aan het eind: zo lang past ze daar niet"). `lijnKanten()` (the
+line page) and the overview both take it from there, so they never disagree, also after a
+typed length. **The line page knows the free sides**
+(`lijnKanten()`, turned around for a mirrored line): there it draws no wall, only "wand
++58,683 m" (the wall or edge further on in the axis) or "geen wand", and its dimensions are
+measured from a real wall (`ob.maat`, `maatVanMuur()`, `maatUitleg()`): from the wall on
+the invoer side; is that side free, from its wall further on if that is near (within
+`DXF_WAND_VER`: L9 of the fourth drawing, 2,186 m before the start of the line, so the
+first profile is at 3,151 m — before, the page put it 0,965 m from a wall that was not
+there), else from the wall at the end (L6: 1,82 to 11,488 m from the bottom wall, not 60 m
+from the top), else from the far wall on either side, and without any wall from the start
+of the line itself (the begin tick 0). The page says which ("De maten onder de tekening zijn
+gemeten vanaf de muur aan het eind, want aan de kant van de invoer staat geen wand dichtbij
+…", "vanaf de wand aan de kant van de invoer (de lijn loopt niet tot die wand …)"), the
+profile table measures the same way (`profielMaat()`: from the wall at the end it gives
+the end of each profile, the side nearest that wall), and the first line of the page says
+"lijn van 9,668 m in 13,308 m zoals getekend (aan de kant van de invoer niet tot de wand)"
+(`kantenTekst()`; "geen wand" where there is none; "zoals getekend" only while the length
+is the drawing's) instead of "tussen muren van". The report's tip for a far wall reads
 "loopt hij toch tot die wand, vul dan 71,991 m in en kijk de opbouw na": typing it in
 makes a fixed pattern fill the line and leaves a free one at its BU, and with both walls
 far the second message also gives the length wall to wall. For a vertical
@@ -369,9 +395,10 @@ difference: a DXF has measurements, so there the line's opbouw is drawn **at tru
 where the line page puts it** — `ob.begin` from the start of the available length on the
 invoer side, turned around for a mirrored line — and the blue line is the line itself (its
 profile with the heads), not the room from wall to wall; the number sits at its start.
-When the length is not the drawing's (typed in), the available length lies against the
-side with a wall (`lijn.werktekening.kanten`), else centred on the drawn line, so a line
-that has to reach the far wall grows towards it and not through the wall that is there. On a PDF without
+The available length lies where `lijnPlek()` puts it (above), the same place the line
+page measures from, so a line that has to reach the far wall grows towards it and never
+through the wall that is there. Two lines of the project on one drawn line each get their
+number at their own piece. On a PDF without
 measurements the opbouw is spread over the drawn line, as before. Until 16 December 2026
 the DXF went the PDF way too, so a line of three modules (9,7 m) in a 72 m available
 length had its three modules spread over the whole 72 m.
@@ -1129,6 +1156,50 @@ not counted as the wall further on): **1090 controles**. Not changed, and open p
 asks it: a wall 3,057 m past the last module makes a side free while 3,056 m makes it
 wall to wall — L9 (3,375 m) went from 33,647 to 31,461 m with it. Its bill of materials
 and now its dimensions are right either way.
+
+**The second review (16 December 2026, the same evening)** found the free sides still only
+half right. A length typed in threw them away: the line page drew a "muur" again where no
+wall is and measured from it (L9 with 31,5 m: 2,147 m wrong on the tape measure; L6 with
+13,5 m: "muur | muur"), while the overview did something else — with both walls far it
+centred the line and, at the report's own tip length "tot beide verre wanden", put the
+profile 0,742 m through the left wall. The sides were taken from the reader's choice, not
+from the geometry: a line that ends at the wall of the row beside it (the Werkplaats L1,
+5,516 m before the wall in its own axis; the fourth drawing's L3–L5, 12,224 m) or where the
+next part of its row begins got a "muur" there on the line page. The edge of the room was
+taken before a nearer wall in the axis (L2 of the fourth drawing: "de wand staat 21,098 m
+verder" where an inner wall stands at 8,873 m), so a mirrored distance could run 0,5 m
+through that wall; what a slanted edge cut off was lost instead of going to the free side;
+a square edge was called "niet loodrecht" with a tip to type in the length the line already
+had; two slanted walls gave the false "geen wand loodrecht … 0,5 m aan beide kanten". The
+words had it wrong too: "die staat 2,186 m vóór het begin van de lijn" while the begin tick
+says 3,151; "aan de kant van de invoer staat geen wand" beside "wand +58,683 m"; without any
+wall the begin tick was not 0; from the wall at the end the profile table gave the far
+edge of each profile. And with two lines of the project on one drawn line, the second
+one's number stood at the first one's end. Now `lijnPlek()` is the one place for the
+line page and the overview; the sides come from the geometry (`randK`: the nearest wall or
+edge in the axis); the cut-off goes to the other free side; the report tells a slanted edge
+from a square one; the texts say what the ticks show (`maatUitleg`, `kantenTekst` "niet tot
+de wand", `profielMaat`); each number goes to its own piece; and the screen's "muur" on the
+left no longer falls half outside the drawing ("nuur"). Measured: the lengths and the
+bills of materials of all ten real drawings are unchanged (butaanweg 59,767 / 50,894 /
+59,767 ×3 / 13,308 ×3 / 31,461 m, 37/31/37/37/37/6/6/6/19 BU); on the fourth drawing L2
+now says 8,873 m, L3–L5 "wand +12,224 m" at the end, L6–L8 and L9 as before (11,488 m from
+the bottom wall; 3,151 m from the left wall); the Werkplaats L1 "wand +5,516 m"; the
+overview and the line page agree on every line, also after a typed length (six lengths on
+a line with both walls far, from as drawn to past the room). Six expectations were
+rewritten (the side at the neighbour's wall now free, the L-shape no longer "muur tot
+muur", the new words) and 20 proofs added (the six lengths, the 1 mm limit both ways, one
+free side and the mezzanine with a typed length, the inner wall, the square cut-off, the
+split, the cut-off to either side, two slanted walls and a true "geen wand loodrecht", the
+profile table, the first line, the screen drawing's walls and ticks, the PDF's helpers, the
+numbers per line). Twenty-seven sabotages, one at a time, all red (not against the wall,
+no clamp, no right tip, the 1 mm limit twice, the old typed-length rule, not mirrored, 'lijn'
+from the line start, the table from the profile start, "geen wand dichtbij" gone, the
+overview's own place, the number at the first piece, the edge before the wall, always
+slanted, never slanted, no cut-off to the right or to the left, the old sides, the false
+message, always a wall on screen, ticks without the wall, no through-wall warning, "muur
+tot muur" at a neighbour, the first line's words, the square case with a tip, the length
+sentence without `randAs`, no tolerance at the edge): **1110 controles**.
 
 ### December 2026 — the projectenboek and the side panel
 

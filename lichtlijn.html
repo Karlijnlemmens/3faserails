@@ -608,22 +608,61 @@ function lijnModule(lijn){
   return moduleCode(lijn.module);
 }
 
-/* De kanten van een lijn zonder wand, gezien vanaf de invoer: een lijn uit de DXF die
-   aan een kant zo lang is als getekend (geen wand dichtbij, dxfOntleden stap 9) heeft daar
-   geen muur; verder = de afstand tot de wand die verderop in de as ligt (null: geen).
-   Alleen zolang de lengte die van de tekening is: een ingevulde lengte is muur tot muur.
-   {begin:null|{verder}, eind:null|{verder}} - null is een wand. */
+/* Waar een lijn uit de DXF ligt op de getekende lijn, in de richting van de tekening
+   (begin = links/boven): a = waar de beschikbare lengte begint, in mm vanaf het begin van
+   de getekende lijn (0..D), en de kanten zoals ze dan zijn. Eén plek voor de lijnpagina
+   (lijnKanten, de maten) en het overzicht, zodat die nooit verschillen (review
+   16-12-2026: met een ingevulde lengte tekende de pagina weer een muur waar geen wand
+   staat, 2,147 m fout op L9, en het overzicht zette de lijn ergens anders).
+   - zo lang als getekend: a = 0;
+   - muur tot muur (beide kanten een wand): een ingevulde lengte is de ruimte, in het
+     midden, zoals altijd;
+   - één kant een wand: de lijn ligt tegen die wand en groeit of krimpt aan de vrije kant;
+   - beide kanten vrij: in het midden, maar nooit door een wand die er staat; de lengte
+     tot een verre wand (de tip van het verslag) legt haar tegen die wand.
+   Per vrije kant daarna de afstand tot de echte wand: binnen 1 mm is het een wand (de
+   lijn loopt er nu tot), anders {verder} (null: geen wand in de as). door = hoeveel de
+   lijn door een wand loopt (een te grote lengte; lijnMeldingen zegt het).
+   D: de getekende lengte als de werktekening hem niet bewaarde (het overzicht). */
+function lijnPlek(lijn, D0){
+  const w = lijn.werktekening || {}, L = lengteMm(lijn), kn = w.kanten;
+  const D = w.lengteMm != null ? w.lengteMm : D0 != null ? D0 : L;
+  const muren = {a:Math.abs(L - D) <= 1 ? 0 : (D - L) / 2, D, L, kanten:{begin:null, eind:null}, door:{begin:0, eind:0}};
+  if(!kn || (!kn.begin && !kn.eind) || w.lengteMm == null) return muren;
+  const vB = kn.begin ? kn.begin.verder : 0, vE = kn.eind ? kn.eind.verder : 0;   /* null: geen wand */
+  const wB = vB == null ? -Infinity : -vB, wE = vE == null ? Infinity : D + vE;
+  const zelfde = (x, y) => Math.abs(x - y) <= 1;
+  let a;
+  if(zelfde(L, D)) a = 0;
+  else if(!kn.begin) a = 0;
+  else if(!kn.eind) a = D - L;
+  else if(vB != null && vE != null && zelfde(L, wE - wB)) a = wB;
+  else if(vB != null && zelfde(L, D + vB)) a = wB;
+  else if(vE != null && zelfde(L, D + vE)) a = 0;
+  else a = Math.max(wB, Math.min((D - L) / 2, wE - L));
+  const dB = a - wB, dE = wE - (a + L);
+  const kant = (vrij, d) => !vrij || d <= 1 ? null : {verder:isFinite(d) ? Math.round(d) : null};
+  return {a, D, L, kanten:{begin:kant(kn.begin, dB), eind:kant(kn.eind, dE)}, door:{begin:dB < -1 ? Math.round(-dB) : 0, eind:dE < -1 ? Math.round(-dE) : 0}};
+}
+/* De kanten van een lijn zonder wand, gezien vanaf de invoer (lijnPlek, gespiegeld als
+   de invoer aan het andere eind zit): null is een wand, {verder} een kant zonder wand
+   met de afstand tot de wand verderop in de as (null: geen). */
 function lijnKanten(lijn){
-  const w = lijn.werktekening;
-  if(!w || !w.kanten || w.lengteMm == null || Math.abs(lengteMm(lijn) - w.lengteMm) > 1) return {begin:null, eind:null};
-  const k = w.gespiegeld ? {begin:w.kanten.eind, eind:w.kanten.begin} : w.kanten;
-  return {begin:k.begin || null, eind:k.eind || null};
+  const p = lijnPlek(lijn), k = p.kanten;
+  return lijn.werktekening && lijn.werktekening.gespiegeld ? {begin:k.eind, eind:k.begin} : {begin:k.begin, eind:k.eind};
 }
 /* Een maat langs de lijn (mm vanaf het begin van de beschikbare lengte, aan de kant van
-   de invoer) zoals de installateur hem uitzet: vanaf de muur waar ob.maat naar wijst */
+   de invoer) zoals de installateur hem uitzet: vanaf de muur waar ob.maat naar wijst, of
+   zonder enige wand vanaf het begin van de lijn zelf (het eerste profiel: 0) */
 function maatVanMuur(ob, mm){
   const m = ob.maat || {van:'begin', af:0};
-  return m.van === 'eind' ? m.af + ob.lengteBeschikbaar - mm : m.af + mm;
+  return m.van === 'eind' ? m.af + ob.lengteBeschikbaar - mm : m.van === 'lijn' ? mm - ob.begin : m.af + mm;
+}
+/* De maat van een draagprofiel in de tabel van de lijnpagina: de kant van het profiel
+   die het dichtst bij de muur ligt waar de maten vanaf lopen (gemeten vanaf de muur aan
+   het eind: het eind van het profiel, niet zijn begin) */
+function profielMaat(ob, pr){
+  return maatVanMuur(ob, ob.begin + pr.van + (ob.maat && ob.maat.van === 'eind' ? pr.mm : 0));
 }
 /* De opbouw van één lijn uit zijn instellingen - de kern van de tool.
    - n: het aantal bouweenheden dat in de beschikbare lengte past, na de invoer en de
@@ -926,6 +965,13 @@ function lijnMeldingen(lijn, ob, lijnen, ruimtes){
   const wt = lijn.werktekening;
   if(wt && wt.lengteMm && ob.lengteMm > wt.lengteMm + 250)
     uit.push({soort:'letop', tekst:'Op de werktekening is deze lijn ' + mTekst(wt.lengteMm) + ' m getekend (gemeten op de steek van de armaturen); de lijn is ' + mTekst(ob.lengteMm) + ' m, ' + mTekst(ob.lengteMm - wt.lengteMm) + ' m langer. Controleer de maat muur tot muur voor er besteld wordt.'});
+  /* een lijn uit de DXF die met haar lengte door een wand van de tekening loopt (een
+     kant zonder wand, en een ingevulde lengte die groter is dan de ruimte daar): de
+     pagina en het overzicht leggen haar tegen de wand, maar zo lang past ze niet */
+  if(wt && wt.kanten){
+    const pl = lijnPlek(lijn);
+    ['begin', 'eind'].forEach(k => { if(pl.door[k]) uit.push({soort:'letop', tekst:'Op de werktekening loopt deze lijn van ' + mTekst(pl.L) + ' m ' + mTekst(pl.door[k]) + ' m door de wand ' + ((k === 'begin') !== !!wt.gespiegeld ? 'aan de kant van de invoer' : 'aan het eind') + ': zo lang past ze daar niet. Controleer de lengte.'}); });
+  }
   if(wt && wt.modules != null && wt.modules !== ob.posities.filter(p => p.soort === 'module').length)
     uit.push({soort:'letop', tekst:'Op de werktekening ' + (wt.modules === 1 ? 'staat ' : 'staan ') + mvTekst(wt.modules, 'armatuur', 'armaturen') + ' op deze lijn, de lijn heeft er ' + ob.posities.filter(p => p.soort === 'module').length + '.'});
   /* een sensor hoort op een vrije blindplaat: op een armatuur of een noodplaat tekent en
@@ -993,10 +1039,11 @@ function mTekst(mm){ return (mm / 1000).toFixed(3).replace(/\.?0+$/, '').replace
    het scherm): de muur aan de kant van de invoer, of - waar daar geen wand staat (een
    lijn uit de DXF zo lang als getekend, lijnKanten) - een andere */
 function maatUitleg(ob){
-  const m = ob.maat || {van:'begin', af:0};
+  const m = ob.maat || {van:'begin', af:0}, k = ob.kanten || {};
+  const geen = x => x && x.verder != null ? 'geen wand dichtbij' : 'geen wand';
   if(m.van === 'begin' && !m.af) return 'vanaf de muur aan de kant van de invoer';
-  if(m.van === 'begin') return 'vanaf de wand aan de kant van de invoer; die staat ' + mTekst(m.af) + ' m vóór het begin van de lijn (de lijn loopt niet tot die wand: ze is zo lang als getekend)';
-  if(m.van === 'eind') return 'vanaf de ' + (m.af ? 'wand aan het eind; die staat ' + mTekst(m.af) + ' m voorbij het eind van de lijn' : 'muur aan het eind') + ', want aan de kant van de invoer staat geen wand (de lijn is daar zo lang als getekend)';
+  if(m.van === 'begin') return 'vanaf de wand aan de kant van de invoer (de lijn loopt niet tot die wand: ze is daar zo lang als getekend)';
+  if(m.van === 'eind') return 'vanaf de ' + (m.af ? 'wand aan het eind (de lijn loopt niet tot die wand)' : 'muur aan het eind') + ', want aan de kant van de invoer staat ' + geen(k.begin) + ' (de lijn is daar zo lang als getekend)';
   return 'vanaf het begin van de lijn, want in de as van de lijn staat geen wand: zet haar uit zoals op de werktekening';
 }
 /* De kop boven de muur aan een kant van de tekening van de lijn: "muur", of aan een kant
@@ -1005,6 +1052,14 @@ function maatUitleg(ob){
 function muurKop(ob, kant){
   const k = ob.kanten && ob.kanten[kant];
   return !k ? 'muur' : k.verder == null ? 'geen wand' : 'wand +' + mTekst(k.verder) + ' m';
+}
+/* Welke kanten van een lijn niet tot een wand lopen, in woorden (de eerste regel van de
+   lijnpagina): "niet tot de wand" als de wand verderop ligt (L9: 2,186 m), anders
+   "geen wand" */
+function kantenTekst(ob){
+  const k = ob.kanten || {}, gw = x => x.verder != null ? 'niet tot de wand' : 'geen wand';
+  if(k.begin && k.eind) return gw(k.begin) === gw(k.eind) ? 'aan beide kanten ' + gw(k.begin) : 'aan de kant van de invoer ' + gw(k.begin) + ', aan het eind ' + gw(k.eind);
+  return k.begin ? 'aan de kant van de invoer ' + gw(k.begin) : k.eind ? 'aan het eind ' + gw(k.eind) : '';
 }
 function maatpunten(ob, stap){
   if(!ob.n) return [];
@@ -2032,10 +2087,12 @@ function dxfOntleden(d){
     (punten || []).forEach((p, i) => {
       const q = punten[(i + 1) % punten.length], a = uv(r.hor, p[0], p[1]), b = uv(r.hor, q[0], q[1]);
       if(a[1] === b[1] || (a[1] - r.v) * (b[1] - r.v) > 0) return;
-      snij.push(a[0] + (b[0] - a[0]) * (r.v - a[1]) / (b[1] - a[1]));
+      /* schuin: de rand loopt langs de as (meer dan DXF_WAND_TOL), geen wand loodrecht */
+      snij.push({u:a[0] + (b[0] - a[0]) * (r.v - a[1]) / (b[1] - a[1]), schuin:Math.abs(b[0] - a[0]) > DXF_WAND_TOL});
     });
-    const randL = snij.filter(u => u <= r.u0 + 1).sort((a, b) => b - a)[0], randR = snij.filter(u => u >= r.u1 - 1).sort((a, b) => a - b)[0];
-    r.rand = {links:randL != null ? randL : null, rechts:randR != null ? randR : null};
+    const randL = snij.filter(x => x.u <= r.u0 + 1).sort((a, b) => b.u - a.u)[0], randR = snij.filter(x => x.u >= r.u1 - 1).sort((a, b) => a.u - b.u)[0];
+    r.rand = {links:randL ? randL.u : null, rechts:randR ? randR.u : null};
+    r.randSchuin = {links:!!(randL && randL.schuin), rechts:!!(randR && randR.schuin)};
   });
   /* een wand ver voorbij de getekende rij (meer dan DXF_WAND_VER, twee units) in een
      ruimte die daar niet rechthoekig is: in een L-vormige ruimte loopt de as van een rij
@@ -2135,11 +2192,26 @@ function dxfOntleden(d){
       else if(r.wand.links == null) uA -= tekort; else uB += tekort;
       r.nodig = {mm:nodig, marge:nodigMarge};
     }
-    /* nooit voorbij de rand van de eigen ruimte (een schuine eindwand): daar houdt de
-       lijn op, ook als de opbouw dan krap wordt (lijnMeldingen zegt het) */
+    /* nooit voorbij de rand van de eigen ruimte (een schuine eindwand) of een wand in de
+       as: daar houdt de lijn op (randK: de dichtstbijzijnde van de twee; review
+       16-12-2026: een binnenwand vóór de rand van de ruimte, de lijn liep er 0,5 m door).
+       Het tekort gaat naar de andere kant als die vrij is, ook tot haar rand; blijft er
+       een tekort, dan wordt de opbouw krap (lijnMeldingen zegt het).
+       aanRand: 'schuin' (de rand staat niet loodrecht op de lijn) of 'wand' */
+    const randK = k => { const x = r.rand && r.rand[k], y = r.wand0[k]; return x == null ? y : y == null ? x : k === 'links' ? Math.max(x, y) : Math.min(x, y); };
+    const randSoort = k => r.randSchuin && r.randSchuin[k] && !(r.wand0[k] != null && Math.abs(r.wand0[k] - randK(k)) <= DXF_WAND_TOL) ? 'schuin' : 'wand';
     r.aanRand = {links:false, rechts:false};
-    if(r.wand.links == null && r.rand && r.rand.links != null && uA < r.rand.links){ uA = r.rand.links; r.aanRand.links = true; }
-    if(r.wand.rechts == null && r.rand && r.rand.rechts != null && uB > r.rand.rechts){ uB = r.rand.rechts; r.aanRand.rechts = true; }
+    const kap = () => {
+      if(r.wand.links == null && !r.aanRand.links && randK('links') != null && uA < randK('links')){ uA = randK('links'); r.aanRand.links = randSoort('links'); }
+      if(r.wand.rechts == null && !r.aanRand.rechts && randK('rechts') != null && uB > randK('rechts')){ uB = randK('rechts'); r.aanRand.rechts = randSoort('rechts'); }
+    };
+    kap();
+    if(uB - uA < nodig){
+      const tekort = nodig - (uB - uA);
+      if(r.aanRand.links && r.wand.rechts == null && !r.aanRand.rechts){ uB += tekort; r.nodig = {mm:nodig, marge:nodigMarge}; }
+      else if(r.aanRand.rechts && r.wand.links == null && !r.aanRand.links){ uA -= tekort; r.nodig = {mm:nodig, marge:nodigMarge}; }
+      kap();
+    }
     r.spiegel = {links:r.wand.links == null ? spR : null, rechts:r.wand.rechts == null ? spL : null};   /* de gespiegelde afstand aan een kant zonder wand (null: MARGE_LIEFST) */
     const a = xy(r.hor, uA, r.v), b = xy(r.hor, uB, r.v);
     const len = uB - uA;
@@ -2147,13 +2219,22 @@ function dxfOntleden(d){
     r.modules.forEach(m => { const p = xy(r.hor, m.uc, r.v); l.symbolen.push({t:m.uc - uA, soort:'module', lang:m.u1 - m.u0, x:p[0], y:p[1]}); });
     r.sensoren.forEach(s => { const p = xy(r.hor, s.u, r.v); l.symbolen.push({t:s.u - uA, soort:'sensor', lang:0, x:p[0], y:p[1]}); });
     l.symbolen.sort((x, y) => x.t - y.t);
-    r.begin = uA; r.eind = uB; r.marge = {links:mL, rechts:mR};
-    /* de kanten zonder wand (begin = links/boven, eind = rechts/onder): de lijn houdt
-       daar op zoals getekend, en verder = de afstand tot de rand van de ruimte in de as
-       (een wand, ook een schuine), of buiten een ruimte tot de wand (null: geen). De lijnpagina tekent daar geen muur en meet vanaf een echte
-       wand (lijnKanten) */
-    const randK = k => r.rand && r.rand[k] != null ? r.rand[k] : r.wand0[k];   /* de rand van de ruimte in de as (ook schuin), anders de wand */
-    const vrijKant = k => r.wand[k] != null || r.aanRand[k] ? null : {verder:randK(k) == null ? null : Math.max(0, Math.round(k === 'links' ? uA - randK(k) : randK(k) - uB))};
+    r.begin = uA; r.eind = uB; r.marge = {links:mL, rechts:mR}; r.randAs = {links:randK('links'), rechts:randK('rechts')};
+    /* de kanten zonder wand (begin = links/boven, eind = rechts/onder), uit de
+       meetkunde: een kant is een wand als de lijn tegen haar eigen wand eindigt, of tegen
+       de dichtstbijzijnde wand of rand in haar as (randK, binnen DXF_WAND_TOL). Eindigt
+       ze ergens anders - zo lang als getekend, bij de wand van de rij ernaast (een
+       L-vormige ruimte) of waar het volgende deel van de rij begint - dan staat daar geen
+       wand, en verder = de afstand tot de wand of rand verderop in de as (null: geen).
+       De lijnpagina tekent daar geen muur en meet vanaf een echte wand (lijnKanten);
+       review 16-12-2026: een lijn die bij de wand van haar buur eindigde, kreeg een muur
+       op de lijnpagina 5,5 m vóór de echte wand */
+    const vrijKant = k => {
+      const u = k === 'links' ? uA : uB, w = randK(k);
+      if(r.wandBuur[k] == null && r.wand0[k] != null && r.wand[k] === r.wand0[k]) return null;   /* de eigen wand */
+      if(w != null && Math.abs(u - w) <= DXF_WAND_TOL) return null;
+      return {verder:w == null ? null : Math.max(0, Math.round(k === 'links' ? uA - w : w - uB))};
+    };
     l.kanten = {begin:vrijKant('links'), eind:vrijKant('rechts')};
     return l;
   });
@@ -2621,7 +2702,11 @@ function lijnenUitTekening(P, tek){
       const beide = k === 'rechts' && ver.links != null && buur.links == null ? ' (tot beide verre wanden ' + mTekst(ver.rechts - ver.links) + ' m)' : '';
       /* de lengte invullen verandert de opbouw (een vast patroon vult de lijn, een vrije
          houdt haar BU): de tip zegt dat de opbouw dan nagekeken moet worden */
-      const verder = (r.aanRand && r.aanRand[k] ? 'de lijn ' + (k === 'links' ? 'begint' : 'eindigt') + ' waar de ruimte ophoudt (een wand die niet loodrecht op de lijn staat), ' + mTekst(af) + ' m ' + voorbij
+      /* tegen een wand die loodrecht staat (de wand zelf, of een andere in de as): de
+         lijn loopt al tot een wand, een tip met de lengte die ze al heeft zegt niets */
+      const aan = r.aanRand && r.aanRand[k];
+      if(aan === 'wand') return kop + (r.ruimte == null ? '' : ' en geen lijn ernaast ' + (k === 'links' ? 'begint' : 'eindigt') + ' op dezelfde plek (binnen ' + mTekst(DXF_RIJ_EINDE) + ' m) bij een wand') + ': de lijn ' + (k === 'links' ? 'begint' : 'eindigt') + ' tegen die wand, ' + mTekst(af) + ' m ' + voorbij + ' (' + (r.nodig ? 'de getekende opbouw met ' + mTekst(r.nodig.marge) + ' m aan beide kanten heeft meer nodig' : 'verder mag ze niet') + ')' + beide;
+      const verder = (aan ? 'de lijn ' + (k === 'links' ? 'begint' : 'eindigt') + ' waar de ruimte ophoudt (een wand die niet loodrecht op de lijn staat), ' + mTekst(af) + ' m ' + voorbij
         : 'de lijn ' + (k === 'links' ? 'begint' : 'eindigt') + ' zoals getekend, ' + mTekst(af) + ' m ' + voorbij + ' (' + waarom + ')') + '; loopt hij toch tot die wand, vul dan ' + mTekst(tot) + ' m in en kijk de opbouw na' + beide;
       if(r.ruimte == null) return kop + ' en de lijn ligt niet in een gesloten ruimte, dus is hij niet met de lijnen ernaast vergeleken: ' + verder;
       return kop + ' en geen lijn ernaast ' + (k === 'links' ? 'begint' : 'eindigt') + ' op dezelfde plek (binnen ' + mTekst(DXF_RIJ_EINDE) + ' m) bij een wand: ' + verder;
@@ -2632,12 +2717,13 @@ function lijnenUitTekening(P, tek){
     const vrijAf = k => k === 'links' ? r.u0 - r.begin : r.eind - r.u1;
     const vrijTekst = k => {
       const ander = k === 'links' ? 'rechts' : 'links';
-      if(r.aanRand && r.aanRand[k]) return mTekst(vrijAf(k)) + ' m genomen, tot waar de ruimte ophoudt (een wand die niet loodrecht op de lijn staat)';
+      if(r.aanRand && r.aanRand[k] === 'schuin') return mTekst(vrijAf(k)) + ' m genomen, tot waar de ruimte ophoudt (een wand die niet loodrecht op de lijn staat)';
+      if(r.aanRand && r.aanRand[k]) return mTekst(vrijAf(k)) + ' m genomen, tot de wand' + (r.nodig ? ' (de getekende opbouw met ' + mTekst(r.nodig.marge) + ' m aan beide kanten heeft meer nodig)' : '');
       if(r.nodig) return mTekst(vrijAf(k)) + ' m genomen, wat de getekende opbouw met ' + mTekst(r.nodig.marge) + ' m aan beide kanten nodig heeft';
       return r.spiegel && r.spiegel[k] != null ? 'de afstand van ' + kant(ander) + ' genomen (' + mTekst(r.spiegel[k]) + ' m)' : mTekst(MARGE_LIEFST) + ' m genomen (de wand ' + kant(ander) + ' is ver)';
     };
     const zonderWand = ['links', 'rechts'].filter(k => r.wand[k] == null && ver[k] == null);
-    if(r.wand.links == null && r.wand.rechts == null && zonderWand.length === 2) meld.push('geen wand loodrecht op de lijn gevonden: de lengte is de getekende opbouw (modules, blindplaten en koppen) plus ' + mTekst(MARGE_LIEFST) + ' m aan beide kanten; vul de echte maat in');
+    if(r.wand.links == null && r.wand.rechts == null && zonderWand.length === 2 && !(r.aanRand && (r.aanRand.links || r.aanRand.rechts))) meld.push('geen wand loodrecht op de lijn gevonden: de lengte is de getekende opbouw (modules, blindplaten en koppen) plus ' + mTekst(MARGE_LIEFST) + ' m aan beide kanten; vul de echte maat in');
     else zonderWand.forEach(k => meld.push(kant(k) + ' geen wand gevonden: daar is ' + vrijTekst(k) + '; vul de echte maat in'));
     if(r.wandGrens && (r.wandGrens.links || r.wandGrens.rechts)) meld.push('de lijn ' + (r.wandGrens.links ? 'begint' : 'eindigt') + ' waar de lijn ' + (r.wandGrens.links ? 'ervoor eindigt' : 'erna begint') + ' (twee nummers op één rij), niet bij een wand: vul de echte maat in');
     /* het patroon uit de steek van de modules: de blindplaten per tussenruimte */
@@ -2749,11 +2835,18 @@ function lijnenUitTekening(P, tek){
        ervoor" was onwaar waar de wand er wel is, alleen ver weg (review 16-12-2026) */
     const vrijMaat = k => {
       const af = k === 'links' ? r.u0 - r.begin : r.eind - r.u1;
-      const rand = r.rand && r.rand[k] != null ? Math.abs(r.rand[k] - (k === 'links' ? r.begin : r.eind)) : null;
-      const wand = rand != null ? rand : r.wand0 && r.wand0[k] != null ? Math.abs(r.wand0[k] - (k === 'links' ? r.begin : r.eind)) : null;
-      return mTekst(af) + ' m van ' + (r.aanRand && r.aanRand[k] ? 'de rand van de ruimte' : (k === 'links' ? 'het begin' : 'het eind') + ' van de lijn (' + (wand != null ? 'de wand staat ' + mTekst(wand) + ' m verder' : 'geen wand') + ')');
+      /* de dichtstbijzijnde wand of rand in de as (stap 9: randK) */
+      const as = r.randAs ? r.randAs[k] : null, wand = as != null ? Math.abs(as - (k === 'links' ? r.begin : r.eind)) : null;
+      return mTekst(af) + ' m van ' + (r.aanRand && r.aanRand[k] ? (r.aanRand[k] === 'schuin' ? 'de rand van de ruimte' : 'de wand') : (k === 'links' ? 'het begin' : 'het eind') + ' van de lijn (' + (wand != null ? 'de wand staat ' + mTekst(wand) + ' m verder' : 'geen wand') + ')');
     };
-    delen.push(mTekst(dl.lengteMm) + ' m ' + (mL != null && mR != null ? 'muur tot muur' : 'lang') + (mL != null || mR != null ? ' (eerste module ' + (mL != null ? mTekst(mL) + ' m van de wand' + buurTxt('links') : vrijMaat('links')) + ', laatste ' + (mR != null ? mTekst(mR) + ' m' + (mL == null ? ' van de wand' : '') + buurTxt('rechts') : vrijMaat('rechts')) + ')' : ''));
+    /* muur tot muur alleen tussen twee echte wanden in de as van de lijn: niet bij de
+       wand van de lijn ernaast of waar het volgende deel van de rij begint (daar staat
+       op de lijnpagina geen muur, dxfOntleden stap 9) */
+    const grens = r.wandGrens || {links:false, rechts:false};
+    const echt = k => buur[k] == null && !grens[k];
+    const bijTxt = k => grens[k] ? (k === 'links' ? ' van het eind van de lijn ervoor' : ' van het begin van de lijn erna') : buurTxt(k);
+    const muurTot = mL != null && mR != null && echt('links') && echt('rechts');
+    delen.push(mTekst(dl.lengteMm) + ' m ' + (muurTot ? 'muur tot muur' : 'lang') + (mL != null || mR != null ? ' (eerste module ' + (mL != null ? mTekst(mL) + ' m' + (grens.links ? '' : ' van de wand') + bijTxt('links') : vrijMaat('links')) + ', laatste ' + (mR != null ? mTekst(mR) + ' m' + (muurTot || grens.rechts ? '' : ' van de wand') + bijTxt('rechts') : vrijMaat('rechts')) + ')' : ''));
     delen.push(x.opbouwTxt);
     if(x.noodTxt.length) delen.push('nood op positie ' + x.noodTxt.join(', '));
     if(x.sensorTxt.length) delen.push((x.sensorTxt.length === 1 ? 'sensor op positie ' : 'sensoren op positie ') + x.sensorTxt.join(', '));
@@ -2814,19 +2907,17 @@ function overzichtPrimitieven(wt, lijnen, ruimtes, keuze){
        wand 60 m verderop (de gebruiker, 16-12-2026: "je mag zo nooit zo uitrekken").
        De opbouw ligt waar de lijnpagina haar zet: ob.begin vanaf het begin van de
        beschikbare lengte aan de kant van de invoer (review 16-12-2026: midden op de
-       getekende modules scheelde het tot 1 m met "vanaf de muur" in hetzelfde boek). Is
-       de lengte niet die van de tekening (ingevuld), dan ligt de beschikbare lengte tegen
-       de kant met een wand (lijn.werktekening.kanten), en anders midden op de getekende
-       lijn: een lijn die tot de verre wand moet, groeit naar die wand en niet door de
-       wand die er wel staat */
+       getekende modules scheelde het tot 1 m met "vanaf de muur" in hetzelfde boek), en
+       de beschikbare lengte ligt waar lijnPlek haar legt, de plek die ook de maten van
+       de lijnpagina geeft: tegen de kant met een wand, nooit door een wand die er staat */
     const plekOpbouw = (eigenaar, ob) => {
-      const L = ob.lengteBeschikbaar, D = l.len, w = eigenaar.werktekening || {}, kn = w.kanten || {};
-      const wandB = !kn.begin, wandE = !kn.eind;
-      const a = Math.abs(L - D) <= 1 ? 0 : wandB && !wandE ? 0 : !wandB && wandE ? D - L : (D - L) / 2;
+      const L = ob.lengteBeschikbaar, w = eigenaar.werktekening || {};
+      const a = lijnPlek(eigenaar, l.len).a;
       const s0 = w.gespiegeld ? a + L - ob.begin - ob.lengteMm : a + ob.begin;
       return {s0, s1:s0 + ob.lengteMm};
     };
-    let stuk = null;   /* het stuk van de getekende lijn waar de (eerste) lijn van het project ligt */
+    const stukken = {};   /* per lijn van het project het stuk van de getekende lijn waar ze ligt */
+    let stuk = null;   /* dat van de eerste (een label zonder lijn) */
     (eigenaren.length ? eigenaren : [null]).forEach((eigenaar, q) => {
       /* twee lijnen op één getekende: 3e aan weerskanten, zodat de platen (3-4e dik) elkaar
          niet raken; de kliklijn (14e breed) van elk ligt aan haar eigen kant van de
@@ -2837,6 +2928,7 @@ function overzichtPrimitieven(wt, lijnen, ruimtes, keuze){
       const plek = opbouw && wt.dxf ? plekOpbouw(eigenaar, ob) : {s0:0, s1:l.len};
       const s0 = plek.s0, s1 = plek.s1;
       if(!stuk) stuk = {s0, s1};
+      if(eigenaar) stukken[eigenaar.id] = {s0, s1};
       const x1 = l.x1 + nx * d + ux * s0, y1 = l.y1 + ny * d + uy * s0, x2 = l.x1 + nx * d + ux * s1, y2 = l.y1 + ny * d + uy * s1;
       items.push({soort:'lijn', x1, y1, x2, y2, hx1:l.x1 + nx * dh + ux * s0, hy1:l.y1 + ny * dh + uy * s0, hx2:l.x1 + nx * dh + ux * s1, hy2:l.y1 + ny * dh + uy * s1, lijnId:eigenaar ? eigenaar.id : null, hitBreedte:14,
         naam:eigenaar ? nummerTekst(nummers[eigenaar.id]) + ((eigenaar.naam || '').trim() ? ' — ' + eigenaar.naam.trim() : '') : '',
@@ -2862,22 +2954,26 @@ function overzichtPrimitieven(wt, lijnen, ruimtes, keuze){
     /* het nummer bij de invoer: aan het begin van de getekende lijn, aan het eind voor
        een gespiegelde lijn; twee lijnen op één getekende die daarin verschillen (8 en 9
        met alleen 8 gespiegeld) krijgen elk hun nummer aan hun eigen kant */
-    const teksten = {begin:[], eind:[]}, nummerGekozen = {begin:false, eind:false};
+    /* elk nummer bij het stuk van zijn eigen lijn (twee lijnen van het project op één
+       getekende lijn met een andere lengte: het nummer van de tweede stond bij het stuk
+       van de eerste, review 16-12-2026); nummers op dezelfde plek worden "8/9" */
+    const groepen = [];
     l.labels.forEach(lb => {
       const lijn = lb.lijnId ? lijnen.find(x => x.id === lb.lijnId) : null;
       const kant = lijn && lijn.werktekening && lijn.werktekening.gespiegeld ? 'eind' : 'begin';
-      if(lijn && keuze.selectie && keuze.selectie.has(lijn.id)) nummerGekozen[kant] = true;
+      const st = (lijn && stukken[lijn.id]) || stuk || {s0:0, s1:l.len};
+      const t = kant === 'eind' ? st.s1 + 10 : st.s0 - 10;
+      let g = groepen.find(x => x.kant === kant && Math.abs(x.t - t) <= 1);
+      if(!g) groepen.push(g = {kant, t, ts:[], gekozen:false});
+      if(lijn && keuze.selectie && keuze.selectie.has(lijn.id)) g.gekozen = true;
       /* het nummer van de tool: het eerste van de lijn plus de plek van het label in de
          lijst; voorbij het aantal van de lijn (door de gebruiker verlaagd) is er geen nummer */
       const nr = lijn && nummers[lijn.id] && nummers[lijn.id].van + (lb.k || 0) <= nummers[lijn.id].tot ? nummers[lijn.id].van + (lb.k || 0) : null;
-      teksten[kant].push({tekst:nr != null ? String(nr) : lb.tekst, bekend:nr != null});
+      g.ts.push({tekst:nr != null ? String(nr) : lb.tekst, bekend:nr != null});
     });
-    ['begin', 'eind'].forEach(kant => {
-      const ts = teksten[kant]; if(!ts.length) return;
-      const eind = kant === 'eind';
-      const sa = stuk ? stuk.s0 : 0, sb = stuk ? stuk.s1 : l.len;
-      const bx = eind ? l.x1 + ux * (sb + 10) : l.x1 + ux * (sa - 10), by = eind ? l.y1 + uy * (sb + 10) : l.y1 + uy * (sa - 10);
-      items.push({soort:'nummer', x:bx, y:by, dx:eind ? -ux : ux, dy:eind ? -uy : uy, tekst:ts.map(t => t.tekst).join('/'), bekend:ts.every(t => t.bekend), gekozen:nummerGekozen[kant]});
+    groepen.forEach(g => {
+      const eind = g.kant === 'eind';
+      items.push({soort:'nummer', x:l.x1 + ux * g.t, y:l.y1 + uy * g.t, dx:eind ? -ux : ux, dy:eind ? -uy : uy, tekst:g.ts.map(t => t.tekst).join('/'), bekend:g.ts.every(t => t.bekend), gekozen:g.gekozen});
     });
   });
   /* twee nummers die over elkaar liggen (het eind van een gespiegelde lijn 8 tegen het
@@ -3564,7 +3660,7 @@ function lijnSvg(ob, vrij){
     /* aan een kant zonder wand (lijnKanten) geen muur, alleen "geen wand" */
     if(muurKop(ob, 'begin') === 'muur') s += '<rect class="muur" x="' + (xMuur0 - 6) + '" y="' + yMuur0 + '" width="6" height="' + yMuurH + '"/>';
     if(muurKop(ob, 'eind') === 'muur') s += '<rect class="muur" x="' + xMuur1 + '" y="' + yMuur0 + '" width="6" height="' + yMuurH + '"/>';
-    s += '<text class="maat" x="' + (xMuur0 - 3) + '" y="' + (yMuur0 - 4) + '" text-anchor="' + (muurKop(ob, 'begin') === 'muur' ? 'middle' : 'start') + '">' + muurKop(ob, 'begin') + '</text>'
+    s += '<text class="maat" x="' + (xMuur0 - 6) + '" y="' + (yMuur0 - 4) + '" text-anchor="start">' + muurKop(ob, 'begin') + '</text>'   /* links uitgelijnd: midden op de muur viel "muur" half buiten het vak ("nuur") */
        + '<text class="maat" x="' + (xMuur1 + 6) + '" y="' + (yMuur0 - 4) + '" text-anchor="end">' + muurKop(ob, 'eind') + '</text>';   /* rechts uitgelijnd: midden op de muur viel "muur" buiten het vak ("muu") */
     const yT = yM + 16;
     s += '<line x1="' + xMuur0 + '" y1="' + yT + '" x2="' + xMuur1 + '" y2="' + yT + '" stroke="#8FA0B8" stroke-width="1"/>';
@@ -3948,7 +4044,7 @@ async function buildPdf(){
       const noodB = ob.posities.filter(p => p.nood && p.soort === 'blind').length;
       const sens = ob.posities.filter(p => p.sensor).length, blind = ob.posities.filter(p => p.soort === 'blind').length;
       const blindTxt = [noodB ? noodB + ' met nood' : '', sens ? sens + ' met sensor' : ''].filter(Boolean).join(', ');
-      para((keer > 1 ? keer + ' identieke lijnen.   ' : '') + ob.buTotaal + ' BU, lijn van ' + mTekst(ob.lengteMm) + ' m ' + (ob.kanten && (ob.kanten.begin || ob.kanten.eind) ? 'in ' + mTekst(ob.lengteBeschikbaar) + ' m zoals getekend (' + (ob.kanten.begin && ob.kanten.eind ? 'aan beide kanten' : ob.kanten.begin ? 'aan de kant van de invoer' : 'aan het eind') + ' geen wand)' : 'tussen muren van ' + mTekst(ob.lengteBeschikbaar) + ' m') + '; speling ' + mTekst(ob.speling) + ' m aan elke kant'
+      para((keer > 1 ? keer + ' identieke lijnen.   ' : '') + ob.buTotaal + ' BU, lijn van ' + mTekst(ob.lengteMm) + ' m ' + (ob.kanten && (ob.kanten.begin || ob.kanten.eind) ? 'in ' + mTekst(ob.lengteBeschikbaar) + ' m' + (lijn.werktekening && Math.abs(ob.lengteBeschikbaar - lijn.werktekening.lengteMm) <= 1 ? ' zoals getekend' : '') + ' (' + kantenTekst(ob) + ')' : 'tussen muren van ' + mTekst(ob.lengteBeschikbaar) + ' m') + '; speling ' + mTekst(ob.speling) + ' m aan elke kant'
         + (ob.speling < MARGE_WAND - 1 ? ' (minder dan ' + mTekst(MARGE_WAND) + ' m, bewust toegestaan)' : ob.speling < MARGE_LIEFST - 1 ? ' (minder dan de ' + mTekst(MARGE_LIEFST) + ' m die het liefst vrij blijft)' : '')
         + '   ·   ' + patroon(lijn.patroon).naam.toLowerCase() + '   ·   ' + modules + ' armaturen' + (noodN ? ' (' + noodN + ' met nood)' : '')
         + ', ' + blind + ' blindplaten' + (blindTxt ? ' (' + blindTxt + ')' : '') + '.', 8.5, C.tekst);
@@ -3991,7 +4087,7 @@ async function buildPdf(){
       y += 6;
       h2('Draagprofielen in volgorde');
       const TP = tableStart([{w:36, h:'Nr'}, {w:80, h:(ob.maat && ob.maat.van === 'lijn' ? 'Vanaf het begin (m)' : 'Vanaf de muur (m)')}, {w:62, h:'Lengte (mm)'}, {w:237, h:'Draagprofiel'}, {w:100, h:'Artikelnummer'}]);
-      ob.profielen.forEach((pr, j) => tableRow(TP, [String(j + 1), mTekst(maatVanMuur(ob, ob.begin + pr.van)), String(pr.mm), naam(pr.code), pr.code || '']));
+      ob.profielen.forEach((pr, j) => tableRow(TP, [String(j + 1), mTekst(profielMaat(ob, pr)), String(pr.mm), naam(pr.code), pr.code || '']));
     });
     flush();
   }
