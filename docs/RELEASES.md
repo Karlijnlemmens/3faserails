@@ -24,6 +24,39 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-r — 16-12-2026 — `7976014`
+
+**Armaturenboek**: de offerte inladen.
+
+- **Knop "Armaturen uit de offerte inladen"**, naast de Excel-knop. Kies de
+  Distrilight-offerte (PDF): de projectnaam komt uit "Uw Referentie", de
+  installateur uit "Offerte aan" (alleen in een leeg veld; staat er al iets, dan
+  blijft dat staan en zegt de melding het), en elke CODE-regel van de offerte met de
+  artikelen eronder komt als regel in het boek, met het aantal uit de offerte. Het
+  woord CODE gaat eraf: "CODE A1" wordt "A1"; "NV1" en "LICHTLIJNEN" blijven zo.
+- **Eén CODE, één armatuur.** Het eerste artikel onder een CODE is het armatuur, de
+  rest zijn accessoires (de driver onder het paneel), net als achter de + in de
+  Excel-lijst. Bij de lichtlijnen komt alleen de LED-module (4090-L-HO en zijn
+  varianten) in het boek; profielen, feed-in, klemmen, blindplaten en de Maximus
+  worden overgeslagen en de melding zegt hoeveel.
+- **De omschrijving als controle.** De naam komt uit de catalogus op de artikelcode.
+  Wijkt de omschrijving in de offerte woord voor woord af, dan komt hetzelfde
+  keuzevenster als bij Excel, nu met "Offerte" als bron; staat de code niet in de
+  catalogus (de LED-module van de lichtlijn), dan komt de omschrijving uit de offerte
+  en vraagt de melding om die na te kijken.
+- Werkt op meer pagina's, en op een offerte die als PDF uit een ander programma
+  komt (de omschrijving over meer regels, het aantal in het midden van de rij). Een
+  scan zonder tekst, een beveiligde PDF of een PDF zonder de kolomkop (Aantal,
+  Productcode, Omschrijving) geeft een duidelijke melding.
+
+**Lichtlijn** (uit `820f758`, na release q): een railspot, een 3-fase- of
+track-armatuur en een GU10-lamp uit de DXF staan niet meer bovenaan bij inbouw,
+maar tussen pendel en nood met een gewone letter; een tweede noodarmatuur naast een
+NV die je zelf al had gezet wordt NV2.
+
+Niets anders verandert: Excel inladen, de presenters, de PDF en de railtool zijn
+gelijk aan release q.
+
 ## release-2026-12-q — 16-12-2026 — `38705b0`
 
 **Lichtlijn** (en de gedeelde armatuurherkenning): de armaturen uit de DIALux-tekening
