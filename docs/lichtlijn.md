@@ -834,9 +834,21 @@ paneel, bandraster, inleg, spot) only count when no mounting word is in the name
 an accessory, battery, convertor, component or spare part is no fixture wherever that
 word stands; the type-name fallback gives "Luna G2" inbouw like its catalogue name
 ("In-/Opbouw" now reads as inbouw). Two catalogue-wide proofs (no "opbouw" name is
-inbouw; no accessory carries a class), each made red once: **995 controles**. Noted,
-not changed: a 3-fase railspot is inbouw through the user's word "spot" (open point
-35) — the rail fixtures live in the railtool.
+inbouw; no accessory carries a class), each made red once: **995 controles**.
+
+The last two lenses of that review (after release 2026-12-q, so on `main` only):
+a 3-fase railspot was inbouw through the user's word "spot" (319 catalogue names,
+three verifiers confirmed it, one held it to the user's words) — now a railspot, a
+3-fase or track fixture and a GU10 LEDspot lamp have no class and stand between pendel
+and nood with a plain letter, as the rail belongs in the railtool (open point 35 asks
+where the user wants them); the counts quoted in the comment and in `docs/gedeeld.md`
+were partly wrong (floodlight 1, not 13; noodarmatuur 57, not 67; spiegelarmatuur 39,
+not 62; TL 181 of which 80 Hermes, not all) and are corrected from the catalogue; 21
+words of the lists and two code paths (NV skipping a used code; the lichtlijn classing
+on the catalogue name rather than the drawing's) had no proof that would notice their
+removal — now each word has a one-word case, a used NV makes the first nood NV2, and
+the drawing row "X-1500 (special)" with code 1000480 is classed opbouw through its
+catalogue name. The rail rule made red once: **999 controles**.
 
 ### December 2026 — the projectenboek and the side panel
 

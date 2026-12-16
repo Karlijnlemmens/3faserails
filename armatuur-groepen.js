@@ -499,37 +499,47 @@ function armKeuzeBlijft(gekozenId, oudeNaam, nieuweNaam){
 
    De woorden zijn die van de gebruiker, nagelopen en aangevuld in de catalogus
    (catalogus-data.js, 6167 omschrijvingen, geteld op 16-12-2026):
-     inbouw  downlight 1178, paneel 912 (panel 6), bandraster 269, inleg 247,
+     inbouw  downlight 1178, paneel 906 (panel 6), bandraster 269, inleg 247,
              inbouw(spot) 485, spot 36 - "spot" is van de gebruiker: een kale "Spot
              Juni" is inbouw, een opbouwspot/pendelspot/buitenspot/grondspot niet,
-             want dat woord staat ervóór
+             want dat woord staat ervóór; een railspot (319) en een GU10-LEDspot (17,
+             een lamp) ook niet, zie "geen"
      opbouw  opbouw 429, plafonnière 396, wandarmatuur 433, waterdicht 180 (de "TL
-             waterdicht" van de gebruiker, TL 181 - alle Hermes), wandlamp, batten,
-             montagebalk, spiegelarmatuur 62
-     pendel  pendel 130 (pendelarmatuur, pendelspot), hanglamp, pendant; highbay 57
-             en lowbay hangen (aanname, docs/OPEN-PUNTEN.md)
-     nood    noodarmatuur/noodverlichting 67, vluchtroute 15, en de namen van de
+             waterdicht" van de gebruiker; TL 181, waarvan 80 Hermes), wandlamp 24,
+             batten 39, montagebalk 8, spiegelarmatuur 39 (spiegel 62: de rest zijn
+             bandrasters met spiegeloptiek, al inbouw)
+     pendel  pendel 130 (pendelarmatuur, pendelspot), hanglamp 4, pendant 2; highbay
+             57 en lowbay 5 hangen (aanname, docs/OPEN-PUNTEN.md)
+     nood    noodarmatuur/noodverlichting 57, vluchtroute 15, en de namen van de
              noodverlichting als woord - Dot (ook DotXL, Dot Plus), Uni, Picto,
              Maximus, Norma, Juno, Notra - zodat "Dot plus" uit een tekening zonder
              code ook nood is. Een los "nood" telt niet: "Bandraster … + driver +
              Nood" en "Wandarmatuur FR … NOOD" zijn armaturen met noodfunctie, en
              "noodmodule" (529) is een downlight met een noodmodule erin.
-     buiten  portiek 45, gevelarmatuur 54, straatverlichting 20, breedstraler 19
-             (floodlight 13, schijnwerper), bulkhead 42 (galerij en portiek:
-             aanname), buiten 13 - niet "buitenmaat" -, grondspot 9, paaltop, mast
-     geen    een los accessoire, batterij, convertor, component, reserveonderdeel,
+     buiten  portiek 45, gevelarmatuur 54, straatverlichting 20, breedstraler 19,
+             floodlight 1 (flood 13: de andere twaalf zijn de railspot Alto Flood),
+             bulkhead 42 (galerij en portiek: aanname), buiten 13 - niet
+             "buitenmaat" -, grondspot 9, paaltop 2
+     Woorden die de catalogus niet gebruikt maar een tekening wel kan: schijnwerper,
+     vluchtweg, lichtmast/mast, bollard/bolder, pendant, wandlamp (DLC).
+     geen    een railspot, een 3-fase- of track-armatuur (408 namen met 3-fase, 90
+             met track, ook de railpendels) hoort op de rail en niet in dit boek (de
+             tegenlezing van 16-12-2026: de railspots stonden door "spot" bovenaan
+             bij inbouw), en een GU10-LEDspot (17) is een lamp - geen klasse, dus
+             tussen pendel en nood met een gewone letter;
+             en een los accessoire, batterij, convertor, component, reserveonderdeel,
              driver of module is geen armatuur van een klasse (de "LED module UNI"
              van de lichtlijn is geen Uni-noodarmatuur, de "Juno batterij" geen Juno).
    De klasse is leeg voor wat niets van dit zegt. ARM_KLASSEN staat in de volgorde
    van het boek; de CODE van nood en buiten is vast (NV, BV), een tweede type in die
    klasse telt door: NV2, NV3 (aanname, docs/OPEN-PUNTEN.md). */
 const ARM_KLASSEN = [
-  {klasse:'inbouw', volgorde:0, re:/inbouw|in-?\/opbouw/, zwak:/downlight|paneel|panel|bandraster|inleg|spot/},
+  {klasse:'inbouw', volgorde:0, re:/inbouw|in-?\/opbouw/, zwak:/downlight|paneel|panel|bandraster|inleg|(?<!rail|led)spot/},
   {klasse:'opbouw', volgorde:1, re:/opbouw|plafonni|plafond|wandarmatuur|wandlamp|waterdicht|\btl\b|batten|montagebalk|spiegel/},
   {klasse:'pendel', volgorde:2, re:/pendel|hanglamp|pendant|highbay|lowbay/},
   {klasse:'nood',   volgorde:4, code:'NV', re:/nood ?(armatuur|armaturen|verlichting|unit)|vluchtroute|vluchtweg|\bpicto|\bmaximus|\bnorma\b|\bjuno\b|\bnotra\b|\bdot ?(xl|plus)?\b|\buni\b/},
   {klasse:'buiten', volgorde:5, code:'BV', re:/buiten(?!maat)|portiek|gevel|straat|breedstraler|floodlight|schijnwerper|bulkhead|grondspot|paaltop|lichtmast|\bmast\b|bollard|bolder/},
-  {klasse:'',       volgorde:3, re:null, zwak:/\bmodule\b|\bdriver\b/},
+  {klasse:'',       volgorde:3, re:/3-?fase|3 fase|railspot|\btrack\b|ledspot/, zwak:/\bmodule\b|\bdriver\b/},
 ];
 const ARM_KLASSE_LEEG = 3; /* de plek van een armatuur zonder klasse: tussen pendel en nood */
 /* Wat nergens een armatuur is, waar het woord ook staat: een accessoire, batterij,

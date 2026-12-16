@@ -97,6 +97,22 @@ function is(wat, gekregen, verwacht){
     ['opbouw', 'opbouw', 'opbouw', 'opbouw', 'inbouw', 'opbouw']);
   is('zegt de naam niets, dan de naam van het herkende type: Hermes → Waterdicht Hermes → opbouw, Port M → Portiekarmatuur → buiten, Sigma → Paneel → inbouw, Circo → Pendelarmatuur → pendel, Juno → Noodverlichting → nood; Punto en een onbekende naam blijven leeg',
     ['Hermes', 'Port M', 'SIGMA', 'Circo', 'Juno', 'Punto', 'Blabla 123'].map(klasse), ['opbouw', 'buiten', 'inbouw', 'pendel', 'nood', '', '']);
+  is('elk woord uit ARM_KLASSEN wijst alleen zijn klasse aan (de tegenlezing van 16-12-2026: 21 woorden konden weg zonder dat een proef het zag)',
+    ['Plafonnière Polo', 'plafond armatuur', 'Wandlamp Cannoli', 'LED TL armatuur 150cm', 'Batten Lumea', 'Montagebalk Linea', 'Spiegelarmatuur Spigo',
+     'Pendant Esra', 'Hanglamp Esra', 'Lowbay Copa', 'Highbay Storm',
+     'Vluchtweg armatuur', 'Vluchtroute armatuur', 'nood unit', 'Maximus', 'Norma', 'Notra', 'Uni', 'Juno', 'Picto', 'Dot', 'DotXL', 'Dot plus',
+     'Schijnwerper 50W', 'Floodlight 50W', 'Breedstraler 50W', 'Paaltop armatuur', 'Lichtmast 6m', 'mast 6m', 'Bollard 80cm', 'Bolder 80cm', 'Grondspot Styx', 'Bulkhead Venus', 'Straatverlichting Strada', 'Gevelarmatuur Deca', 'Portiek Port-M', 'Buitenlamp',
+     'Inlegarmatuur Modul', 'Bandraster Miro', 'Panel 60x60', 'Paneel Sigma', 'Downlight Zone', 'In-/Opbouw Downlight Luna G2',
+     'LED module 1528mm', 'LED driver 35W', 'Accessoire ring', 'Component set', 'Reserveonderdeel kap', 'Convertor nood'].map(klasse),
+    ['opbouw', 'opbouw', 'opbouw', 'opbouw', 'opbouw', 'opbouw', 'opbouw',
+     'pendel', 'pendel', 'pendel', 'pendel',
+     'nood', 'nood', 'nood', 'nood', 'nood', 'nood', 'nood', 'nood', 'nood', 'nood', 'nood', 'nood',
+     'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten', 'buiten',
+     'inbouw', 'inbouw', 'inbouw', 'inbouw', 'inbouw', 'inbouw',
+     '', '', '', '', '', '']);
+  is('een railspot, een 3-fase- of track-armatuur en een GU10-LEDspot (een lamp) zijn geen inbouwspot: geen klasse (de tegenlezing van 16-12-2026: 319 railspots stonden bovenaan bij inbouw); een UNI 3 Fase track noodarmatuur en de Notra track blijven nood (hun naam staat eerder)',
+    ['Pragmalux LED 3-Fase Railspot Punto 24W 3300lm 3000K CRI>90 38D zwart RAL9005', 'Pragmalux LED Downlight 3-Fase Mado Mat 12W 3000K', 'Pragmalux Mondial Track', 'Philips Master Value LEDspot PAR16 GU10 5.5W 930 36D', 'Pragmalux UNI 3 Fase track noodarmatuur, zelf test', 'Pragmalux Notra track noodverlichting 4.8W', 'DLC LED Spot Juni 8W 4000K'].map(klasse),
+    ['', '', '', '', 'nood', 'nood', 'inbouw']);
   is('"Luna G2" zonder code krijgt via het type In-/Opbouw Downlight Luna G2 dezelfde klasse als de catalogusnaam "Inbouw/Opbouw Downlight Luna G2": inbouw (de tegenlezing van 16-12-2026)', [klasse('Luna G2'), klasse('Pragmalux LED Inbouw/Opbouw Downlight Luna G2 IP44 8W/12W')], ['inbouw', 'inbouw']);
   /* de catalogus zelf (6167 omschrijvingen op 16-12-2026): per klasse een ondergrens
      die alleen omhoog mag, en wat als nood telt is klein en alleen noodverlichting */
@@ -105,8 +121,9 @@ function is(wat, gekregen, verwacht){
     new Function('window', readFileSync(join(root, 'catalogus-data.js'), 'utf8'))(venster);
     const namen = Object.values(venster.CATALOGUS).map(String);
     const tel = {}; namen.forEach(n => { const k = klasse(n) || 'leeg'; tel[k] = (tel[k] || 0) + 1; });
-    is('de catalogus per klasse: minstens 3100 inbouw, 1050 opbouw, 140 pendel, 40 nood, 190 buiten; hoogstens 1650 zonder klasse (accessoires, drivers, componenten)',
-      [tel.inbouw >= 3100, tel.opbouw >= 1050, tel.pendel >= 140, tel.nood >= 40, tel.buiten >= 190, tel.leeg <= 1650, namen.length >= 6000], [true, true, true, true, true, true, true]);
+    is('de catalogus per klasse: minstens 2700 inbouw, 1050 opbouw, 120 pendel, 40 nood, 190 buiten; hoogstens 2000 zonder klasse (accessoires, drivers, componenten, railarmaturen)',
+      [tel.inbouw >= 2700, tel.opbouw >= 1050, tel.pendel >= 120, tel.nood >= 40, tel.buiten >= 190, tel.leeg <= 2000, namen.length >= 6000], [true, true, true, true, true, true, true]);
+    is('geen railspot of 3-fase-armatuur in de catalogus heeft een klasse', namen.filter(n => /railspot|3-fase railspot/i.test(n) && klasse(n) !== ''), []);
     is('geen catalogusnaam met "opbouw" (en zonder "inbouw") is inbouw: de opbouwuitvoering van een bandraster, paneel of downlight staat bij opbouw (de tegenlezing van 16-12-2026: het waren er 73)',
       namen.filter(n => /opbouw/i.test(n) && !/inbouw/i.test(n) && klasse(n) === 'inbouw'), []);
     is('geen accessoire, batterij, convertor of component van een familie krijgt de klasse van die familie',
@@ -119,6 +136,7 @@ function is(wat, gekregen, verwacht){
   is('armVolgorde: inbouw, opbouw, pendel, zonder klasse, nood, buiten; de letters lopen door en slaan de A over die al in het boek staat; de tweede nood is NV2; de buiten BV',
     vo.map(x => [x.code, x.klasse, x.regel.n.split(' ').pop()]),
     [['B', 'inbouw', 'Sigma'], ['C', 'opbouw', 'Hermes'], ['D', 'pendel', 'Circo'], ['E', '', 'Punto'], ['NV', 'nood', 'noodarmatuur'], ['NV2', 'nood', 'noodarmatuur'], ['BV', 'buiten', 'M']]);
+  is('staat NV al in het boek, dan wordt de eerste nood NV2 en een gebruikte B overgeslagen (C na A)', m.armVolgorde([{n:'Downlight Zone'}, {n:'Downlight Spectre'}, {n:'Picto'}], r => r.n, ['nv', ' B ']).map(x => x.code), ['A', 'C', 'NV2']);
   is('binnen een klasse blijft de volgorde van het document: twee downlights in de volgorde waarin ze kwamen, A en B',
     m.armVolgorde([{n:'Downlight Zone'}, {n:'Downlight Spectre'}], r => r.n, []).map(x => x.code + ' ' + x.regel.n), ['A Downlight Zone', 'B Downlight Spectre']);
 
@@ -4186,8 +4204,8 @@ function is(wat, gekregen, verwacht){
   is('overigNaarArmaturen: de Hermes in de eerste lege regel (arm02) met de naam uit de tekening (code niet in de catalogus, gemeld), de PICTO in een nieuwe regel (arm03) met de naam uit de catalogus; aantal uit de tekening; de gevulde regel blijft staan; de CODE: de Hermes (opbouw) B omdat A al in het boek staat, de PICTO (nood) NV', [dx_ov_r, dx_slots.map(x => [x.id, x.slot.aanduiding, x.slot.code, x.slot.name, x.slot.naamUitCatalogus, x.slot.qty])], [{gevuld:['arm02', 'arm03'], onbekend:['1000480'], codes:[{code:'B', klasse:'opbouw', naam:'LED Waterproof Hermes IP66 30-53W'}, {code:'NV', klasse:'nood', naam:'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)'}]}, [['arm01', 'A', '1', 'Al gevuld', undefined, 2], ['arm02', 'B', '1000480', 'LED Waterproof Hermes IP66 30-53W', '', 1], ['arm03', 'NV', '1005102', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)', 1]]]);
   /* de volgorde van het boek (de gebruiker, 16-12-2026): de tekening heeft de PICTO vóór de Hermes, het boek zet inbouw, opbouw, pendel, nood, buiten - dus de Hermes (A) boven de PICTO (NV), en een Port-M (buiten) onderaan als BV */
   const dx_vo_slots = [{id:'arm01', slot:m.leegArmSlot()}, {id:'arm02', slot:m.leegArmSlot()}, {id:'arm03', slot:m.leegArmSlot()}];
-  const dx_vo_r = m.overigNaarArmaturen([{code:'1005102', naam:'PICTO', aantal:2}, {code:'2023456', naam:'Port M', aantal:1}, {code:'1000480', naam:'LED Waterproof Hermes IP66 30-53W', aantal:2}], dx_vo_slots, () => { throw new Error('geen regel nodig'); }, code => ({'1005102':'Pragmalux PICTO vluchtroute noodarmatuur zelf test IP65 opbouw', '1000480':'Pragmalux LED TL Waterdicht Armatuur Hermes IP66 150cm 30-53W'})[code] || '');
-  is('uit de tekening PICTO, Port M, Hermes; in het boek Hermes A (opbouw), PICTO NV (nood), Port M BV (buiten, de klasse uit het type Portiekarmatuur Port M omdat de code niet in de catalogus staat)', [dx_vo_r.codes.map(c => c.code + ' ' + c.klasse), dx_vo_slots.map(x => x.slot.aanduiding + ' ' + x.slot.code), dx_vo_r.onbekend], [['A opbouw', 'NV nood', 'BV buiten'], ['A 1000480', 'NV 1005102', 'BV 2023456'], ['2023456']]);
+  const dx_vo_r = m.overigNaarArmaturen([{code:'1005102', naam:'PICTO', aantal:2}, {code:'2023456', naam:'Port M', aantal:1}, {code:'1000480', naam:'X-1500 (special)', aantal:2}], dx_vo_slots, () => { throw new Error('geen regel nodig'); }, code => ({'1005102':'Pragmalux PICTO vluchtroute noodarmatuur zelf test IP65 opbouw', '1000480':'Pragmalux LED TL Waterdicht Armatuur Hermes IP66 150cm 30-53W'})[code] || '');
+  is('uit de tekening PICTO, Port M, X-1500; in het boek de Hermes A (opbouw: de klasse uit de catalogusnaam van 1000480, de tekening zegt "X-1500"), PICTO NV (nood), Port M BV (buiten, de klasse uit het type Portiekarmatuur Port M omdat de code niet in de catalogus staat)', [dx_vo_r.codes.map(c => c.code + ' ' + c.klasse), dx_vo_slots.map(x => x.slot.aanduiding + ' ' + x.slot.code), dx_vo_r.onbekend], [['A opbouw', 'NV nood', 'BV buiten'], ['A 1000480', 'NV 1005102', 'BV 2023456'], ['2023456']]);
   const dx_muur = dx_var({tussenmuur:true});
   is('twee ruimtes naast elkaar met een rij op dezelfde hoogte: de wand ertussen splitst de rij; L4 in Hal B, 8 m muur tot muur, 2 modules', [dx_muur.T.aantallen.lijnen, dx_muur.T.dxf.ruimtes.map(r => [r.naam, r.rijen]), dx_muur.lijn(4).lengte, dx_muur.pos(dx_muur.lijn(4)), dx_muur.P.ruimtes[dx_muur.P.ruimtes.findIndex(r => r.id === dx_muur.lijn(4).ruimte)].naam, dx_muur.lijn(2).lengte], [4, [['Hal B', 2], ['Hal A', 2]], '8', 'mbm', 'Hal B', '14,5']);
   const dx_twee = dx_var({tweeLabels:true});
