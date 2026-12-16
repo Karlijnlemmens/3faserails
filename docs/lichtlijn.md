@@ -288,12 +288,18 @@ to wall**: of the walls perpendicular to the row (`DXF_WAND_TOL`), the one left 
 first module and the one right of the last, each covering the row's height — the user,
 10-12-2026: "de wand telt die loodrecht op de lichtlijn staat" — and when a side has no
 such wall, the other side's margin or `MARGE_LIEFST` stands in. A wall **more than two
-units (`DXF_WAND_VER`, 3,056 m) beyond the drawn row** is not the end of the line: in an
-L-shaped room the axis of a row runs on into the other leg while the lichtadviseur drew
-the line as long as the one beside it (the user, 16-12-2026: "wanneer ze hetzelfde zijn
-moeten ze evengroot afgebeeld worden"), so the line ends as drawn with the other side's
-margin, and the report names that wall with the length to it, should the line have to
-reach it after all. **The room** is the
+units (`DXF_WAND_VER`, 3,056 m) before the first or beyond the last module** is "far": in
+an L-shaped room the axis of a row runs on into the other leg while the lichtadviseur
+drew the line as long as the one beside it (the user, 16-12-2026: "wanneer ze hetzelfde
+zijn moeten ze evengroot afgebeeld worden"). Then the wall **where the rows beside it
+end** counts (same room, same direction, their own wall within two units of their last
+module; the nearest one beyond this row's last module and before the far wall), so both
+lines come out the same length, `r.wandBuur` keeps that wall and `r.wandVer` the far one,
+and the report says so with the length to the far wall should the line have to reach it
+after all. Is there no row beside it that ends earlier, the line runs to the far wall as
+it always did (a threshold alone would cut a row of three modules on a derde in a 14,9 m
+hall to 12,0 m), and the report flags it. For a vertical row the report says "boven" and
+"onder" instead of "links" and "rechts". **The room** is the
 smallest closed wall contour of at least a square metre (`DXF_RUIMTE_MIN`) around the
 row's centre, and its name the `DLX_DESC` text nearest its centroid (within 2 m or
 15 % of its size), with the "(x W/m²)" that DIALux appends stripped; a text that lies
@@ -867,7 +873,7 @@ is L-shaped (the full width to y −19,64 m, a leg of 5,35 m wide on to −25,15
 line 1 lies in that leg, so the wall in its axis was the leg's end, 6,768 m past the
 last module (24,758 m wall to wall), where line 2 met the room's wall 1,251 m past its
 last module (19,241 m). On the four earlier drawings the largest distance from a row's
-end to its wall is 2,428 m (the Opslaghal L8 of the first drawing, 19 modules where 20
+end to its wall is 2,428 m (the Opslagruimte L8 of the first drawing, 19 modules where 20
 fit) — those run wall to wall as the user wants. So a wall more than two units
 (`DXF_WAND_VER`, 3,056 m) beyond the drawn row no longer ends the line: the side counts
 as having no wall (the other side's margin, as before), `r.wandVer` keeps the wall, and
@@ -882,6 +888,41 @@ the loose wall that crosses the second row moved from 14,5 m to 12,5 m, because 
 past that row it would now be "far" (the UO variant keeps its own wall at 14,4 m, so its
 9 BU stand). The rule made red once (`DXF_WAND_VER` at infinity): **1001 controles**.
 The threshold of two units is an assumption (open point 36).
+
+**The same day, the review of that commit (8 agents) — the threshold alone cuts real
+lines.** The far-wall rule was absolute: any wall more than 3,056 m past the last module
+stopped being the wall, whatever the room looked like. On the proof hall itself (14,9 m,
+rectangular) a row of three modules on a derde (modules at 0,7, 5,244 and 9,788 m) has
+its wall 3,584 m past the last module — two blind plates and a margin — and the rule cut
+that line to 12,016 m, where it had always been 14,9 m wall to wall; a gap of 3,056 m
+gave 14,9 m and 3,057 m gave 12,543 m. The review also showed the report contradicting
+itself when both sides were far or the other side had no wall ("met de afstand van
+rechts" while 0,5 m was assumed), "laatste ?" on the far side, "rechts" for the wall
+under a vertical row, and that the two identical rows of the third drawing still came
+out 11 mm apart (19,252 against 19,241 m), so "Zelfde lijnen erbij" did not take them
+together. What the user asked was equal lines, and what tells the L-shape apart from a
+room with a far wall is not the gap but **the rows beside it**: in the Werkplaats line 2's
+wall lies 1,251 m past its last module where line 1's axis runs 6,768 m on. So now a far
+wall is replaced by the wall where the rows beside it end — same room, same direction,
+their own wall within two units of their last module, the nearest one beyond this row's
+last module and before the far wall (`r.wandBuur`) — and the line ends there, with the
+other wall still named in the report ("rechts ligt de wand in de as van de lijn 6,768 m
+voorbij de laatste module (meer dan 3,056 m), de ruimte is daar niet rechthoekig: de lijn
+eindigt op de wand waar de lijn ernaast eindigt, 1,251 m voorbij de laatste module; moet
+hij toch tot die verre wand, vul dan 24,758 m in"). Without such a row the far wall stays
+the end, as before 16 December, with the note "… en geen lijn ernaast eindigt eerder: de
+lijn loopt tot die wand; eindigt hij eerder, vul dan de echte maat in". Result: the third
+drawing's lines **both 19,241 m** (one signature), the four earlier drawings unchanged,
+the derde row 14,9 m again. The proof drawing got the variants `lVorm` (Hal A as an L
+with the leg on the right of L1 and the second row given L1's five modules: both 14,9 m,
+`lVorm:'links'` the mirror image with the message for the left side), `verreLinks`,
+`verreL3` (a vertical row, the message says "onder") and `stubOp` (the loose wall at
+12 844 against 12 845 mm: the one-millimetre boundary of `DXF_WAND_VER`), and the
+`verreWand` proof now expects 22,9 m with the note. Made red once: the neighbour wall
+switched off (2 MIS), the threshold at infinity and at 2 999 mm (6 MIS each), the
+vertical wording (1 MIS): **1038 controles**. Open point 36 became 37 (the offerte
+reader of the same morning had taken 36 on `main`) and asks both questions now: the
+threshold, and whether a line without a row beside it should run to the far wall.
 
 ### December 2026 — the projectenboek and the side panel
 

@@ -45,8 +45,19 @@
  *   losseRij    een rij van 2 modules buiten de hallen met alleen links een wand
  *   lang        L1 met 15 modules in een Hal A van 44,7 m: met plug & play past het niet (teveel)
  *   verreWand   Hal A 8 m langer naar rechts (22,9 m) zonder dat L1 langer wordt: de wand in de
- *               as van L1 ligt 8,6 m voorbij de laatste module (zoals de L-vormige Werkplaats van
- *               16-12-2026); Hal B, L3 en de namen schuiven mee
+ *               as van L1 ligt 8,6 m voorbij de laatste module, en geen rij ernaast eindigt
+ *               eerder (de tweede rij eindigt op haar losse wand, vóór het eind van L1); Hal B,
+ *               L3 en de namen schuiven mee
+ *   verreLinks  hetzelfde naar links: Hal A begint 8 m eerder (x -8000), de wand in de as van L1
+ *               en van de tweede rij ligt 8,7 m vóór hun eerste module
+ *   verreL3     Hal B 8 m hoger (y0 -8000): de onderwand in de as van L3 ligt 10,8 m onder de
+ *               laatste module (een verticale rij met een verre wand)
+ *   lVorm       Hal A als L (zoals de Werkplaats van 16-12-2026): de poot van 8 m breed loopt
+ *               rechts door op de hoogte van L1 (y 4000-8000, tot 22,9 m), de tweede rij krijgt
+ *               dezelfde vijf modules als L1 en haar wand op 14,9 m, de losse wand vervalt; met
+ *               lVorm:'links' ligt de poot links (x -8000 tot 0), de wand van de tweede rij op 0
+ *   stubOp      de x van de losse wand (standaard 12500): 12844 is precies DXF_WAND_VER voorbij
+ *               de tweede rij, 12845 één mm meer
  */
 export const PROEF_DXF = {
   halA:{x0:0, y0:0, x1:14900, y1:8000}, halB:{x0:16000, y0:0, x1:24000, y1:8000},
@@ -92,13 +103,27 @@ export function maakProefDxf(opties){
   if(o.tweeLabels) D.halB.x1 = 31000;
   if(o.uo) D.stub.x = 14400;   /* de UO-rij eindigt op 11,4 m: de losse wand 3,0 m verder (binnen DXF_WAND_VER), 9 BU */
   if(o.verreWand){ D.halA.x1 += 8000; D.naamA.x += 4000; D.halB.x0 += 8000; D.halB.x1 += 8000; D.l3.x += 8000; D.naamB.x += 8000; }
+  if(o.verreLinks){ D.halA.x0 -= 8000; D.naamA.x -= 4000; }
+  if(o.verreL3){ D.halB.y0 -= 8000; D.naamB.y -= 4000; }
+  if(o.stubOp) D.stub.x = o.stubOp;
+  let poot = null;   /* de L-vormige Hal A: de poot [x0, x1] op de hoogte van L1 (y 4000-8000) */
+  if(o.lVorm === 'links'){ poot = [-8000, 0]; D.naamA.x -= 3500; D.stub = null; D.rij2.xs = D.l1.xs.slice(); }
+  else if(o.lVorm){ poot = [D.halA.x1, D.halA.x1 + 8000]; D.naamA.x += 2000; D.stub = null; D.rij2.xs = D.l1.xs.slice(); D.halB.x0 += 8000; D.halB.x1 += 8000; D.l3.x += 8000; D.naamB.x += 8000; }
   let e = '';
   /* Hal A: elk wandstuk twee keer; de bovenwand als LWPOLYLINE, de onderwand als LINE */
   const A = D.halA;
+  if(poot){
+    /* de L: zes wandstukken, elk twee keer; de poot op y 4000-8000 rechts (of links) van de romp */
+    const yP = 4000, pts = poot[0] < A.x0
+      ? [[poot[0], yP], [A.x0, yP], [A.x0, A.y0], [A.x1, A.y0], [A.x1, A.y1], [poot[0], A.y1]]
+      : [[A.x0, A.y0], [A.x1, A.y0], [A.x1, yP], [poot[1], yP], [poot[1], A.y1], [A.x0, A.y1]];
+    pts.forEach((q, k) => { const r = pts[(k + 1) % pts.length]; e += wand(q, r) + wand(r, q); });
+  } else {
   e += wand([A.x0, A.y0], [A.x0, A.y1]) + wand([A.x0, A.y0], [A.x0, A.y1]);
   e += wand([A.x1, A.y0], [A.x1, A.y1]) + wand([A.x1, A.y1], [A.x1, A.y0]);
   e += p('0', 'LWPOLYLINE') + p('8', 'DLX_CONT') + p('90', '2') + p('70', '0') + p('10', A.x0) + p('20', A.y1) + p('10', A.x1) + p('20', A.y1);
   e += p('0', 'LINE') + p('8', 'DLX_CONT') + p('10', A.x0) + p('20', A.y0) + p('30', '0.0') + p('11', A.x1) + p('21', A.y0) + p('31', '0.0');
+  }
   if(D.stub) e += wand([D.stub.x, D.stub.y0], [D.stub.x, D.stub.y1]);
   /* Hal B: drie wanden los, de rechterwand uit het blok MUUR */
   const B = D.halB;
