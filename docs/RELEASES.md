@@ -24,6 +24,48 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-p — 16-12-2026 — `840cc72`
+
+Alleen de **Lichtlijn**: de tekening uit DIALux (DXF) inlezen zonder de lijst.
+
+- **Een project uit de tekening alleen.** De knop "Tekening (PDF of DXF) inlezen" in stap 2
+  neemt nu ook de DXF die DIALux evo exporteert. Is het project nog leeg (geen lijn met
+  een lengte of een naam), dan bouwt de tool het hele project uit de tekening: de
+  ruimtes met hun naam uit de tekening, per ruimte de lichtlijnen muur tot muur (de
+  wand die loodrecht op de lijn staat), de module uit de armaturenlijst van de tekening
+  (een code die niet in de artikellijst staat wordt gemeld; tot je de module kiest telt die lijn niet mee), het patroon zoals getekend (om en
+  om, of "zelf vormgeven" als het geen vast patroon is), de Maximus-blokjes als
+  blindplaat met nood, en de sensoren op de middelpunten van de BEG-cirkels — met de
+  standaardkeuze: één BEG Master per lijn, de rest Slave, op een DALI-lijn de DALI-master.
+  Staat er al een project, dan koppelt de tekening zoals bij een PDF: sensoren en lengte
+  nagemeten, de lijnen in de tekening op nummer bij de lijnen in het project.
+- **Het verslag zegt per lijn wat er past.** Na het inlezen staat per lijn de maat muur
+  tot muur en of de getekende modules erin passen met plug & play: past, er kan minder
+  in (met het getal), krap (minder dan 0,5 m tot de muur), of te veel — dan houdt de
+  lijn de opbouw van de tekening en staat erbij hoeveel er met plug & play passen, met
+  het advies de lijn langer te maken (de maat muur tot muur nameten). In het
+  klantproject van december: lijn 1 is 75,17 m muur tot muur, 25 modules getekend,
+  24 passen. Lijnen zonder nummer op de tekening krijgen hun nummer op hun plek in de
+  ruimte; een rij door een tussenmuur of een rij met twee nummers wordt twee lijnen.
+  UO-modules (2039 mm) en noodmodules (-N/-NA) komen goed over.
+- **DWG wordt geweigerd met een duidelijke melding.** Een DWG is een gesloten formaat;
+  de tool vraagt de tekening uit DIALux als DXF te exporteren. Een binaire DXF krijgt
+  dezelfde vraag: opslaan als DXF in tekstvorm (ASCII), zoals DIALux hem exporteert.
+- **Alles blijft met de hand aanpasbaar.** Wat uit de tekening komt staat in de gewone
+  lijneditor: sensor verschuiven, blindplaat erbij, lengte anders. Een sensor die op de
+  tekening op een plaat met nood staat, zet de tool op de dichtstbijzijnde vrije plaat en
+  zegt dat in het verslag. Dezelfde tekening twee keer inlezen verandert niets.
+- **Het boek.** Bij een project uit een DXF zegt de overzichtspagina dat de lengte van
+  elke lijn de maat muur tot muur uit de tekening is, en noemt de bestandsnaam van de
+  tekening. De PDF's van de bestaande projecten veranderen niet.
+
+Wat nog bij de gebruiker ligt: welke blindplaat bij een lijn uit de tekening nood of
+sensor krijgt als de tekening het niet zegt (open punt 34 in `docs/OPEN-PUNTEN.md`),
+en de vraag of lijn 1 van het klantproject 24 of 25 modules moet tellen.
+
+PDF-regressie: alle acht gelijk aan release-2026-12-o. De tag `release-2026-12-p` zet je
+zelf op `840cc72`'s releasecommit vanaf de laptop (zie boven).
+
 ## release-2026-12-o — 15-12-2026 — `7ccb8cd`
 
 Alleen de **Lichtlijn**: de afstand tot de muur, de sensorregels, en een reparatie van
