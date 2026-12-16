@@ -24,6 +24,33 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-s — 16-12-2026 — `94f433f`
+
+**Lichtlijn**: twee even lange lijnen uit de DIALux-tekening krijgen dezelfde lengte,
+ook in een L-vormige ruimte.
+
+- **Een verre wand is niet meer vanzelf het eind van de lijn.** Liep de as van een
+  lijn door in de andere poot van een L-vormige ruimte, dan rekende de tool tot de
+  wand daar: in de derde testtekening werd lijn 1 24,8 m en de even lange lijn 2
+  19,2 m. Ligt de wand meer dan twee units (3,056 m) voorbij de laatste module en
+  eindigt een lijn ernaast in dezelfde ruimte op dezelfde plek (binnen 0,764 m) bij
+  een wand, dan eindigt deze lijn daar ook. Nu zijn beide lijnen 19,241 m.
+- **Drie of meer lijnen naast elkaar** krijgen samen dezelfde wand: de lijn die zijn
+  wand van de buurlijn nam, geeft die door aan de volgende.
+- **Alleen een wand van de eigen ruimte telt.** Een schuine eindwand liet een lijn
+  niet meer doorlopen tot de wand van de ruimte ernaast (18,5 m in een hal van
+  14,9 m wordt weer 14,992 m).
+- **Is er geen lijn ernaast** die op dezelfde plek eindigt, dan loopt de lijn tot die
+  verre wand, zoals eerst. De melding zegt in beide gevallen welke wand de tool nam
+  en welke maat je invult als het anders moet. Die afstand wordt niet meer
+  gespiegeld naar een kant zonder wand; daar komt 0,5 m.
+- De tool vraagt dit na in open punt 37: of twee units de juiste grens is, of een
+  halve unit de juiste speling voor "op dezelfde plek", en of een lijn zonder buurlijn
+  tot de verre wand moet lopen.
+
+Niets anders verandert: de vier eerdere echte tekeningen houden hun lengtes, en het
+armaturenboek, de railtool, de presenters en de PDF zijn gelijk aan release r.
+
 ## release-2026-12-r — 16-12-2026 — `7976014`
 
 **Armaturenboek**: de offerte inladen.
