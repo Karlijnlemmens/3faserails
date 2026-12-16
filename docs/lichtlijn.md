@@ -240,7 +240,13 @@ circle (so the report says "De sensoren staan als armatuur in de tekening (BEG s
 "Geen sensoren" note stays away). The inner line of a fixture is dropped only when it
 fills at least three quarters of the outer one in both directions (a module's 1435 in
 1528, a sensor's 70 in 90); a small figure inside a larger one — a sensor drawn on a
-Maximus — is a fixture of its own. Modules with the same
+Maximus — is a fixture of its own. **The unit**: DIALux writes `$INSUNITS` 1 (inch)
+whatever unit it exports in, so `dxfNaarMm()` reads the unit off the drawing itself —
+the closed figures on the fixture layers that, in mm, cm or m, are a module (1528 or
+2039 mm) or a Maximus (320 mm); the unit with the most hits wins, and without fixtures
+the smallest unit in which the drawing's extent reaches 2 m — and multiplies every
+coordinate, text height and radius so the rest of the reader works in mm; the report
+then says "(DXF, AutoCAD 2018, maten in m, omgerekend naar mm)". Modules with the same
 height form a row (`DXF_RIJ`, 300 mm; vertical rows the same way with u along the line
 and v across it); a Maximus or a circle goes to the row it lies beside
 (`DXF_SENSOR_NAAST`, 2,5 m, on the circle's centre: the user, 10-12-2026, "in elk
@@ -1241,6 +1247,7 @@ without a note; the DALI tick leaves a placed master. Six proofs added.
 "extra montagekit" for a nood module is as an article, the new system itself, which end
 of a drawn line is the feed, whether every werktekening is drawn like this one, and
 which drawn sensor is the master; and for the DXF a building that is not drawn
-axis-aligned (a rotated site plan), which the reader does not recognise as rows. The contact persons, the briefing and the lichtplan of the projectenboek are not
+axis-aligned (a rotated site plan), which the reader does not recognise as rows, and
+an export in inches or feet (only mm, cm and m are recognised). The contact persons, the briefing and the lichtplan of the projectenboek are not
 in this book yet; they can come in through the shared scripts when the tool is built
 for the new system.

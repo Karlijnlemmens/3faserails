@@ -21,6 +21,9 @@
  *   tabelCode   de artikelcode van de modules in de tabel (standaard 4090-L-HO)
  *   labelL3     de tekst van het nummer bij de verticale rij (standaard L3)
  *   zonderAux   geen laag DLX_AUX (geen sensoren)
+ *   eenheid     'm' of 'cm': alle maten (coördinaten, letterhoogtes, stralen) in die eenheid
+ *               geschreven, met dezelfde $INSUNITS 1 als DIALux altijd schrijft
+ *   zonderArmaturen  geen modules, Maximus of sensoren (alleen de wanden en de teksten)
  *   sensorArmatuur  de sensoren niet als cirkel op DLX_AUX maar als armatuur: index 3
  *               "BEG sensor" (artikel Special) in de armaturenlijst, een vierkant van 90 mm op
  *               de drie middelpunten, en alle armaturen op één laag DLX_LUM zonder nummer
@@ -47,7 +50,8 @@ export const PROEF_DXF = {
   vlak:{x0:8000, y0:3300, x1:10000, y1:3700, naam:'Werkvlak A'},    /* de naam van het vlak staat 1,8 m van het zwaartepunt: dichterbij dan de naam van de ruimte */
   naamB:{tekst:'Hal B', x:20000 - 500, y:3850, h:300},
 };
-function p(code, waarde){ return (code.length < 3 ? ' '.repeat(3 - code.length) : '') + code + '\r\n' + waarde + '\r\n'; }
+let F = 1;  /* de eenheid: 1 (mm), 10 (cm) of 1000 (m) — zie de optie eenheid */
+function p(code, waarde){ if(F !== 1 && /^(10|20|11|21|40)$/.test(code) && isFinite(Number(waarde))) waarde = Number(waarde) / F; return (code.length < 3 ? ' '.repeat(3 - code.length) : '') + code + '\r\n' + waarde + '\r\n'; }
 function vertex(laag, x, y){ return p('0', 'VERTEX') + p('8', laag) + p('10', x) + p('20', y) + p('30', '0.0'); }
 function polyline(laag, punten, gesloten){ return p('0', 'POLYLINE') + p('8', laag) + p('66', '1') + p('70', gesloten ? '1' : '0') + punten.map(q => vertex(laag, q[0], q[1])).join('') + p('0', 'SEQEND'); }
 function rechthoek(laag, x0, y0, x1, y1){ return polyline(laag, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true); }
@@ -70,6 +74,7 @@ function tabel(laag, rijen){
 }
 export function maakProefDxf(opties){
   const o = opties || {};
+  F = o.eenheid === 'm' ? 1000 : o.eenheid === 'cm' ? 10 : 1;
   const D = JSON.parse(JSON.stringify(PROEF_DXF));
   if(o.lang){ D.halA.x1 = 44700; D.l1.xs = Array.from({length:15}, (_, k) => 700 + 3016 * k); D.naamA.x = 21000; D.halB.x0 += 30000; D.halB.x1 += 30000; D.l3.x += 30000; D.naamB.x += 30000; }
   if(o.tweeLabels) D.halB.x1 = 31000;
@@ -86,6 +91,7 @@ export function maakProefDxf(opties){
   e += wand([B.x0, B.y0], [B.x0, B.y1]) + wand([B.x0, B.y1], [B.x1, B.y1]) + wand([B.x0, B.y0], [B.x1, B.y0]);
   e += p('0', 'INSERT') + p('8', 'DLX_CONT') + p('2', 'DEEL') + p('10', B.x1) + p('20', B.y0) + p('30', '0.0');
   /* de rijen */
+  if(!o.zonderArmaturen){
   D.l1.xs.forEach((x, k) => { e += module(x, D.l1.y, false, o.nood && (k === 1 || k === 3) ? '3' : '1'); });
   if(o.uo) [700, 4267, 9362].forEach(x => { e += module(x, D.rij2.y, false, '3', 2039); });
   else D.rij2.xs.forEach(x => { e += module(x, D.rij2.y, false); });
@@ -98,6 +104,7 @@ export function maakProefDxf(opties){
   else if(!o.zonderAux){
     e += cirkel(D.sensoren[0].x, D.sensoren[0].y, D.sensoren[0].r, 32) + cirkel(D.sensoren[1].x, D.sensoren[1].y, D.sensoren[1].r, 48);
     e += p('0', 'CIRCLE') + p('8', 'DLX_AUX') + p('10', D.sensoren[2].x) + p('20', D.sensoren[2].y) + p('30', '0.0') + p('40', D.sensoren[2].r);
+  }
   }
   /* de nummers, de namen en het berekeningsvlak; L3 met een uitlijnpunt (72/73 met 11/21,
      de 10/20 wijzen dan ergens anders heen), de naam van Hal B als MTEXT met codes */
@@ -119,6 +126,7 @@ export function maakProefDxf(opties){
     + p('0', 'LINE') + p('8', '0') + p('10', '0.0') + p('20', '0.0') + p('30', '0.0') + p('11', '0.0') + p('21', String(B.y1 - B.y0)) + p('31', '0.0') + p('0', 'ENDBLK')
     + p('0', 'BLOCK') + p('8', '0') + p('2', 'DEEL') + p('10', '0.0') + p('20', '0.0') + p('30', '0.0') + p('0', 'INSERT') + p('8', '0') + p('2', 'MUUR') + p('10', '0.0') + p('20', '0.0') + p('30', '0.0') + p('0', 'ENDBLK') + p('0', 'ENDSEC')
     + p('0', 'SECTION') + p('2', 'ENTITIES') + e + p('0', 'ENDSEC') + p('0', 'EOF');
+  F = 1;
   /* alle armaturen op één laag DLX_LUM zonder nummer (de export van 16-12-2026) */
   return o.sensorArmatuur ? uit.replace(/DLX_LUM \d+/g, 'DLX_LUM') : uit;
 }
