@@ -369,6 +369,7 @@
 </div>
 
 <script src="vendor/pdf-lib.min.js"></script>
+<script src="pdf-lezer.js"></script>
 <script src="pdf-huisstijl.js"></script>
 <script src="info-teken.js"></script>
 <script src="melding.js"></script>
@@ -1187,89 +1188,9 @@ const WT_LABEL_AFSTAND = 60;   /* pt: een label zo ver van een lijn hoort erbij 
 const WT_OVERIG_MAX = 8000;    /* punten van de overige lijntjes die het overzicht bewaart (teksten, muren) */
 const WT_LABEL = /^(?:L|LIJN)\s?0*(\d+)$/i;
 
-/* De opdrachten van een content stream: operanden (getallen, /namen, (teksten) en <hex>
-   als {bytes}, [arrays]) tot de operator erachter. Een inline image (BI … ID … EI)
-   wordt overgeslagen, een commentaar ook. */
-function pdfOpdrachten(tekst){
-  const uit = [], st = [], stapel = [];
-  const n = tekst.length;
-  let i = 0;
-  const wit = c => c === ' ' || c === '\n' || c === '\r' || c === '\t' || c === '\f' || c === '\0';
-  const delim = c => c === '(' || c === ')' || c === '<' || c === '>' || c === '[' || c === ']' || c === '{' || c === '}' || c === '/' || c === '%';
-  const duw = v => { (stapel.length ? stapel[stapel.length - 1] : st).push(v); };
-  while(i < n){
-    const c = tekst[i];
-    if(wit(c)){ i++; continue; }
-    if(c === '%'){ while(i < n && tekst[i] !== '\n' && tekst[i] !== '\r') i++; continue; }
-    if(c === '('){
-      let diep = 1, j = i + 1; const b = [];
-      while(j < n){
-        let ch = tekst[j];
-        if(ch === '\\'){
-          ch = tekst[++j];
-          if(ch === 'n') b.push(10); else if(ch === 'r') b.push(13); else if(ch === 't') b.push(9); else if(ch === 'b') b.push(8); else if(ch === 'f') b.push(12);
-          else if(ch >= '0' && ch <= '7'){ let o = ch; while(o.length < 3 && tekst[j + 1] >= '0' && tekst[j + 1] <= '7') o += tekst[++j]; b.push(parseInt(o, 8) & 255); }
-          else if(ch === '\r'){ if(tekst[j + 1] === '\n') j++; }
-          else if(ch !== '\n' && ch != null) b.push(ch.charCodeAt(0) & 255);
-          j++; continue;
-        }
-        if(ch === '(') diep++;
-        else if(ch === ')'){ diep--; if(!diep){ j++; break; } }
-        b.push(ch.charCodeAt(0) & 255); j++;
-      }
-      duw({bytes:b}); i = j; continue;
-    }
-    if(c === '<'){
-      if(tekst[i + 1] === '<'){ const d = []; d.dict = true; stapel.push(d); i += 2; continue; }
-      let j = i + 1, hex = '';
-      while(j < n && tekst[j] !== '>'){ if(!wit(tekst[j])) hex += tekst[j]; j++; }
-      if(hex.length % 2) hex += '0';
-      const b = []; for(let k = 0; k < hex.length; k += 2) b.push(parseInt(hex.slice(k, k + 2), 16) || 0);
-      duw({bytes:b}); i = j + 1; continue;
-    }
-    if(c === '>'){ if(tekst[i + 1] === '>'){ const d = stapel.pop(); if(d) duw(d); i += 2; } else i++; continue; }
-    if(c === '['){ stapel.push([]); i++; continue; }
-    if(c === ']'){ const a = stapel.pop(); if(a) duw(a); i++; continue; }
-    if(c === '{' || c === '}'){ i++; continue; }
-    if(c === '/'){ let j = i + 1; while(j < n && !wit(tekst[j]) && !delim(tekst[j])) j++; duw(tekst.slice(i, j)); i = j; continue; }
-    let j = i; while(j < n && !wit(tekst[j]) && !delim(tekst[j])) j++;
-    if(j === i){ i++; continue; }   /* een los leesteken dat nergens bij hoort */
-    const w = tekst.slice(i, j); i = j;
-    if(/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)){ duw(Number(w)); continue; }
-    if(stapel.length){ duw(w); continue; }   /* true, false, null in een array of dict */
-    if(w === 'BI'){ const m = /\sEI(?=\s|$)/.exec(tekst.slice(i)); i = m ? i + m.index + m[0].length : n; st.length = 0; continue; }
-    uit.push({op:w, a:st.splice(0)});
-  }
-  return uit;
-}
-
-/* De ToUnicode-tabel van een font: code -> tekst (bfchar en bfrange). */
-function cmapTabel(tekst){
-  const tabel = {};
-  const hexNaar = h => { let s = ''; for(let k = 0; k + 4 <= h.length; k += 4) s += String.fromCharCode(parseInt(h.slice(k, k + 4), 16)); if(h.length === 2) s = String.fromCharCode(parseInt(h, 16)); return s; };
-  const re = /begin(bfchar|bfrange)([\s\S]*?)end\1/g;
-  let m;
-  while((m = re.exec(tekst))){
-    const toks = m[2].match(/<[0-9A-Fa-f]*>|\[[^\]]*\]/g) || [];
-    if(m[1] === 'bfchar'){
-      for(let k = 0; k + 1 < toks.length; k += 2) tabel[parseInt(toks[k].slice(1, -1), 16)] = hexNaar(toks[k + 1].slice(1, -1));
-    } else {
-      for(let k = 0; k + 2 < toks.length; k += 3){
-        const lo = parseInt(toks[k].slice(1, -1), 16), hi = parseInt(toks[k + 1].slice(1, -1), 16);
-        if(!(hi >= lo) || hi - lo > 65535) continue;
-        if(toks[k + 2][0] === '['){
-          const lijst = toks[k + 2].match(/<[0-9A-Fa-f]*>/g) || [];
-          lijst.forEach((h, q) => { tabel[lo + q] = hexNaar(h.slice(1, -1)); });
-        } else {
-          const basis = toks[k + 2].slice(1, -1);
-          const eerste = parseInt(basis, 16);
-          for(let code = lo; code <= hi; code++) tabel[code] = String.fromCharCode(eerste + (code - lo));
-        }
-      }
-    }
-  }
-  return tabel;
-}
+/* pdfOpdrachten() (de opdrachten van een content stream) en cmapTabel() (de ToUnicode-
+   tabel van een font) staan sinds december 2026 in pdf-lezer.js, gedeeld met de
+   offerte-lezer van het armaturenboek. */
 
 /* Alle getekende vormen en teksten van een pagina, in de coördinaten van de pagina.
    bronnen: {fonts:{'/F1':{tabel, bytes}}, xobjecten:{'/X1':{ops, matrix, bronnen}}}.

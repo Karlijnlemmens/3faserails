@@ -74,7 +74,7 @@ for the book; a file that is not a PDF at all — no `%PDF` in its first kilobyt
 refused with "dit is geen PDF-bestand" or "het bestand is leeg", a PDF pdf-lib cannot
 parse with "de PDF is beschadigd …", and an encrypted PDF, even one that opens without
 a password, with "de PDF is beveiligd", because pdf-lib does not decrypt) and walks the first page's
-content streams: `pdfOpdrachten()` tokenises them, `tekeningUitOpdrachten()` keeps the
+content streams: `pdfOpdrachten()` tokenises them (since 16 December 2026 in `pdf-lezer.js`, shared with the armaturenboek's offerte reader, together with `cmapTabel()`; both moved unchanged), `tekeningUitOpdrachten()` keeps the
 CTM stack (`q`/`Q`/`cm`), the colours, the path operators (`B`/`b` give a fill *and* a
 stroke shape, so a yellow-outlined white symbol still counts), the text operators (with
 the font's ToUnicode table from `cmapTabel()` so the labels come out as text) and
