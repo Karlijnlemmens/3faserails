@@ -44,10 +44,13 @@
  *   nood        module 2 en 4 van L1 als noodmodule (index 3, 4090-L-HO-NA)
  *   losseRij    een rij van 2 modules buiten de hallen met alleen links een wand
  *   lang        L1 met 15 modules in een Hal A van 44,7 m: met plug & play past het niet (teveel)
+ *   verreWand   Hal A 8 m langer naar rechts (22,9 m) zonder dat L1 langer wordt: de wand in de
+ *               as van L1 ligt 8,6 m voorbij de laatste module (zoals de L-vormige Werkplaats van
+ *               16-12-2026); Hal B, L3 en de namen schuiven mee
  */
 export const PROEF_DXF = {
   halA:{x0:0, y0:0, x1:14900, y1:8000}, halB:{x0:16000, y0:0, x1:24000, y1:8000},
-  stub:{x:14500, y0:0, y1:3000},                      /* de losse wand die alleen de tweede rij kruist */
+  stub:{x:12500, y0:0, y1:3000},                      /* de losse wand die alleen de tweede rij kruist (2,7 m voorbij haar laatste module: binnen DXF_WAND_VER; tot 16-12-2026 op 14,5 m, maar 4,7 m voorbij de rij is sindsdien 'ver') */
   l1:{y:6000, xs:[700, 3716, 6732, 9748, 12764]},      /* steek 3016: 1528 + 1488 */
   rij2:{y:2000, xs:[700, 3716, 8260]},                 /* tussenruimtes 1488 en 3016 */
   l3:{x:20000, ys:[7300, 4284]},                       /* de bovenkant van elke module, naar beneden */
@@ -87,6 +90,8 @@ export function maakProefDxf(opties){
   const D = JSON.parse(JSON.stringify(PROEF_DXF));
   if(o.lang){ D.halA.x1 = 44700; D.l1.xs = Array.from({length:15}, (_, k) => 700 + 3016 * k); D.naamA.x = 21000; D.halB.x0 += 30000; D.halB.x1 += 30000; D.l3.x += 30000; D.naamB.x += 30000; }
   if(o.tweeLabels) D.halB.x1 = 31000;
+  if(o.uo) D.stub.x = 14400;   /* de UO-rij eindigt op 11,4 m: de losse wand 3,0 m verder (binnen DXF_WAND_VER), 9 BU */
+  if(o.verreWand){ D.halA.x1 += 8000; D.naamA.x += 4000; D.halB.x0 += 8000; D.halB.x1 += 8000; D.l3.x += 8000; D.naamB.x += 8000; }
   let e = '';
   /* Hal A: elk wandstuk twee keer; de bovenwand als LWPOLYLINE, de onderwand als LINE */
   const A = D.halA;

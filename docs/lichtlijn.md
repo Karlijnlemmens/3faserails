@@ -287,7 +287,13 @@ middelpunt van die cirkel is een sensor geplaatst op de lijn"). **The length is 
 to wall**: of the walls perpendicular to the row (`DXF_WAND_TOL`), the one left of the
 first module and the one right of the last, each covering the row's height — the user,
 10-12-2026: "de wand telt die loodrecht op de lichtlijn staat" — and when a side has no
-such wall, the other side's margin or `MARGE_LIEFST` stands in. **The room** is the
+such wall, the other side's margin or `MARGE_LIEFST` stands in. A wall **more than two
+units (`DXF_WAND_VER`, 3,056 m) beyond the drawn row** is not the end of the line: in an
+L-shaped room the axis of a row runs on into the other leg while the lichtadviseur drew
+the line as long as the one beside it (the user, 16-12-2026: "wanneer ze hetzelfde zijn
+moeten ze evengroot afgebeeld worden"), so the line ends as drawn with the other side's
+margin, and the report names that wall with the length to it, should the line have to
+reach it after all. **The room** is the
 smallest closed wall contour of at least a square metre (`DXF_RUIMTE_MIN`) around the
 row's centre, and its name the `DLX_DESC` text nearest its centroid (within 2 m or
 15 % of its size), with the "(x W/m²)" that DIALux appends stripped; a text that lies
@@ -849,6 +855,33 @@ on the catalogue name rather than the drawing's) had no proof that would notice 
 removal — now each word has a one-word case, a used NV makes the first nood NV2, and
 the drawing row "X-1500 (special)" with code 1000480 is classed opbouw through its
 catalogue name. The rail rule made red once: **999 controles**.
+
+### 16 December 2026 — the far wall in an L-shaped room
+
+The user, with the third drawing loaded: "als ik dit inlaad laat hij 2 verschillende
+lengtes zien die hetzelfde zijn. wanneer ze hetzelfde zijn moeten ze evengroot
+afgebeeld worden anders geeft het een vertekend beeld. nu lijkt hij hem simpelweg uit te
+vergroten met de lengte van de ruimte". Measured: both rows are identical — six modules,
+u 1,656 to 18,384 m, the left wall 1,262 m before the first module — but the Werkplaats
+is L-shaped (the full width to y −19,64 m, a leg of 5,35 m wide on to −25,15 m) and
+line 1 lies in that leg, so the wall in its axis was the leg's end, 6,768 m past the
+last module (24,758 m wall to wall), where line 2 met the room's wall 1,251 m past its
+last module (19,241 m). On the four earlier drawings the largest distance from a row's
+end to its wall is 2,428 m (the Opslaghal L8 of the first drawing, 19 modules where 20
+fit) — those run wall to wall as the user wants. So a wall more than two units
+(`DXF_WAND_VER`, 3,056 m) beyond the drawn row no longer ends the line: the side counts
+as having no wall (the other side's margin, as before), `r.wandVer` keeps the wall, and
+the line's report says "rechts ligt de wand in de as van de lijn 6,768 m voorbij de
+laatste module (meer dan 3,056 m): de lijn eindigt zoals getekend, met de afstand van
+links; moet hij tot die wand, vul dan 24,758 m in". Result on the third drawing: line 1
+19,252 m, line 2 19,241 m, the overview draws them the same length; the other four
+drawings unchanged (every gap under 2,43 m). The proof drawing gets the variant
+`verreWand` (Hal A 8 m longer to the right without L1 growing: the wall 8,608 m past the
+last module, L1 14,992 m instead of 22,9 m, the report line checked word for word), and
+the loose wall that crosses the second row moved from 14,5 m to 12,5 m, because 4,7 m
+past that row it would now be "far" (the UO variant keeps its own wall at 14,4 m, so its
+9 BU stand). The rule made red once (`DXF_WAND_VER` at infinity): **1001 controles**.
+The threshold of two units is an assumption (open point 36).
 
 ### December 2026 — the projectenboek and the side panel
 
