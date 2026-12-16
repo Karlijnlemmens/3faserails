@@ -824,6 +824,20 @@ unknown code — Hermes A, PICTO NV, Port M BV. Three sabotages red (nood first 
 order; "buitenmaat" counted as buiten; the tool filling in drawing order): **991
 controles**.
 
+The review of that commit (four lenses, the same day) confirmed two misses in the
+classifier: the family word came before the mounting word in 73 catalogue names
+("Bandrasterarmatuur 11x150cm opbouw", "Downlight Mondial Opbouw", the Essence
+"opbouwframe"), all read as inbouw; and an accessory named after its family took the
+family's class ("Juno batterij" → nood → CODE NV, "Eclipse component noodmodule" →
+opbouw). Now the mounting words come first and the inbouw family words (downlight,
+paneel, bandraster, inleg, spot) only count when no mounting word is in the name, and
+an accessory, battery, convertor, component or spare part is no fixture wherever that
+word stands; the type-name fallback gives "Luna G2" inbouw like its catalogue name
+("In-/Opbouw" now reads as inbouw). Two catalogue-wide proofs (no "opbouw" name is
+inbouw; no accessory carries a class), each made red once: **995 controles**. Noted,
+not changed: a 3-fase railspot is inbouw through the user's word "spot" (open point
+35) — the rail fixtures live in the railtool.
+
 ### December 2026 — the projectenboek and the side panel
 
 **The drawing in the railconfigurator's style (2 December 2026, the same afternoon).** The user, with two screenshots side by side: "ik wil dat het grafisch ontwerp van de lichtlijnen meer in lijn ligt met het grafisch ontwerp van de 3 fase rail, dus met een blauw vlak erachter, en het wat simpel houden." The drawing was a near-white box with yellow armatures, alternating blues on the carrier profiles, a dashed seam dot after every position and a × on every blind plate. Now it is the same light-blue rounded panel as the railconfigurator's `#c2Svg` (#F6FAFE, 12 px radius), the armatures white blocks with the navy edge of the rail's nodes and a short blue bar for the light, the blind plates light grey, the profiles one blue (the 2 px gap already separates them), and the seams and the × appear only when the mouse is over the drawing or a chip is being dragged (`body.sleept`, set on `dragstart`/`dragend`). Everything you could do stays: drop a chip on a position or a seam, click a nood or sensor away, click a × to take a blind plate out. The PDF drawing is untouched (regression equal). Only CSS and two fills in `lijnSvg()` changed. Seeing it, the user asked for two things back the other way: "de plek waar het armatuur is wel geel gemarkeerd alsof hij aan staat" — the armature blocks are light yellow again (#FFF3C4, yellow bar), the navy edge stays — and "die afmetingen eronder per 3 BU hoeft van mij ook niet, die vlakken met 4584": the carrier-profile row left the screen drawing. Then, the next message: "zet toch wel draagprofielen erbij, maar ipv 4584 noem het 3 units en bij 3056 2 units en bij 1528 1 unit" — the row is back, one blue, labelled in units (`unitsTekst()`: `round(mm / UNIT)`, "1 unit", "2 units", "3 units"); the millimetres stay in the bill of materials and in the PDF's installer overview, which is where the installer needs them. The legend says "draagprofiel (units)". The label is on every profile, also the short last one of a long line ("als de laatste 1 of 2 unit is wil ik dat dat er ook staat"): under 44 px it goes to a 6.5 px letter instead of being left out, as it was when the mm label needed 40 px — and then every label of that line goes small, so they stay the same size ("als 1 unit kleiner gemaakt wordt moeten 2 en 3 dat ook").

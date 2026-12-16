@@ -68,7 +68,7 @@ function is(wat, gekregen, verwacht){
      'ARM_NAAMWOORDEN', 'armNaamZone', 'ARM_SOORT', 'armSoorten', 'ARM_GROEP_SOORT', 'armBeginSoorten',
      'armBesteGroep', 'matchArmGroep', 'ARM_SCHRIJFWIJZE', 'armSuggestie',
      'ARM_SERIES', 'armSerieKeuze', 'armKeuzeBlijft',
-     'ARM_KLASSEN', 'ARM_KLASSE_LEEG', 'armKlasseUitTekst', 'armMontageKlasse', 'armLetter', 'armVolgorde'],
+     'ARM_KLASSEN', 'ARM_KLASSE_LEEG', 'ARM_LOS', 'armKlasseUitTekst', 'armMontageKlasse', 'armLetter', 'armVolgorde'],
     /* armSuggestie() rekent met bewerkAfstand() uit zoeken.js, dat de tools ook laden */
     readFileSync(join(root, 'zoeken.js'), 'utf8'), ['bewerkAfstand']);
   const groep = (t) => { const g = m.matchArmGroep(t); return g ? g.id : null; };
@@ -87,13 +87,17 @@ function is(wat, gekregen, verwacht){
      'Pragmalux LED Pendelarmatuur Circo Ø600mm', 'Pragmalux UNI vluchtroute noodarmatuur', 'Pragmalux PICTO vluchtroute noodarmatuur zelf test IP65 opbouw', 'Dot plus', 'DOTXL', 'noodverlichting',
      'Pragmalux LED Portiek Port-M PKVW IP66', 'Pragmalux LED Gevelarmatuur Deca IP65', 'Pragmalux LED Straatverlichting Strada 40W', 'Pragmalux LED Breedstraler Auva G3 IP66'].map(klasse),
     ['inbouw', 'inbouw', 'inbouw', 'inbouw', 'inbouw', 'inbouw', 'opbouw', 'opbouw', 'opbouw', 'opbouw', 'pendel', 'nood', 'nood', 'nood', 'nood', 'nood', 'buiten', 'buiten', 'buiten', 'buiten']);
-  is('aangevuld uit de catalogus: floodlight, bulkhead, grondspot en "Buiten Wandlamp" zijn buiten (niet "Buitenmaat"), hanglamp en highbay pendel, spiegelarmatuur en montagebalk opbouw; een los "nood" telt niet (bandraster + Nood, wandarmatuur NOOD, schroefset voor Nood); een module, driver, batterij of component is niets (de LED module UNI is geen Uni)',
+  is('aangevuld uit de catalogus: floodlight, bulkhead, grondspot en "Buiten Wandlamp" zijn buiten (niet "Buitenmaat"), hanglamp en highbay pendel, spiegelarmatuur en montagebalk opbouw; een los "nood" telt niet (bandraster + Nood, wandarmatuur NOOD); een module, driver, batterij, convertor of component is niets, waar het woord ook staat (de LED module UNI is geen Uni, de Juno batterij geen Juno, de Squalo-schroefset geen gevelarmatuur)',
     ['Pragmalux LED Floodlight Auva IP66 50-150W Muursteun', 'Pragmalux LED Bulkhead Venus G2 IP65 8W-18W', 'DLC Grondspot Styx 100mm x D110mm', 'DLC Cannoli Buiten Wandlamp Antraciet', 'DLC Esra Hanglamp Opaal Glas 3-spot', 'Pragmalux LED Highbay Storm G3 100W', 'Pragmalux LED Spiegelarmatuur Spigo LED module 600mm', 'Pragmalux LED Montagebalk Linea 60cm',
      'Pragmalux LED Bandraster Opaal 295x1560mm 43W + driver + Nood', 'DLC Led Wandarmatuur FR 19W 2370 lm zwart NOOD', 'Pragmalux LED Gevelarmatuur Squalo component schroefset voor Nood',
-     'Pragmalux PRX-component LED module UNI 1528mm dipswitch', 'Pragmalux LED Strip 24V LED Driver Max. 35W', 'Pragmalux batterij voor Picto noodarmatuur', 'Pragmalux Skyline component track adaptor set', 'Opvulring buitenmaat Ø190 gat Ø125 wit'].map(klasse),
-    ['buiten', 'buiten', 'buiten', 'buiten', 'pendel', 'pendel', 'opbouw', 'opbouw', 'inbouw', 'opbouw', 'buiten', '', '', '', '', '']);
+     'Pragmalux PRX-component LED module UNI 1528mm dipswitch', 'Pragmalux LED Strip 24V LED Driver Max. 35W', 'Pragmalux batterij voor Picto noodarmatuur', 'Pragmalux Skyline component track adaptor set', 'Opvulring buitenmaat Ø190 gat Ø125 wit', 'Pragmalux Juno batterij LiFePO4 3,2V 3300mAh', 'Pragmalux convertor voor Venus noodarmatuur', 'Pragmalux LED Plafonnière / Pendelarmatuur Eclipse-S/M/L component noodmodule 3uur zelftest'].map(klasse),
+    ['buiten', 'buiten', 'buiten', 'buiten', 'pendel', 'pendel', 'opbouw', 'opbouw', 'inbouw', 'opbouw', '', '', '', '', '', '', '', '', '']);
+  is('een montagewoord wint van een familiewoord, waar het ook staat: de opbouwuitvoering van een bandraster, een paneel-opbouwset, een Downlight Mondial Opbouw en een Essence-opbouwframe zijn opbouw; "Excl. LED Driver" achter een paneel maakt het geen driver; een plafonnière/pendelarmatuur (Eclipse) is opbouw, het eerste woord',
+    ['Pragmalux LED Bandrasterarmatuur 11x150cm opbouw 28W 3400lm 3000K UGR<16 Matt', 'Pragmalux LED Paneel Opbouwset Sigma G2/G3 30x60cm', 'Pragmalux LED Downlight Mondial Opbouw IP54 13W 3000K', 'Pragmalux LED Downlight Essence G2 opbouwframe IP54 PC Ø150x80(H) Wit', 'Pragmalux LED Paneel 60x60cm Sigma G2 IP44 38W 3000K-4000K 2-CCT UGR<19 (4x14W) Excl. LED Driver', 'Pragmalux LED Plafonnière / Pendelarmatuur Eclipse-S Wit Ø290 IP40'].map(klasse),
+    ['opbouw', 'opbouw', 'opbouw', 'opbouw', 'inbouw', 'opbouw']);
   is('zegt de naam niets, dan de naam van het herkende type: Hermes → Waterdicht Hermes → opbouw, Port M → Portiekarmatuur → buiten, Sigma → Paneel → inbouw, Circo → Pendelarmatuur → pendel, Juno → Noodverlichting → nood; Punto en een onbekende naam blijven leeg',
     ['Hermes', 'Port M', 'SIGMA', 'Circo', 'Juno', 'Punto', 'Blabla 123'].map(klasse), ['opbouw', 'buiten', 'inbouw', 'pendel', 'nood', '', '']);
+  is('"Luna G2" zonder code krijgt via het type In-/Opbouw Downlight Luna G2 dezelfde klasse als de catalogusnaam "Inbouw/Opbouw Downlight Luna G2": inbouw (de tegenlezing van 16-12-2026)', [klasse('Luna G2'), klasse('Pragmalux LED Inbouw/Opbouw Downlight Luna G2 IP44 8W/12W')], ['inbouw', 'inbouw']);
   /* de catalogus zelf (6167 omschrijvingen op 16-12-2026): per klasse een ondergrens
      die alleen omhoog mag, en wat als nood telt is klein en alleen noodverlichting */
   {
@@ -101,10 +105,14 @@ function is(wat, gekregen, verwacht){
     new Function('window', readFileSync(join(root, 'catalogus-data.js'), 'utf8'))(venster);
     const namen = Object.values(venster.CATALOGUS).map(String);
     const tel = {}; namen.forEach(n => { const k = klasse(n) || 'leeg'; tel[k] = (tel[k] || 0) + 1; });
-    is('de catalogus per klasse: minstens 3200 inbouw, 1000 opbouw, 150 pendel, 50 nood, 200 buiten; hoogstens 1500 zonder klasse',
-      [tel.inbouw >= 3200, tel.opbouw >= 1000, tel.pendel >= 150, tel.nood >= 50, tel.buiten >= 200, tel.leeg <= 1500, namen.length >= 6000], [true, true, true, true, true, true, true]);
+    is('de catalogus per klasse: minstens 3100 inbouw, 1050 opbouw, 140 pendel, 40 nood, 190 buiten; hoogstens 1650 zonder klasse (accessoires, drivers, componenten)',
+      [tel.inbouw >= 3100, tel.opbouw >= 1050, tel.pendel >= 140, tel.nood >= 40, tel.buiten >= 190, tel.leeg <= 1650, namen.length >= 6000], [true, true, true, true, true, true, true]);
+    is('geen catalogusnaam met "opbouw" (en zonder "inbouw") is inbouw: de opbouwuitvoering van een bandraster, paneel of downlight staat bij opbouw (de tegenlezing van 16-12-2026: het waren er 73)',
+      namen.filter(n => /opbouw/i.test(n) && !/inbouw/i.test(n) && klasse(n) === 'inbouw'), []);
+    is('geen accessoire, batterij, convertor of component van een familie krijgt de klasse van die familie',
+      namen.filter(n => /accessoire|batterij|convertor|component/i.test(n) && klasse(n) !== ''), []);
     is('elke catalogusnaam die nood is noemt een noodarmatuur, een vluchtroute of een naam van de noodverlichting; geen downlight met noodmodule zit erbij',
-      namen.filter(n => klasse(n) === 'nood').filter(n => !/nood ?(armatuur|verlichting)|vluchtroute|picto|uni|dot|maximus|norma|juno|notra/i.test(n) || /downlight|paneel/i.test(n)), []);
+      namen.filter(n => klasse(n) === 'nood').filter(n => !/nood ?(armatuur|verlichting)|vluchtroute/i.test(n) || /downlight|paneel/i.test(n)), []);
   }
   is('de letters: A, Z, AA, AB', [0, 25, 26, 27].map(m.armLetter), ['A', 'Z', 'AA', 'AB']);
   const vo = m.armVolgorde([{n:'Pragmalux PICTO vluchtroute noodarmatuur'}, {n:'Pragmalux LED TL Waterdicht Armatuur Hermes'}, {n:'Sigma'}, {n:'Port M'}, {n:'Pragmalux UNI vluchtroute noodarmatuur'}, {n:'Punto'}, {n:'Pendelarmatuur Circo'}], r => r.n, ['A']);

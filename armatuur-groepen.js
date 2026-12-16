@@ -484,14 +484,17 @@ function armKeuzeBlijft(gekozenId, oudeNaam, nieuweNaam){
    in lichtlijn.html); een volgende tool die uit een document vult, roept hetzelfde aan.
 
    De klasse volgt uit de omschrijving: de catalogusnaam als de code bekend is, anders
-   de naam uit het document. Het EERSTE klassewoord in de naam wint, want de catalogus
+   de naam uit het document. Het EERSTE montagewoord in de naam wint, want de catalogus
    zet het soortwoord vooraan ("Pragmalux LED Portiek Port-M … DALI noodverlichting"
    is een portiekarmatuur met noodfunctie, "Pragmalux DOT inbouw noodarmatuur" een
    noodarmatuur die wordt ingebouwd, "Opbouw Downlight Mado" opbouw, "Inbouw/Opbouw
-   Downlight Luna" inbouw, "Opbouwspot Penda" opbouw en "Inbouwspot Uni" inbouw). Zegt
-   de naam niets, dan de naam van het herkende type (matchArmGroep: "Hermes" uit een
-   tekening zonder code → Waterdicht Hermes → opbouw, "Port M" → Portiekarmatuur Port M
-   → buiten). Zegt ook die niets, dan is de klasse leeg: zo'n armatuur staat tussen
+   Downlight Luna" inbouw, "Opbouwspot Penda" opbouw en "Inbouwspot Uni" inbouw); de
+   familiewoorden van inbouw (downlight, paneel, bandraster, inleg, spot) tellen pas
+   als er geen montagewoord staat, zodat "Bandrasterarmatuur … opbouw" en "Downlight
+   Mondial Opbouw" opbouw zijn. Zegt de naam niets, dan de naam van het herkende type
+   (matchArmGroep: "Hermes" uit een tekening zonder code → Waterdicht Hermes → opbouw,
+   "Port M" → Portiekarmatuur Port M → buiten, "Luna G2" → In-/Opbouw Downlight Luna
+   G2 → inbouw). Zegt ook die niets, dan is de klasse leeg: zo'n armatuur staat tussen
    pendel en nood en krijgt gewoon een letter.
 
    De woorden zijn die van de gebruiker, nagelopen en aangevuld in de catalogus
@@ -514,31 +517,47 @@ function armKeuzeBlijft(gekozenId, oudeNaam, nieuweNaam){
      buiten  portiek 45, gevelarmatuur 54, straatverlichting 20, breedstraler 19
              (floodlight 13, schijnwerper), bulkhead 42 (galerij en portiek:
              aanname), buiten 13 - niet "buitenmaat" -, grondspot 9, paaltop, mast
-     geen    een los accessoire, driver, batterij, component of module is geen
-             armatuur van een klasse (de "LED module UNI" van de lichtlijn is geen
-             Uni-noodarmatuur).
+     geen    een los accessoire, batterij, convertor, component, reserveonderdeel,
+             driver of module is geen armatuur van een klasse (de "LED module UNI"
+             van de lichtlijn is geen Uni-noodarmatuur, de "Juno batterij" geen Juno).
    De klasse is leeg voor wat niets van dit zegt. ARM_KLASSEN staat in de volgorde
    van het boek; de CODE van nood en buiten is vast (NV, BV), een tweede type in die
    klasse telt door: NV2, NV3 (aanname, docs/OPEN-PUNTEN.md). */
 const ARM_KLASSEN = [
-  {klasse:'inbouw', volgorde:0, re:/inbouw|downlight|paneel|panel|bandraster|inleg|spot/},
+  {klasse:'inbouw', volgorde:0, re:/inbouw|in-?\/opbouw/, zwak:/downlight|paneel|panel|bandraster|inleg|spot/},
   {klasse:'opbouw', volgorde:1, re:/opbouw|plafonni|plafond|wandarmatuur|wandlamp|waterdicht|\btl\b|batten|montagebalk|spiegel/},
   {klasse:'pendel', volgorde:2, re:/pendel|hanglamp|pendant|highbay|lowbay/},
   {klasse:'nood',   volgorde:4, code:'NV', re:/nood ?(armatuur|armaturen|verlichting|unit)|vluchtroute|vluchtweg|\bpicto|\bmaximus|\bnorma\b|\bjuno\b|\bnotra\b|\bdot ?(xl|plus)?\b|\buni\b/},
   {klasse:'buiten', volgorde:5, code:'BV', re:/buiten(?!maat)|portiek|gevel|straat|breedstraler|floodlight|schijnwerper|bulkhead|grondspot|paaltop|lichtmast|\bmast\b|bollard|bolder/},
-  {klasse:'',       volgorde:3, re:/\bmodule\b|\bdriver\b|batterij|accessoire|component/},
+  {klasse:'',       volgorde:3, re:null, zwak:/\bmodule\b|\bdriver\b/},
 ];
 const ARM_KLASSE_LEEG = 3; /* de plek van een armatuur zonder klasse: tussen pendel en nood */
-/* De klasse uit één tekst: het eerste klassewoord wint ('' als dat woord zegt dat
-   het geen armatuur is); null als er geen klassewoord in staat. */
+/* Wat nergens een armatuur is, waar het woord ook staat: een accessoire, batterij,
+   convertor, component of reserveonderdeel van een familie heet naar die familie
+   ("Pragmalux Juno batterij", "Eclipse component noodmodule", "PRX-component LED
+   module UNI") en is geen Juno, Eclipse of Uni (de tegenlezing van 16-12-2026). */
+const ARM_LOS = /accessoire|batterij|convertor|component|reserveonderdeel/;
+/* De klasse uit één tekst: eerst de montagewoorden (re), het eerste in de naam wint;
+   staat er geen, dan de familiewoorden (zwak: downlight, paneel, bandraster, inleg,
+   spot - en module/driver voor "geen armatuur"), weer het eerste. Zo wint "opbouw"
+   het van "bandrasterarmatuur" in "Bandrasterarmatuur 11x150cm opbouw" (de
+   tegenlezing: 73 opbouwuitvoeringen van een inbouwfamilie stonden als inbouw), en
+   "inbouw" van "downlight" in "Inbouw/Opbouw Downlight Luna" - maar blijft "Excl. LED
+   Driver" achter een paneel zonder gevolg. '' als de tekst zegt dat het geen armatuur
+   is; null als er geen klassewoord in staat. */
 function armKlasseUitTekst(txt){
   const t = String(txt || '').toLowerCase();
-  let beste = null;
-  ARM_KLASSEN.forEach(k => {
-    const m = k.re.exec(t);
-    if(m && (!beste || m.index < beste.index)) beste = {index:m.index, klasse:k.klasse};
-  });
-  return beste ? beste.klasse : null;
+  if(ARM_LOS.test(t)) return '';
+  const eerste = veld => {
+    let beste = null;
+    ARM_KLASSEN.forEach(k => {
+      const m = k[veld] ? k[veld].exec(t) : null;
+      if(m && (!beste || m.index < beste.index)) beste = {index:m.index, klasse:k.klasse};
+    });
+    return beste;
+  };
+  const b = eerste('re') || eerste('zwak');
+  return b ? b.klasse : null;
 }
 /* De montageklasse van een armatuur: 'inbouw', 'opbouw', 'pendel', 'nood', 'buiten'
    of '' - uit de naam; zegt die niets, uit de naam van het herkende type. */
