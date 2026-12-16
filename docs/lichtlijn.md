@@ -234,9 +234,14 @@ and, when the table has a row for it, is called a module there (`DXF_MODULE_NAAM
 code is not a module); a non-module is **nood** only when it is the Maximus
 (`DXF_NOOD_NAAM` "maximus" or article 1027791 in its table row, or — without a table —
 about 320 mm long); anything else — a Hermes, a PICTO exit sign — is **overig**: not
-placed, counted per name in `dxf.overig` and reported as "4 armaturen in de tekening
-horen niet bij de lichtlijn (geen module, Maximus of sensor) en tellen niet mee: … ×2.
-Horen ze bij het project, zet ze dan bij Armaturen in stap 3." — unless the article
+on a line, counted per code in `dxf.overig` and, when the drawing makes the project,
+filled into the fixture rows of step 3 by `overigNaarArmaturen()` the way the Excel
+list is (the first empty row, or a new one; the article code; the name from the
+catalogue when the code is in it, otherwise the name from the drawing with a let-op
+"staat niet in de catalogus van de tool … kijk hem na"; the count from the drawing;
+the user, 16-12-2026: "wel invullen in het armaturenboek eronder"), reported as "4
+armaturen in de tekening horen niet bij de lichtlijn (geen module, Maximus of sensor):
+bij Armaturen gezet (stap 3) …: … ×2" — unless the article
 list calls it a sensor (`DXF_SENSOR_NAAM`: "sensor", "melder", "detector", "BEG",
 "PIR", "aanwezigheid", "beweging" in the name or the article): since 16 December 2026
 the lichtadviseur places the BEG in DIALux as a fixture of its own ("BEG sensor",
@@ -746,6 +751,18 @@ axis there), line 2 19,241 m; in the browser 0,24 s, PDF 2,18 MB, no errors. Var
 `{gebouw:2}` (every `DLX_` becomes `DLX_BLD2_`) and `{overig}` (a Hermes behind
 module 5 of L1 and a PICTO in its first gap, both with table rows), three rules each
 red once: **974 controles**. The other three drawings unchanged.
+
+Then the user: "ik wil dat de armaturen die niet bij de lichtlijnen horen zoals de
+picto en hermes in dit geval wel worden ingevuld in het armaturenboek eronder". So
+`overigNaarArmaturen()` fills them into the fixture rows of step 3 when the drawing
+makes the project (the rule above; `dxf.overig` now carries code, name and count
+apart), with the catalogue name where the code is known — on the third drawing the
+Hermes 1000480 and the PICTO 1005102 both are: "Pragmalux LED TL Waterdicht Armatuur
+Hermes IP66 150cm …" ×2 and "Pragmalux PICTO vluchtroute noodarmatuur …" ×2, the PICTO
+recognised as the type Noodverlichting Picto, the side panel counting 4 fixtures, the
+PDF 4,18 MB with their pages. A proof on `overigNaarArmaturen()` with two slots (one
+filled, one empty) and a code the catalogue does not know, made red once: **975
+controles**.
 
 ### December 2026 — the projectenboek and the side panel
 

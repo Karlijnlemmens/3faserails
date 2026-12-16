@@ -2095,7 +2095,7 @@ function dxfOntleden(d){
   lijnen.forEach(l => { ['x1', 'y1', 'x2', 'y2', 'len'].forEach(k => { l[k] = Math.round(l[k] * 10) / 10; }); l.symbolen.forEach(s => { s.t = Math.round(s.t); s.lang = Math.round(s.lang); s.x = Math.round(s.x); s.y = Math.round(s.y); }); });
   const aantallen = {lijnen:lijnen.length, labels:labels.length, modules:armaturen.filter(a => a.soort === 'module').length, sensoren:cirkels.length + sensorArmaturen.length - los.symbolen, nood:rijen.reduce((s, r) => s + r.nood.length, 0), ruimtes:ruimtes.length};
   return {lijnen, vlakken, overig, overigWeg:0, labels, los, vak, aantallen,
-          dxf:{tabel, ruimtes:ruimtes.map(x => ({k:x.k, naam:x.naam, opp:Math.round(x.opp / 1e6), cx:Math.round(x.cx), cy:Math.round(x.cy), afstandNaam:x.afstandNaam, rijen:x.rijen.length})), lagen:d.lagen, versie:d.versie, eenheid:d.eenheid || 'mm', gebouwen:d.gebouwen || [], overig:(() => { const t = {}; armaturen.filter(a => a.soort === 'overig').forEach(a => { const k = (a.naam || 'armatuur zonder naam') + (a.code ? ' (' + a.code + ')' : ''); t[k] = (t[k] || 0) + 1; }); return Object.keys(t).map(k => ({naam:k, aantal:t[k]})); })(), aux:auxLagen.length > 0, sensorArmaturen:sensorArmaturen.length, sensorNamen:[...new Set(sensorArmaturen.map(a => (a.naam || '') + (a.code ? ' (' + a.code + ')' : '')).filter(Boolean))], armaturenLos:los.armaturen, rijenZonderRuimte:rijen.filter(r => r.ruimte == null).length}};
+          dxf:{tabel, ruimtes:ruimtes.map(x => ({k:x.k, naam:x.naam, opp:Math.round(x.opp / 1e6), cx:Math.round(x.cx), cy:Math.round(x.cy), afstandNaam:x.afstandNaam, rijen:x.rijen.length})), lagen:d.lagen, versie:d.versie, eenheid:d.eenheid || 'mm', gebouwen:d.gebouwen || [], overig:(() => { const t = {}; armaturen.filter(a => a.soort === 'overig').forEach(a => { const k = (a.code || '') + '|' + (a.naam || ''); (t[k] = t[k] || {code:a.code || '', naam:a.naam || '', aantal:0}).aantal++; }); return Object.values(t); })(), aux:auxLagen.length > 0, sensorArmaturen:sensorArmaturen.length, sensorNamen:[...new Set(sensorArmaturen.map(a => (a.naam || '') + (a.code ? ' (' + a.code + ')' : '')).filter(Boolean))], armaturenLos:los.armaturen, rijenZonderRuimte:rijen.filter(r => r.ruimte == null).length}};
 }
 
 /* Eén getekende lijn tegen een lijn van het project: de schaal op de steek van de
@@ -2428,6 +2428,25 @@ function dxfPasMaken(lijn, teken){
   ob = lijnOpbouw(lijn);
   return {ob, uitkomst:'teveel', pastBU, pastModules:modulesIn(pastBU)};
 }
+const overigTekst = o => (o.naam || 'armatuur zonder naam') + (o.code ? ' (' + o.code + ')' : '');
+/* De armaturen uit de tekening die niet bij de lichtlijn horen (dx.overig: een Hermes,
+   een PICTO; de gebruiker, 16-12-2026: "wel invullen in het armaturenboek eronder") in
+   de lege regels van Armaturen (stap 3), zoals de Excel-lijst dat doet: de artikelcode,
+   de naam uit de catalogus (naamUitCode) of anders die van de tekening, het aantal uit
+   de tekening. slots: de regels in volgorde; nieuw(): een regel erbij. Geeft de ids
+   van de gevulde regels en welke codes de catalogus niet kent. */
+function overigNaarArmaturen(overig, slots, nieuw, naamUitCode){
+  const gevuld = [], onbekend = [];
+  (overig || []).forEach(o => {
+    let s = slots.find(x => armSlotLeeg(x.slot));
+    if(!s) s = nieuw();
+    const naam = o.code ? naamUitCode(o.code) : '';
+    Object.assign(s.slot, {aanduiding:'', code:o.code || '', name:naam || o.naam || '', naamUitCatalogus:naam || '', groep:'', qty:o.aantal, opmerking:''});
+    gevuld.push(s.id);
+    if(!naam && o.code) onbekend.push(o.code);
+  });
+  return {gevuld, onbekend};
+}
 /* De lijnen van het project uit de tekening (dxfOntleden): per rij een lijn met de
    lengte muur tot muur, het nummer van het label, de module uit de tabel, het patroon
    uit de tussenruimtes, nood op de blindplaten met een Maximus en de sensoren op de
@@ -2565,7 +2584,7 @@ function lijnenUitTekening(P, tek){
   const maximus = [...new Set(uit.flatMap(x => x.r.nood.map(n => n.code)).filter(Boolean))];
   if(maximus.length) verslag.push({soort:'goed', tekst:'De Maximus in de tekening is ' + maximus.join(', ') + '; de tool rekent hem als de blindplaat met Maximus (' + NOOD_BLINDPLAAT + '), zoals de lijst.'});
   if(dx.armaturenLos) verslag.push({soort:'letop', tekst:mvTekst(dx.armaturenLos, 'armatuur ligt', 'armaturen liggen') + ' niet op een lijn (geen module) en ' + (dx.armaturenLos === 1 ? 'telt' : 'tellen') + ' niet mee.'});
-  if(dx.overig && dx.overig.length){ const n = dx.overig.reduce((s, o) => s + o.aantal, 0); verslag.push({soort:'letop', tekst:mvTekst(n, 'armatuur in de tekening hoort', 'armaturen in de tekening horen') + ' niet bij de lichtlijn (geen module, Maximus of sensor) en ' + (n === 1 ? 'telt' : 'tellen') + ' niet mee: ' + dx.overig.map(o => o.naam + ' ×' + o.aantal).join(', ') + '. Horen ze bij het project, zet ze dan bij Armaturen in stap 3.'}); }
+  if(dx.overig && dx.overig.length){ const n = dx.overig.reduce((s, o) => s + o.aantal, 0); verslag.push({soort:'goed', tekst:mvTekst(n, 'armatuur in de tekening hoort', 'armaturen in de tekening horen') + ' niet bij de lichtlijn (geen module, Maximus of sensor): bij Armaturen gezet (stap 3), met de naam uit de catalogus of anders uit de tekening: ' + dx.overig.map(o => overigTekst(o) + ' ×' + o.aantal).join(', ') + '.'}); }
   if(dx.gebouwen && dx.gebouwen.length > 1) verslag.push({soort:'letop', tekst:'De tekening heeft ' + dx.gebouwen.length + ' gebouwen (' + dx.gebouwen.join(', ') + ') in één bestand; ze zijn samen gelezen.'});
   if(tek.los.symbolen) verslag.push({soort:'letop', tekst:mvTekst(tek.los.symbolen, 'getekende sensor ligt', 'getekende sensoren liggen') + ' niet bij een lijn.'});
   if(tek.los.labels.length) verslag.push({soort:'letop', tekst:'Nummers zonder lijn in de buurt: ' + tek.los.labels.join(', ') + '.'});
@@ -4071,7 +4090,14 @@ function laadDxf(bytes, naam){
   /* zonder lijnen (een ruimtenaam mag er al staan) maakt de tekening het project */
   const nieuw = P.lijnen.every(l => !lengteMm(l) && !(l.naam || '').trim());
   let verslag = [];
-  if(nieuw){ verslag = lijnenUitTekening(P, ont); verbergVerslagen(); }
+  if(nieuw){
+    verslag = lijnenUitTekening(P, ont); verbergVerslagen();
+    if(ont.dxf && ont.dxf.overig && ont.dxf.overig.length){
+      const r = overigNaarArmaturen(ont.dxf.overig, ARMATUREN.map(a => ({id:a.id, slot:P.boek.armaturen[a.id] || (P.boek.armaturen[a.id] = leegArmSlot())})), () => { const a = voegArmatuurSlotToe(); return {id:a.id, slot:P.boek.armaturen[a.id]}; }, code => { const x = armNaamUitCode({}, code); return x.soort === 'gevuld' ? x.naam : ''; });
+      if(r.onbekend.length) verslag.push({soort:'letop', tekst:'Artikelcode ' + r.onbekend.join(', ') + ' staat niet in de catalogus van de tool: bij Armaturen staat de naam uit de tekening, kijk hem na.'});
+      buildArmList();
+    }
+  }
   else verslag.push({soort:'letop', tekst:'Het project heeft al lijnen: de tekening is eraan gekoppeld op de nummers. Wil je de lijnen uit de tekening laten maken, wis dan eerst alles en lees de DXF opnieuw in.'});
   verslag = verslag.concat(werktekeningToepassen(P, ont, naam, {stil:nieuw}));
   toonTekeningVerslag(verslag, 1, true);
