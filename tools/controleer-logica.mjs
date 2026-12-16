@@ -3510,7 +3510,7 @@ function is(wat, gekregen, verwacht){
     ['UNIT', 'KOP', 'DOORVOER', 'MIDDENVOEDING_VANAF_M', 'MODULES_PER_SENSOR', 'PATRONEN', 'AANSLUITINGEN', 'MONTAGES',
      'VERSTELBAAR', 'DAMWANDHAKEN', 'DAMWANDHAAK', 'BLINDPLATEN', 'NOOD_BLINDPLAAT', 'SENSOREN', 'TUSSENSTUKKEN', 'GROEPEN', 'DOORLUS', 'MARGE_WAND', 'MARGE_LIEFST',
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
-     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnPlek', 'lijnKanten', 'maatVanMuur', 'profielMaat', 'maatUitleg', 'muurKop', 'kantenTekst', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
+     'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnPlek', 'lijnKanten', 'maatVanMuur', 'profielMaat', 'maatUitleg', 'muurKop', 'kantenTekst', 'beschikbaarTekst', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
      'lijnMeldingen', 'lijnTelt', 'mTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'SVG_B', 'lijnSvg', 'metVersie',
      'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities',
@@ -4665,6 +4665,67 @@ function is(wat, gekregen, verwacht){
     const s9 = stuk(P.lijnen[1].id), s1 = stuk(P.lijnen[0].id);
     is('twee lijnen van het project op één getekende lijn (L1 14,992 m, L9 20 m gespiegeld): het nummer van L9 staat 10 mm voorbij het eind van haar eigen stuk, niet bij het eind van L1',
       [Math.round(nr('2').x - Math.max(s9.x1, s9.x2)), Math.round(Math.min(s1.x1, s1.x2) - nr('1').x)], [10, 10]);
+  }
+  /* review 16-12-2026 (derde ronde) */
+  {
+    /* door de wand aan de kant van de invoer (de kant van L6-L9), en gespiegeld aan het eind */
+    const w18 = Object.assign(JSON.parse(JSON.stringify(dx_wandBij.lijn(1))), {lengte:'18'});
+    const w18s = JSON.parse(JSON.stringify(w18)); m.spiegelLijn(w18s);
+    const doorTekst = l => m.lijnMeldingen(l, m.lijnOpbouw(l), [l], []).filter(x => x.tekst.includes('door de wand')).map(x => x.tekst);
+    is('links de wand 2,792 m voor het begin, rechts een muur, 18 m ingevuld (de ruimte is 17,6 m): de lijn ligt tegen de muur rechts en loopt 0,4 m door de wand aan de kant van de invoer; gespiegeld is dat de wand aan het eind',
+      [m.lijnPlek(w18).door, doorTekst(w18), doorTekst(w18s)],
+      [{begin:400, eind:0}, ['Op de werktekening loopt deze lijn van 18 m 0,4 m door de wand aan de kant van de invoer: zo lang past ze daar niet. Controleer de lengte.'], ['Op de werktekening loopt deze lijn van 18 m 0,4 m door de wand aan het eind: zo lang past ze daar niet. Controleer de lengte.']]);
+    /* twee vrije kanten met de wand rechts het dichtst bij: in het midden past niet, dus tegen de wand rechts */
+    const p26 = m.lijnPlek(Object.assign(m.leegLijn(), {lengte:'26', werktekening:{lengteMm:15252, gespiegeld:false, kanten:{begin:{verder:7778}, eind:{verder:4870}}}}));
+    is('twee vrije kanten, de wand rechts 4,87 m en links 7,778 m verder, 26 m ingevuld: in het midden zou ze door de wand rechts lopen, dus ligt ze ertegen (links nog 1,9 m tot de wand), niet erdoor',
+      [p26.a, p26.kanten, p26.door], [-5878, {begin:{verder:1900}, eind:null}, {begin:0, eind:0}]);
+    /* de grens van 1 mm naar de korte kant */
+    const X = dx_var({halA:{x0:-5000, x1:14900}, verreWand:true});
+    const plekK = len => { const p = m.lijnPlek(Object.assign(JSON.parse(JSON.stringify(X.lijn(1))), {lengte:len})); return [p.a, p.kanten.begin, p.kanten.eind]; };
+    is('de grens van 1 mm naar de korte kant: 23,029 m ligt nog tegen de wand rechts (een muur), 23,028 m in het midden met aan beide kanten "wand +"',
+      [plekK('23,029'), plekK('23,028')], [[0, {verder:4870}, null], [-3888, {verder:982}, {verder:3890}]]);
+  }
+  /* het tekort gaat naar de andere kant, maar ook daar niet voorbij de rand */
+  const dx_tweeKap = dx_var({schuin:{links:800, rechts:400}, halA:{x1:14000}});
+  is('links en rechts een schuine wand die de opbouw (15,252 m) niet laat passen: wat rechts tekortkomt gaat naar links, maar niet voorbij de rand daar; de lijn is 14,9 m van rand tot rand',
+    [dx_tweeKap.lijn(1).lengte, Math.round(dx_tweeKap.T.lijnen[0].rij.begin), Math.round(dx_tweeKap.T.lijnen[0].rij.eind), dx_tweeKap.T.lijnen[0].rij.aanRand], ['14,9', -600, 14300, {links:'schuin', rechts:'schuin'}]);
+  /* een rechte binnenwand vóór een schuine rand, achter een rij met twee nummers */
+  const dx_soort = dx_var({schuin:{rechts:800}, l1:[700, 9500], wanden:[[14200, 5000, 14200, 7000]], nummers:[{x:7500, y:6400, t:'L5'}]});
+  is('een rechte wand in de as vóór de schuine rand: L5 eindigt tegen die wand ("tegen die wand", niet "niet loodrecht"); L1 eindigt waar L5 begint, en de wand verderop is die binnenwand achter L5 (8,336 m), niet de rand (9,636 m)',
+    [dx_soort.T.lijnen.find(l => l.labels.some(x => x.tekst === 'L5')).rij.aanRand.rechts, dx_soort.v.find(v => v.tekst.includes(', L5:')).tekst.includes('de lijn eindigt tegen die wand, 3,172 m voorbij de laatste module (verder mag ze niet)'), dx_soort.v.find(v => v.tekst.includes(', L5:')).tekst.includes('niet loodrecht'), dx_soort.T.lijnen.find(l => l.labels.some(x => x.tekst === 'L1')).kanten],
+    ['wand', true, false, {begin:null, eind:{verder:8336}}]);
+  is('het verslag van een lijn die tegen een rechte wand stopt: "laatste 3,2 m van de wand", niet "van de rand van de ruimte"',
+    [dx_lWand.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('L1: 14,46 m lang (eerste module 3,7 m van de wand (de wand van de lijn ernaast), laatste 3,2 m van de wand);')], [true]);
+  /* na een ingevulde lengte niet "zo lang als getekend" */
+  {
+    const wb = Object.assign(JSON.parse(JSON.stringify(dx_wandBij.lijn(1))), {lengte:'15'}), obWb2 = m.lijnOpbouw(wb);
+    const mz = Object.assign(JSON.parse(JSON.stringify(dx_mezz.lijn(3))), {lengte:'13,5'}), obMz2 = m.lijnOpbouw(mz);
+    is('de uitleg van de maten en de eerste regel van de lijnpagina zeggen "zo lang als getekend" / "zoals getekend" alleen als de lengte die van de tekening is',
+      [m.maatUitleg(obWandBij), m.maatUitleg(obWb2), m.maatUitleg(obMezz), m.maatUitleg(obMz2), m.beschikbaarTekst(obMezz), m.beschikbaarTekst(obMz2), m.beschikbaarTekst(obBasis)],
+      ['vanaf de wand aan de kant van de invoer (de lijn loopt niet tot die wand: ze is daar zo lang als getekend)', 'vanaf de wand aan de kant van de invoer (de lijn loopt niet tot die wand)',
+       'vanaf de muur aan het eind, want aan de kant van de invoer staat geen wand dichtbij (de lijn is daar zo lang als getekend)', 'vanaf de muur aan het eind, want aan de kant van de invoer staat geen wand dichtbij (de lijn loopt daar niet tot een wand)',
+       'in 10,056 m zoals getekend (aan de kant van de invoer niet tot de wand)', 'in 13,5 m (aan de kant van de invoer niet tot de wand)', 'tussen muren van 14,9 m']);
+    is('de eerste regel van de lijnpagina in het boek komt uit beschikbaarTekst', [llBron.includes("' BU, lijn van ' + mTekst(ob.lengteMm) + ' m ' + beschikbaarTekst(ob)")], [true]);
+  }
+  /* twee lijnen van het project van een andere lengte op één getekende lijn, niet gespiegeld: één schijf "1/2" */
+  {
+    const T = m.dxfOntleden(m.dxfLezen(maakProefDxf({verreWand:true, nummers:[{x:-2500, y:6600, t:'L9'}]})));
+    const P = {lijnen:[Object.assign(m.leegLijn(), {labels:[1], lengte:'14,992', patroon:'half'}), Object.assign(m.leegLijn(), {labels:[9], lengte:'15,4', patroon:'half'})], ruimtes:[], actief:null, werktekening:null};
+    m.werktekeningToepassen(P, T, 'x.dxf', {stil:true});
+    const nrs = m.overzichtPrimitieven(P.werktekening, P.lijnen, P.ruimtes).items.filter(i => i.soort === 'nummer' && Math.abs(i.y - 6000) < 1).map(i => i.tekst);
+    is('twee lijnen van het project op één getekende lijn, allebei met de invoer links (14,992 en 15,4 m): hun nummers zouden elkaar bedekken, dus één schijf "1/2"', nrs, ['1/2']);
+  }
+  /* een lijn ×2 uit de lijst op twee getekende lijnen met een vrije kant aan een andere kant: gesplitst */
+  {
+    const X = dx_var({tweeLabels:true});
+    const P = X.P, l4 = P.lijnen.find(l => (l.labels || []).includes(4)), l5 = P.lijnen.find(l => (l.labels || []).includes(5));
+    Object.assign(l4, {labels:[4, 5], aantal:2, werktekening:null});
+    P.lijnen = P.lijnen.filter(l => l !== l5);
+    const v = m.werktekeningToepassen(P, X.T, 'x.dxf', {});
+    const na = P.lijnen.filter(l => (l.labels || []).some(x => x === 4 || x === 5));
+    is('een lijn ×2 (L4 en L5 uit de lijst) waarvan de getekende lijnen hun vrije kant aan een andere kant hebben (L4 aan het eind, L5 aan het begin): gesplitst, elk met haar eigen kanten',
+      [na.map(l => [l.labels, l.aantal, l.werktekening.kanten]), v.some(x => x.tekst.includes('op de tekening verschillen L4, L5 van elkaar; de lijn is gesplitst in 2 lijnen'))],
+      [[[[4], 1, {begin:null, eind:{verder:7378}}], [[5], 1, {begin:{verder:7622}, eind:null}]], true]);
   }
   const dx_lang = dx_var({lang:true});
   is('15 modules om en om in 44,7 m met plug & play: teveel, 27 BU (14 modules), en het advies is langer (nameten), niet korter', [dx_lang.lijn(1).lengte, m.lijnOpbouw(dx_lang.lijn(1)).buTotaal, dx_lang.lijn(1).werktekening.verschillen, dx_lang.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('passen er 27 BU (14 modules), ook zonder marge niet 29. De lijn staat op 27 BU — kies zelfbouw (geen koppen) of maak de lijn langer (meet de maat muur tot muur na) als het er 29 moeten zijn'), dx_lang.v.find(v => v.tekst.startsWith('Lijn 1')).tekst.includes('korter')], ['44,7', 27, ['tekening 15 armaturen, lijn 14'], true, false]);

@@ -326,8 +326,10 @@ line tight or costs it a module; only the free side moves (`r.nodig`, and the re
 "daar is 0,584 m genomen, wat de getekende opbouw met 0,25 m aan beide kanten nodig
 heeft"). **A free side never crosses the edge of the row's own room or a wall in its axis**
 (`r.rand`: where the row's axis leaves the room contour, also at a slanted wall; `randK`
-takes the nearer of that and the nearest perpendicular wall `r.wand0`, so an inner wall
-before the contour counts — kept as `r.randAs`): the mirror and the minimum stop there
+takes the nearer of that and the nearest perpendicular wall of the room in the axis
+`r.wandAs` — like `r.wand0`, but also past the split of a row with two numbers, so the side
+at the split finds the wall behind the next part — so an inner wall before the contour
+counts; kept as `r.randAs`): the mirror and the minimum stop there
 (`r.aanRand`: `'schuin'` when the contour runs along the axis there, `'wand'` when it is
 square to it), and what the opbouw then lacks goes to the other side if that one is free,
 up to its own edge; is there still too little, the opbouw gets tight and `lijnMeldingen()`
@@ -370,8 +372,10 @@ gemeten vanaf de muur aan het eind, want aan de kant van de invoer staat geen wa
 profile table measures the same way (`profielMaat()`: from the wall at the end it gives
 the end of each profile, the side nearest that wall), and the first line of the page says
 "lijn van 9,668 m in 13,308 m zoals getekend (aan de kant van de invoer niet tot de wand)"
-(`kantenTekst()`; "geen wand" where there is none; "zoals getekend" only while the length
-is the drawing's) instead of "tussen muren van". The report's tip for a far wall reads
+(`beschikbaarTekst()`, `kantenTekst()`; "geen wand" where there is none) instead of
+"tussen muren van". "Zoals getekend" and "zo lang als getekend" appear only while the length
+is the drawing's (`ob.getekend`); after a typed length the explanation reads "(de lijn loopt
+niet tot die wand)" or "(de lijn loopt daar niet tot een wand)". The report's tip for a far wall reads
 "loopt hij toch tot die wand, vul dan 71,991 m in en kijk de opbouw na": typing it in
 makes a fixed pattern fill the line and leaves a free one at its BU, and with both walls
 far the second message also gives the length wall to wall. For a vertical
@@ -398,7 +402,10 @@ profile with the heads), not the room from wall to wall; the number sits at its 
 The available length lies where `lijnPlek()` puts it (above), the same place the line
 page measures from, so a line that has to reach the far wall grows towards it and never
 through the wall that is there. Two lines of the project on one drawn line each get their
-number at their own piece. On a PDF without
+number at their own piece; numbers on the same side that would cover each other become one
+disc "1/2" again, at the outer one. A line ×2 from the list whose drawn lines have their
+free side on different sides is split (`werktekeningKoppelen` compares the sides too, 250
+mm tolerance on the distance), so each gets its own. On a PDF without
 measurements the opbouw is spread over the drawn line, as before. Until 16 December 2026
 the DXF went the PDF way too, so a line of three modules (9,7 m) in a 72 m available
 length had its three modules spread over the whole 72 m.
@@ -1200,6 +1207,31 @@ slanted, never slanted, no cut-off to the right or to the left, the old sides, t
 message, always a wall on screen, ticks without the wall, no through-wall warning, "muur
 tot muur" at a neighbour, the first line's words, the square case with a tip, the length
 sentence without `randAs`, no tolerance at the edge): **1110 controles**.
+
+**The third review (16 December 2026)** found what the second change had opened up. A
+typed length kept the free sides, but the explanation under the drawing still said "ze is
+daar zo lang als getekend" (L9 with 32 m), while the first line of the same page had
+already dropped "zoals getekend". The side at the split of a row with two numbers took its
+wall further on from the room contour and skipped a wall behind the next part (16,378 m
+instead of 7,378 m; with a typed length the overview then ran 3,65 m through that wall
+without a warning). Two lines of the project of different lengths on one drawn line got
+two number discs 0,2 m apart, the second covering the first, where before there was one
+"1/2". And a line ×2 from the list on two drawn lines kept the sides of the first. Now the
+texts know whether the length is the drawing's (`ob.getekend`, `beschikbaarTekst()`), the
+wall in the axis is found past the split (`r.wandAs`), numbers that would overlap merge, and
+lines whose sides differ are split. The review also showed rules without a failing proof
+(the through-wall warning on the invoer side, which is the side of the user's L6–L9, and
+mirrored; two free sides with the nearer wall at the end; the 1 mm limit towards the short
+side; the second cap after the shortfall moved; a square inner wall in front of a slanted
+edge; the report's "van de wand"; the first line with a typed length). Not changed: a loose
+slanted wall segment inside a room is still not seen as a wall in the axis (pre-existing,
+and in none of the real drawings). Measured: lengths, BU, sides and line-page heads of all
+ten real drawings unchanged. Ten proofs added; thirty-nine sabotages, one at a time, all red
+(the 27 before and 12 new ones: no through-wall warning at the invoer side, no clamp to the
+end wall, the warning not mirrored, the 1 mm limit as 0, no second cap, the square inner
+wall as slanted, "van de rand" always, "zo lang als getekend" and "zoals getekend" always,
+numbers never merged, sides not compared, the wall in the axis cut at the split): **1120
+controles**.
 
 ### December 2026 — the projectenboek and the side panel
 
