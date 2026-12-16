@@ -228,8 +228,15 @@ the header row found on "Artikelnummer", the index, article, name, maker and cou
 columns by name), `DLX_TXT` the labels L1…L8, `DLX_DESC` the names, `DLX_CONT` the
 walls, `DLX_CALC` the calculation planes and `DLX_AUX` the range circles of the
 sensors. A fixture is a **module** when its article parses as one (`moduleVelden()`),
-is a module in the article list, or — without a usable article — is about 1528 mm long;
-anything else is **nood** (the Maximus, 1027791, 320 × 170 mm) — unless the article
+is a module in the article list, or — without a usable article — is about 1528 mm long
+and, when the table has a row for it, is called a module there (`DXF_MODULE_NAAM`:
+"module", "PRX", "lichtlijn", "line"; a 1,5 m Hermes waterproof fixture with an unknown
+code is not a module); a non-module is **nood** only when it is the Maximus
+(`DXF_NOOD_NAAM` "maximus" or article 1027791 in its table row, or — without a table —
+about 320 mm long); anything else — a Hermes, a PICTO exit sign — is **overig**: not
+placed, counted per name in `dxf.overig` and reported as "4 armaturen in de tekening
+horen niet bij de lichtlijn (geen module, Maximus of sensor) en tellen niet mee: … ×2.
+Horen ze bij het project, zet ze dan bij Armaturen in stap 3." — unless the article
 list calls it a sensor (`DXF_SENSOR_NAAM`: "sensor", "melder", "detector", "BEG",
 "PIR", "aanwezigheid", "beweging" in the name or the article): since 16 December 2026
 the lichtadviseur places the BEG in DIALux as a fixture of its own ("BEG sensor",
@@ -246,7 +253,11 @@ the closed figures on the fixture layers that, in mm, cm or m, are a module (152
 2039 mm) or a Maximus (320 mm); the unit with the most hits wins, and without fixtures
 the smallest unit in which the drawing's extent reaches 2 m — and multiplies every
 coordinate, text height and radius so the rest of the reader works in mm; the report
-then says "(DXF, AutoCAD 2018, maten in m, omgerekend naar mm)". Modules with the same
+then says "(DXF, AutoCAD 2018, maten in m, omgerekend naar mm)". **More than one
+building**: DIALux then puts the building in every layer name (`DLX_BLD1_LUM 1`,
+`DLX_BLD1_CONT`, …); `dxfGebouwen()` strips that prefix before anything else looks at
+the layers and keeps the numbers in `d.gebouwen` (two buildings in one file get a
+let-op "samen gelezen"). Modules with the same
 height form a row (`DXF_RIJ`, 300 mm; vertical rows the same way with u along the line
 and v across it); a Maximus or a circle goes to the row it lies beside
 (`DXF_SENSOR_NAAST`, 2,5 m, on the circle's centre: the user, 10-12-2026, "in elk
@@ -716,6 +727,25 @@ proofs, each made red once (the classification forced to false, the old inner-li
 filter, the "Geen sensoren" note without the second condition, the scale forced to 1,
 the extent rule removed): **972 controles**. The earlier customer drawing (mm, circles
 on DLX_AUX) reads as before: 179 modules, 20 Maximus, 16 sensors.
+
+**The third drawing, the same afternoon** (`lichtlijnen_test5.dxf`, "Deze herkent hij
+weer niet"): a smaller project, "Gebouw 2" in the table title, and every layer named
+`DLX_BLD1_…` — DIALux puts the building in the layer names once a project has more
+than one building, and the reader matched the bare names: 0 lines again. Its fixture
+table also held four kinds: the module, a Hermes waterproof fixture (1000480, 1,5 m,
+two of them in the axis of line 1 but in the Technische ruimte), the Maximus and a
+PICTO exit sign (1005102). With the prefix stripped the reader found 2 lines but **14
+modules** (the Hermes is 1,5 m and its code unknown, so the length rule made it a
+module) and would have made the PICTO a nood plate. Done: `dxfGebouwen()`, the
+module-name condition on the length rule, and the class **overig** for a non-module
+that is not the Maximus and not a sensor. Measured: 2 lines, 12 modules, 4 Maximus,
+"4 armaturen … tellen niet mee: LED Waterproof Hermes … ×2, PICTO … ×2"; line 1
+24,758 m wall to wall with 6 modules drawn where 8 fit (the Werkplaats is L-shaped:
+the drawn modules stop where the Technische ruimte begins, the Hermes continue the
+axis there), line 2 19,241 m; in the browser 0,24 s, PDF 2,18 MB, no errors. Variants
+`{gebouw:2}` (every `DLX_` becomes `DLX_BLD2_`) and `{overig}` (a Hermes behind
+module 5 of L1 and a PICTO in its first gap, both with table rows), three rules each
+red once: **974 controles**. The other three drawings unchanged.
 
 ### December 2026 — the projectenboek and the side panel
 
