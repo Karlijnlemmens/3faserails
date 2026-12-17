@@ -456,14 +456,32 @@ const DRIVERS = {
 /* Kortsluitvast: het kennisblad "LED Lichtlijnsysteem Kortsluitvast Info" van
    Distrilight (docs/bronnen/lichtlijn/kortsluitvast.jpg, "Draagrail lengte in relatie met
    automaat", draaddikte 2,5): hoogstens zoveel mm draagrail op één automaat. De
-   handleiding noemt geen lengtes. De B10 en de C10 staan niet op het kennisblad (de tool
-   zegt daar niets over), de B25 en de C25 niet in de tabel van de handleiding. Het geldt
+   handleiding noemt geen lengtes. De B10 en de C10 staan niet op het kennisblad (zie
+   hieronder), de B25 en de C25 niet in de tabel van de handleiding. Het geldt
    per voedingsgroep: over de fasen verdelen maakt de rail per automaat niet korter (elke
    fase loopt de hele rail door), een middenvoeding of een doorvoerstuk wel. Boven de
    kortste lengte (45 m) zegt de tool het erbij; tot 17-12-2026 per lijn, zonder te kijken
-   naar doorgeluste lijnen en tussenstukken. */
+   naar doorgeluste lijnen en tussenstukken. De lengte is draagprofiel: het kennisblad
+   telt BU (62 BU = 94,74 m), zonder de koppen en de tussenstukken (lijnDelen).
+   De B10 en de C10 leidt de tool af met de regel waarmee het kennisblad zelf gemaakt is
+   (tweede review 17-12-2026; daarvoor zei de tool er niets over en raadde ze een C10 aan
+   op een rail waar de B16 al afviel): een automaat is kortsluitvast op de langste rail
+   van het kennisblad waar de kortsluitstroom aan het eind (KORTSLUITSTROOM, de laatste
+   kolom) minstens zijn aanspreekstroom is (de tabel "Icm bij type automaten": type B
+   5 × In, type C 10 × In). Die regel geeft voor de vier regels van het kennisblad hun
+   eigen lengte terug (controleer-logica), en voor een B10 (50 A) en een C10 (100 A)
+   94,74 m: de langste rail die het kennisblad noemt (120 A). Langer gaat het kennisblad
+   niet, dus daar is geen automaat kortsluitvast. */
 const KORTSLUITVAST = {B16:94740, C16:68760, B25:90000, C25:45000};
+const KORTSLUITSTROOM = {B16:120, C16:162, B25:125, C25:250};
+const ICM_PER_IN = {B:5, C:10};
 const KORTSLUITVAST_VANAF = 45000;
+function aanspreekstroom(A){ return ICM_PER_IN[A.charAt(0)] * Number(A.slice(1)); }
+function kortsluitvastAfgeleid(A){
+  const icm = aanspreekstroom(A);
+  return Math.max(0, ...Object.keys(KORTSLUITVAST).filter(R => KORTSLUITSTROOM[R] >= icm).map(R => KORTSLUITVAST[R]));
+}
+function kortsluitvastTot(A){ return KORTSLUITVAST[A] != null ? KORTSLUITVAST[A] : kortsluitvastAfgeleid(A); }
 
 const PATRONEN = [
   {id:'vol',   naam:'Vol — elke positie een armatuur',            blind:0},
@@ -1035,17 +1053,21 @@ function driverVan(code){
    doorvoerstuk ("Stroomonderbreker / Groep 1", "Power / Groep 2", stap 8C) en aan beide
    kanten van een middenvoeding ("Power / Groep 1", "Power / Groep 2", stap 8D) een
    eigen groep. Per deel waar het begint en eindigt (invoer, midden, doorvoer, eind) en
-   het aantal drivers: de modules, met en zonder nood; en mm, de lengte van de rail van
-   dat deel (voor KORTSLUITVAST), met de grens in het midden van het tussenstuk. */
+   het aantal drivers: de modules, met en zonder nood; en mm, het draagprofiel van dat
+   deel (voor KORTSLUITVAST): zijn BU maal 1528 mm, zoals het kennisblad telt (62 BU =
+   94,74 m), zonder de koppen en de tussenstukken. Tot de tweede review van 17-12-2026
+   telde de tool de koppen en een half tussenstuk mee, en viel een lijn van precies 62 BU
+   plug & play (95,236 m) buiten het kennisblad dat hem zelf noemt. */
 function lijnDelen(ob){
   const delen = [];
-  let van = 'invoer', n = 0, vanMm = 0;
+  let van = 'invoer', n = 0, bu = 0;
   ob.posities.forEach(p => {
     if(p.soort === 'module') n++;
+    bu += p.bu;
     const t = ob.tussen.find(t => t.i === p.i);
-    if(t){ const totMm = t.van + DOORVOER / 2; delen.push({van, tot:t.soort, n, mm:totMm - vanMm}); van = t.soort; n = 0; vanMm = totMm; }
+    if(t){ delen.push({van, tot:t.soort, n, mm:bu * UNIT}); van = t.soort; n = 0; bu = 0; }
   });
-  delen.push({van, tot:'eind', n, mm:ob.lengteMm - vanMm});
+  delen.push({van, tot:'eind', n, mm:bu * UNIT});
   return delen;
 }
 const DEEL_PLEK = {invoer:'de invoer', eind:'het eind', midden:'de middenvoeding', doorvoer:'het doorvoerstuk'};
@@ -1085,6 +1107,16 @@ function voedingVan(lijn, lijnen, ruimtes){
   const i = g ? g.leden.findIndex(isBegin) : -1;
   return i > 0 ? g.leden[i - 1].lijn : null;
 }
+/* Of de feed-out kabel van een doorgeluste lijn uit een End-Box komt, zoals de
+   handleiding hem geeft (blz. 2, eind optie 3: "End-Box + Kabel"): de lijn ervoor in de
+   voedingsgroep is plug & play, en bij een lijn ×n ook deze (de kopie ervoor). De let-op
+   van lijnMeldingen en de tekst op de lijnpagina vragen het allebei hier. */
+function uitEndBox(lijn, lijnen, ruimtes){
+  if(!lijn.doorlussen) return false;
+  const vorige = voedingVan(lijn, lijnen, ruimtes);
+  const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
+  return !!vorige && !!aansluiting(vorige.aansluiting).kop && (keer < 2 || !!aansluiting(lijn.aansluiting).kop);
+}
 /* Het advies voor één groep, of null als hij op elke automaat uit de tabel past (dan is
    er niets te kiezen: "als het nodig is", de gebruiker). Per automaat hoeveel groepen er
    nodig zijn (ceil(drivers / max)); past hij op geen enkele, dan een let-op, anders info.
@@ -1093,14 +1125,16 @@ function voedingVan(lijn, lijnen, ruimtes){
    Een automaat waarop de rail van de groep niet kortsluitvast is (KORTSLUITVAST, het
    kennisblad) valt af, ook verdeeld over de fasen: hij staat in kortTe en niet in past
    of nodig (review 17-12-2026: de tool raadde een C16 aan voor 74,9 m rail, terwijl de
-   melding eronder zei dat een C16 hoogstens 68,76 m houdt). */
+   melding eronder zei dat een C16 hoogstens 68,76 m houdt). De B10 en de C10 met hun
+   afgeleide lengte (kortsluitvastTot); houdt geen enkele automaat de rail, dan zijn past
+   en nodig leeg. */
 function automaatAdvies(g){
   const soorten = Object.keys(DRIVERS).filter(s => g.drivers[s] > 0);
   const n = soorten.reduce((t, s) => t + g.drivers[s], 0);
   if(!n) return null;
   const max = A => Math.min.apply(null, soorten.map(s => DRIVERS[s].max[A]));
   if(n <= max('B10')) return null;
-  const kortTe = AUTOMATEN.filter(A => KORTSLUITVAST[A] != null && (g.railMm || 0) > KORTSLUITVAST[A]);
+  const kortTe = AUTOMATEN.filter(A => (g.railMm || 0) > kortsluitvastTot(A));
   const bruikbaar = AUTOMATEN.filter(A => !kortTe.includes(A));
   const past = bruikbaar.filter(A => n <= max(A)), nodig = {};
   bruikbaar.forEach(A => { nodig[A] = Math.ceil(n / max(A)); });
@@ -1149,30 +1183,37 @@ function automaatMeldingen(lijn, lijnen, ruimtes){
         const aanloop = lijstTekst(a.soorten.map(s => (a.soorten.length > 1 ? DRIVERS[s].naam + ': ' : '') + String(DRIVERS[s].piek).replace('.', ',') + ' A gedurende ' + DRIVERS[s].duur + ' µs'));
         const per = lijstTekst(AUTOMATEN.map((A, i) => a.max[i] + ' op een ' + A));
         const meer = lijstTekst(AUTOMATEN.filter(A => a.nodig[A] > 1).map((A, i) => 'met een ' + A + (i ? ' ' : ' zijn het ' + (a.past.length ? '' : 'minstens ')) + a.nodig[A] + (i ? '' : ' groepen')));
-        /* wat het kennisblad uitsluit: die automaat valt af, ook over de fasen */
-        const af = a.kortTe.length ? 'Een ' + lijstTekst(a.kortTe, 'en een') + (a.kortTe.length > 1 ? ' vallen' : ' valt') + ' af: ' + rail + ' is daarop niet kortsluitvast (hoogstens ' + lijstTekst(a.kortTe.map(A => mTekst(KORTSLUITVAST[A]) + ' m')) + ', kennisblad Distrilight), ook niet verdeeld over de fasen. ' : '';
+        /* wat het kennisblad uitsluit: die automaat valt af, ook over de fasen; vallen
+           ze allemaal af, dan eerst de rail korter maken (tweede review 17-12-2026) */
+        const af = a.kortTe.length ? 'Een ' + lijstTekst(a.kortTe, 'en een') + (a.kortTe.length > 1 ? ' vallen' : ' valt') + ' af: ' + rail + ' is daarop niet kortsluitvast (hoogstens ' + lijstTekst(a.kortTe.map(A => mTekst(kortsluitvastTot(A)) + ' m' + (KORTSLUITVAST[A] == null ? ' (afgeleid)' : ''))) + ', kennisblad Distrilight), ook niet verdeeld over de fasen. ' : '';
+        const geen = !Object.keys(a.nodig).length;
         tekst = 'Automaat: ' + a.n + ' drivers ' + soortTekst + ' ' + waar + '. Volgens de handleiding hoogstens ' + per
-          + (a.soorten.length > 1 ? ', de strengste van de drivers in deze groep' : '') + ' (aanloopstroom per driver ' + aanloop + '). ' + af
+          + (a.soorten.length > 1 ? ', de strengste van de drivers in deze groep' : '') + ' (aanloopstroom per driver ' + aanloop + '). '
+          + (geen ? 'Op ' + rail + ' is geen automaat uit de tabel kortsluitvast (het kennisblad gaat tot ' + mTekst(Math.max(...AUTOMATEN.map(kortsluitvastTot))) + ' m, zie Kortsluitvast), ook niet verdeeld over de fasen: voed eerst een deel apart met een middenvoeding of een doorvoerstuk; elk deel is dan een eigen groep.'
+          : af
           + (a.past.length ? 'Op één automaat: een ' + lijstTekst(a.past, 'of') + '; ' : 'Op één automaat uit de tabel past dit niet: ') + meer
           /* een voeding heeft drie fasen (de fasekeuze L1/L2/L3 op elke module, stap 6):
              vraagt zelfs de ruimste automaat die overblijft meer dan drie groepen, dan is
              verdelen over de fasen niet genoeg */
           + (Math.min(...Object.values(a.nodig)) > 3
             ? ' — dat zijn meer groepen dan de drie fasen van één voeding: voed een deel apart met een middenvoeding of een doorvoerstuk, en verdeel per deel de modules over de fasen (de fasekeuze L1, L2 of L3 op elke module, stap 6 van de handleiding), elk met een eigen automaat.'
-            : ' — verdeel de modules dan over de fasen (de fasekeuze L1, L2 of L3 op elke module, stap 6 van de handleiding), elk met een eigen automaat, of voed een deel apart met een middenvoeding of een doorvoerstuk.');
+            : ' — verdeel de modules dan over de fasen (de fasekeuze L1, L2 of L3 op elke module, stap 6 van de handleiding), elk met een eigen automaat, of voed een deel apart met een middenvoeding of een doorvoerstuk.'));
       }
       meld(a ? a.soort : 'letop', tekst);
     }
-    /* kortsluitvast: de rail van deze voeding tegen de lengtes van het kennisblad; houdt
-       geen van de twee automaten uit de handleiding die er staan het, dan een let-op */
+    /* kortsluitvast: de rail van deze voeding tegen de lengtes van het kennisblad, de
+       B10 en de C10 met hun afgeleide lengte (kortsluitvastTot); houdt geen automaat uit
+       de handleiding het, dan een let-op */
     if(railLang){
-      const bekend = AUTOMATEN.filter(A => KORTSLUITVAST[A] != null);
-      const te = bekend.filter(A => g.railMm > KORTSLUITVAST[A]), ok = bekend.filter(A => !te.includes(A));
+      const te = AUTOMATEN.filter(A => g.railMm > kortsluitvastTot(A)), ok = AUTOMATEN.filter(A => !te.includes(A));
+      const afg = AUTOMATEN.filter(A => KORTSLUITVAST[A] == null), afgM = [...new Set(afg.map(A => mTekst(kortsluitvastTot(A))))];
       meld(ok.length ? 'info' : 'letop', 'Kortsluitvast (kennisblad Distrilight, niet in de handleiding): ' + rail + ' ' + waar + '; het kennisblad geeft hoogstens '
-        + lijstTekst(Object.keys(KORTSLUITVAST).map(A => mTekst(KORTSLUITVAST[A]) + ' m op een ' + A)) + ' (de B10 en de C10 staan er niet op). '
-        + (!te.length ? 'Een ' + lijstTekst(ok, 'en een') + ' houden dit.'
-          : ok.length ? 'Op een ' + lijstTekst(te, 'of een') + ' is dit niet kortsluitvast, op een ' + lijstTekst(ok, 'of een') + ' wel.'
-          : 'Op een ' + lijstTekst(te, 'en een') + ' is dit niet kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.'));
+        + lijstTekst(Object.keys(KORTSLUITVAST).map(A => mTekst(KORTSLUITVAST[A]) + ' m op een ' + A)) + ', en niets langer. '
+        + (afg.length ? 'Een ' + lijstTekst(afg, 'en een') + (afg.length > 1 ? ' staan' : ' staat') + ' er niet op; met de regel van het kennisblad (de kortsluitstroom aan het eind van de rail minstens de aanspreekstroom: ' + lijstTekst(Object.keys(ICM_PER_IN).map(t => ICM_PER_IN[t] + ' × In bij type ' + t)) + ') '
+          + (afgM.length === 1 ? (afg.length > 1 ? 'houden die ' : 'houdt die ') + afgM[0] + ' m' : lijstTekst(afg.map(A => 'een ' + A + ' ' + mTekst(kortsluitvastTot(A)) + ' m'))) + ' (afgeleid). ' : '')
+        + (!te.length ? 'Elke automaat uit de handleiding houdt dit (' + lijstTekst(AUTOMATEN) + ').'
+          : ok.length ? 'Op een ' + lijstTekst(te, 'of een') + ' is dit niet kortsluitvast, op een ' + lijstTekst(ok, 'of') + ' wel.'
+          : 'Op geen automaat uit de handleiding is dit kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.'));
     }
   });
   return uit;
@@ -1288,13 +1329,15 @@ function lijnMeldingen(lijn, ob, lijnen, ruimtes, opties){
     /* doorgelust: de feed-out kabel komt volgens de handleiding uit de End-Box van de
        lijn ervoor (blz. 2, eind optie 3: "End-Box + Kabel"). Eindigt die op een eindkap
        (zelfbouw; bij een lijn ×n die zelfbouw is ook de kopie ervoor), of is er geen lijn
-       ervoor, dan klopt dat niet (review 17-12-2026) */
-    if(lijn.doorlussen){
+       ervoor, dan klopt dat niet (review 17-12-2026). Niet als de lijn zelf een fout heeft:
+       dan telt hij niet mee en zit hij in geen voedingsgroep, en de let-op gaf de lijn
+       ervoor de schuld (tweede review 17-12-2026) */
+    if(lijn.doorlussen && !uit.some(x => x.soort === 'fout')){
       const vorige = voedingVan(lijn, proj.lijnen, proj.ruimtes);
       const nr = vorige && lijnNummers(proj.lijnen, proj.ruimtes)[vorige.id];
       const vorigeNaam = vorige ? ((vorige.naam || '').trim() || (nr ? 'lijn ' + nr.tot : 'de lijn ervoor')) : '';
       if(!vorige) uit.push({soort:'letop', lijnpagina:true, tekst:'Doorgelust vanuit de vorige lijn, maar er is geen lijn ervoor die meetelt (dit is de eerste in de nummering, of de lijn ervoor telt niet mee): de feed-out kabel 1006390 heeft hier geen End-Box om uit te komen. Vink doorlussen uit of controleer de volgorde.'});
-      else if(!aansluiting(vorige.aansluiting).kop || (keer > 1 && !aansluiting(lijn.aansluiting).kop))
+      else if(!uitEndBox(lijn, proj.lijnen, proj.ruimtes))
         uit.push({soort:'letop', lijnpagina:true, tekst:'Doorgelust vanuit ' + (aansluiting(vorige.aansluiting).kop ? 'de kopie ervoor' : vorigeNaam) + ': die eindigt op een eindkap (zelfbouw), maar de handleiding geeft de feed-out kabel 1006390 alleen uit een End-Box (blz. 2, eind optie 3: End-Box + Kabel). Zet die lijn op plug & play of controleer de aansluiting.'});
     }
     /* de drivers per automaat (de handleiding) en de rail per automaat (het kennisblad
@@ -1557,9 +1600,12 @@ function materialenUitRijen(rijen){
     alle.forEach(c => { const a = art[c] || 0, b = regel.tel[c] || 0; if(a !== b) regel.verschillen.push(c + ': lijst ' + b + ', tool ' + a); });
     /* een lijst uit het werkboek telt lengte/2 + 1 montagepunten, de tool sinds
        17-12-2026 de handleiding: dat verschil krijgt zijn reden erbij - alleen als het
-       aantal punten verschilt (het meeste van een artikel dat per punt telt: de set, de
-       beugel of de haak), niet als alleen het artikel anders is (review 17-12-2026) */
-    const lijstPunten = Math.max(0, ...[...PER_PUNT].map(c => regel.tel[c] || 0));
+       aantal punten verschilt, niet als alleen het artikel anders is (review 17-12-2026).
+       De punten van de lijst: de sets bij elkaar (op elk punt één van de vier), de
+       haken bij elkaar (Ø 3,0 of Ø 4,0) of de beugel, het meeste van de drie (tweede
+       review 17-12-2026: 9 kettingsets en 9 staalkabelsets zijn 18 punten, niet 9) */
+    const som = codes => codes.reduce((t, c) => t + (regel.tel[c] || 0), 0);
+    const lijstPunten = Math.max(som(MONTAGES.map(x => x.set)), regel.tel[VERSTELBAAR] || 0, som(DAMWANDHAKEN.map(d => d.code)));
     if(lijstPunten && lijstPunten !== ob.montagepunten && regel.verschillen.some(v => PER_PUNT.has(v.split(':')[0]))) regel.verschillen.push('de tool telt ' + ob.montagepunten + ' montagepunten volgens de handleiding (minstens één per ' + mTekst(MONTAGE_TUSSEN_MAX) + ' m, de eerste ' + MONTAGE_KOP_MIN + '–' + MONTAGE_KOP_MAX + ' mm van de kop' + (ob.montageNood ? ', plus één per module met noodpakket' : '') + ')');
   });
   /* codes die de tool niet kent */
@@ -4408,10 +4454,8 @@ async function buildPdf(){
       /* zelfbouw sluit af met een eindkap: dan moet de eindconnector eruit (stap 9B) */
       /* doorgelust: de End-Box alleen noemen als de lijn ervoor er een heeft (anders
          staat de let-op van lijnMeldingen hierboven) */
-      const vorige = lijn.doorlussen ? voedingVan(lijn, P.lijnen, P.ruimtes) : null;
-      const uitEndBox = vorige && aansluiting(vorige.aansluiting).kop && (keer < 2 || aansluiting(lijn.aansluiting).kop);
       para('Aansluiting: ' + kleineletter(aansluiting(lijn.aansluiting).naam) + (lijn.aansluiting === 'zelfbouw' ? ' (bij de eindkap aan het eind de eindconnector verwijderen, stap 9B van de handleiding)' : '')
-        + (lijn.doorlussen ? (uitEndBox ? '. Gevoed vanuit de vorige lijn: de feed-out kabel 1006390 komt uit de End-Box aan het eind van die lijn (handleiding blz. 2, eind optie 3: End-Box + Kabel)' : '. Gevoed vanuit de vorige lijn met de feed-out kabel 1006390 (zie de let-op hierboven)') : '') + '. De maten onder de tekening zijn gemeten ' + maatUitleg(ob) + ': het begin van de lijn, het begin van elke positie met een nummer, de tussenstukken en het einde; de profielen liggen in de getekende volgorde.', 8, C.grey);
+        + (lijn.doorlussen ? (uitEndBox(lijn, P.lijnen, P.ruimtes) ? '. Gevoed vanuit de vorige lijn: de feed-out kabel 1006390 komt uit de End-Box aan het eind van die lijn (handleiding blz. 2, eind optie 3: End-Box + Kabel)' : '. Gevoed vanuit de vorige lijn met de feed-out kabel 1006390 (zie de let-op hierboven)') : '') + '. De maten onder de tekening zijn gemeten ' + maatUitleg(ob) + ': het begin van de lijn, het begin van elke positie met een nummer, de tussenstukken en het einde; de profielen liggen in de getekende volgorde.', 8, C.grey);
 
       /* de legenda */
       const leg = [['module', 'Armatuur (LED-module)'], ['blind', 'Blindplaat'], ['nood', 'Nood: noodmodule of blindplaat + Maximus'], ['sensor', 'Blindplaat met sensor'], ['kop', hoofdletter(aansluiting(lijn.aansluiting).legenda)], ['profiel', 'Draagprofiel, lengte in mm'], ['mount', 'Montagepunt']]

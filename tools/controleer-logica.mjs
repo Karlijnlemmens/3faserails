@@ -3517,7 +3517,7 @@ function is(wat, gekregen, verwacht){
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnPlek', 'lijnKanten', 'maatVanMuur', 'profielMaat', 'maatUitleg', 'muurKop', 'kantenTekst', 'beschikbaarTekst', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'lijnTelt', 'mTekst', 'hoofdletter', 'kleineletter', 'KORTSLUITVAST', 'KORTSLUITVAST_VANAF', 'voedingVan', 'PER_PUNT', 'MONTAGE_KOP_MIN', 'MONTAGE_KOP_MAX', 'MONTAGE_TUSSEN_MAX', 'AUTOMATEN', 'DRIVERS', 'driverVan', 'lijnDelen', 'DEEL_PLEK', 'voedingsGroepen', 'automaatAdvies', 'lijstTekst', 'automaatMeldingen', 'tussenLegenda', 'montageTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'SVG_B', 'lijnSvg', 'metVersie',
+     'lijnMeldingen', 'lijnTelt', 'mTekst', 'hoofdletter', 'kleineletter', 'KORTSLUITVAST', 'KORTSLUITSTROOM', 'ICM_PER_IN', 'aanspreekstroom', 'kortsluitvastAfgeleid', 'kortsluitvastTot', 'KORTSLUITVAST_VANAF', 'voedingVan', 'uitEndBox', 'PER_PUNT', 'MONTAGE_KOP_MIN', 'MONTAGE_KOP_MAX', 'MONTAGE_TUSSEN_MAX', 'AUTOMATEN', 'DRIVERS', 'driverVan', 'lijnDelen', 'DEEL_PLEK', 'voedingsGroepen', 'automaatAdvies', 'lijstTekst', 'automaatMeldingen', 'tussenLegenda', 'montageTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'SVG_B', 'lijnSvg', 'metVersie',
      'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities',
      'KOLOM_LIJN', 'excelDatum', 'verdeel', 'materialenKolommen', 'lijnUitKolom', 'materialenUitRijen',
      'WT_MIN_LIJN', 'WT_LIJN_AFSTAND', 'WT_SYMBOOL_GAT', 'WT_SYMBOOL_LANG', 'WT_OP_LIJN', 'WT_LABEL_AFSTAND', 'WT_OVERIG_MAX', 'WT_LABEL',
@@ -3697,6 +3697,19 @@ function is(wat, gekregen, verwacht){
   is('doorgelust achter een lijn met End-Box: geen melding; zonder lijn ervoor, achter een zelfbouwlijn, of een zelfbouwlijn ×2 van kopie tot kopie: een let-op',
     [doorMeld(keten, keten[1]), doorMeld(keten, keten[2]), meld({lengte:'10', doorlussen:true}).filter(x => /oorgelust/.test(x)).map(x => x.slice(0, 50)), doorMeld(dzb, dzb[1]), doorMeld(zx, zx[1]), m.voedingVan(dzb[1], dzb, [{id:'r'}]) === dzb[0], m.voedingVan(dzb[0], dzb, [{id:'r'}])],
     [[], [], ['letop:Doorgelust vanuit de vorige lijn, maar er is'], ['letop+pdf:Doorgelust vanuit lijn 1: die eindigt op een eindkap (zelfbo'], ['letop+pdf:Doorgelust vanuit de kopie ervoor: die eindigt op een eindka'], true, null]);
+  /* een doorgeluste lijn met een eigen fout (een module die niet in de lijst staat) telt
+     niet mee en zit in geen voedingsgroep: dan alleen de fout, niet de let-op die de lijn
+     ervoor de schuld geeft (tweede review 17-12-2026) */
+  const dfo = [Object.assign(m.leegLijn(), ZONDER_MARGE, {id:'f1', ruimte:'r', lengte:'10'}), Object.assign(m.leegLijn(), ZONDER_MARGE, {id:'f2', ruimte:'r', lengte:'10', doorlussen:true})];
+  dfo[1].module = Object.assign({}, dfo[1].module, {code:'ONBEKEND-1'});
+  is('een doorgeluste lijn met een eigen fout: de fout, en geen let-op over de lijn ervoor',
+    [m.lijnMeldingen(dfo[1], null, dfo, [{id:'r', naam:'Hal'}]).map(x => x.soort).filter(x => x === 'fout').length, doorMeld(dfo, dfo[1])], [1, []]);
+  /* waar de feed-out uit komt (de lijnpagina en de let-op vragen het allebei aan uitEndBox) */
+  const zxEen = [zx[0], Object.assign({}, zx[1], {aantal:1})];
+  const dzAlleen = Object.assign({}, dzb[1], {id:'z3'});
+  is('uitEndBox: achter plug & play ja; achter zelfbouw, zonder lijn ervoor, niet doorgelust of een zelfbouwlijn ×2 nee; ×1 achter plug & play wel',
+    [m.uitEndBox(keten[1], keten, [{id:'r'}]), m.uitEndBox(keten[2], keten, [{id:'r'}]), m.uitEndBox(dzb[1], dzb, [{id:'r'}]), m.uitEndBox(dzAlleen, [dzAlleen], [{id:'r'}]), m.uitEndBox(keten[0], keten, [{id:'r'}]), m.uitEndBox(zx[1], zx, [{id:'r'}]), m.uitEndBox(zxEen[1], zxEen, [{id:'r'}])],
+    [true, true, false, false, false, false, true]);
   is('de BEG-melders staan vooraan in de sensorrij', m.SENSOREN.slice(0, 3).map(s => s.id), ['BM', 'BD', 'BS']);
 
   /* een blindplaat eruit of erbij (de gebruiker, 1-12-2026): de lijn wordt "zelf vormgeven"
@@ -3877,9 +3890,13 @@ function is(wat, gekregen, verwacht){
   is('2 groepen: de modules over de fasen verdelen, of een deel apart voeden', /met een B10 zijn het 2 groepen — verdeel de modules dan over de fasen \(de fasekeuze L1, L2 of L3 op elke module, stap 6 van de handleiding\), elk met een eigen automaat, of voed een deel apart/.test(autoMeld([volLijn(13)])[0].tekst), true);
   /* meer groepen dan drie fasen, zelfs op een C16: dan is verdelen over de fasen niet genoeg */
   const uoKet = [0, 1, 2, 3].map(i => met({id:'u' + i, ruimte:'r', margeNegeren:true, patroon:'vol', doorlussen:i > 0, lengte:m.mTekst(16 * 3056 + 500), module:uoM}));
-  /* (zo veel drivers op één C16 kan alleen op een rail die voor de C16 te lang is: de B16 en
-     de C16 vallen dan af op het kennisblad en de C10 blijft over) */
-  is('64 UO-drivers doorgelust over 197 m: B16 en C16 vallen af (kortsluitvast), op een C10 6 groepen, meer dan de drie fasen - eerst een deel apart voeden', autoMeld(uoKet).map(x => [x.soort, /Een B16 en een C16 vallen af: 197,584 m draagrail/.test(x.tekst), /met een C10 6\b/.test(x.tekst), /met een C16/.test(x.tekst), /meer groepen dan de drie fasen van één voeding: voed een deel apart/.test(x.tekst)]), [['letop', true, true, false, true]]);
+  /* (zo veel drivers op één voeding kan alleen op een rail die het kennisblad niet meer
+     kent: dan houdt geen automaat hem, ook de C10 niet - tweede review 17-12-2026, toen
+     raadde de tool daar nog een C10 aan) */
+  is('64 UO-drivers doorgelust over 195,6 m: geen automaat kortsluitvast, eerst een deel apart voeden, geen aantal groepen', autoMeld(uoKet).map(x => [x.soort, /Op 195,584 m draagrail is geen automaat uit de tabel kortsluitvast \(het kennisblad gaat tot 94,74 m, zie Kortsluitvast\), ook niet verdeeld over de fasen: voed eerst een deel apart met een middenvoeding of een doorvoerstuk; elk deel is dan een eigen groep\.$/.test(x.tekst), /met een (B|C)1/.test(x.tekst), /valt af|vallen af/.test(x.tekst)]), [['letop', true, false, false]]);
+  /* meer groepen dan drie fasen op een rail die het kennisblad wel kent: 62 × 60 W op
+     94,736 m - de C16 valt af, de B16 en de C10 worden elk 4 groepen */
+  is('62 drivers van 60 W op 62 BU: de C16 valt af, met een B16 of C10 4 groepen, meer dan de drie fasen', autoMeld([volLijn(62)]).map(x => [x.soort, /Een C16 valt af: 94,736 m draagrail is daarop niet kortsluitvast \(hoogstens 68,76 m, kennisblad Distrilight\)/.test(x.tekst), /past dit niet: met een B10 zijn het minstens 6 groepen, met een B16 4 en met een C10 4 — dat zijn meer groepen dan de drie fasen van één voeding: voed een deel apart/.test(x.tekst)]), [['letop', true, true]]);
   is('bij 2 tot 3 groepen niet die zin', /drie fasen van één voeding/.test(autoMeld([volLijn(33)])[0].tekst), false);
   const uoV = {module:uoM};
   is('UO 115 W: 7 op een B10 geen advies, 8 wel', [autoMeld([met({ruimte:'r', margeNegeren:true, patroon:'vol', lengte:m.mTekst(7 * 3056 + 500), module:uoM})]).length, autoMeld([met({ruimte:'r', margeNegeren:true, patroon:'vol', lengte:m.mTekst(8 * 3056 + 500), module:uoM})]).length], [0, 1]);
@@ -3897,8 +3914,8 @@ function is(wat, gekregen, verwacht){
   is('4 HO en 4 UO doorgelust: 8 drivers, de UO (7 op een B10) is de strengste', [m.voedingsGroepen(gem, [{id:'r'}]).map(g => g.drivers), autoMeld(gem).map(x => /8 drivers \(4 van 75 W \(HO\) en 4 van 115 W \(UO\)\).*hoogstens 7 op een B10, 12 op een B16, 12 op een C10 en 20 op een C16, de strengste/.test(x.tekst))], [[{'75':4, '115':4}], [true]]);
   /* het advies maakt een lijn nooit "fout" (dan telde hij niet meer mee): geen enkele
      automaat- of kortsluitvastmelding heeft soort fout, ook niet bij de uitersten */
-  const uitersten = [[volLijn(60)], uoKet, gem, [met({ruimte:'r', patroon:'half', aansluiting:'zelfbouw', lengte:'74,9', margeNegeren:true})], [volLijn(62)]];
-  is('het advies is nooit een fout: geen automaatmelding met soort fout, en de lijn telt mee', [uitersten.every(ls => ls.every(l => m.lijnMeldingen(l, null, ls, [{id:'r', naam:'Hal'}]).filter(x => x.automaat).every(x => x.soort !== 'fout'))), uitersten.map(ls => m.lijnMeldingen(ls[0], null, ls, [{id:'r', naam:'Hal'}]).filter(x => x.automaat).length > 0), m.lijnTelt(volLijn(60))], [true, [true, true, true, true, true], true]);
+  const uitersten = [[volLijn(60)], uoKet, gem, [met({ruimte:'r', patroon:'half', aansluiting:'zelfbouw', lengte:'74,9', margeNegeren:true})], [volLijn(62)], [volLijn(63)]];
+  is('het advies is nooit een fout: geen automaatmelding met soort fout, en de lijn telt mee', [uitersten.every(ls => ls.every(l => m.lijnMeldingen(l, null, ls, [{id:'r', naam:'Hal'}]).filter(x => x.automaat).every(x => x.soort !== 'fout'))), uitersten.map(ls => m.lijnMeldingen(ls[0], null, ls, [{id:'r', naam:'Hal'}]).filter(x => x.automaat).length > 0), m.lijnTelt(volLijn(63))], [true, [true, true, true, true, true, true], true]);
 
   /* de sensorlast in watt (het sensorblad aan/uit: "Per sensor maximaal 600Watt belasting
      ivm inschakelpiek", 60W: 10 stuks / 115W: 5 stuks); het DALI-blad noemt geen maximum */
@@ -3936,22 +3953,37 @@ function is(wat, gekregen, verwacht){
   /* kortsluitvast per voedingsgroep (review 17-12-2026): de rail van één voeding tegen het
      kennisblad, en het automaatadvies raadt geen automaat aan waarop die rail niet
      kortsluitvast is - verdeeld over de fasen ook niet, want elke fase loopt de hele rail */
-  const ksMeld = (lijnen, l) => m.lijnMeldingen(l || lijnen[0], null, lijnen, [{id:'r', naam:'Hal'}]).filter(x => /^Kortsluitvast/.test(x.tekst)).map(x => x.soort + ':' + x.tekst.replace(/^.*\(de B10 en de C10 staan er niet op\)\. /, ''));
+  const ksMeld = (lijnen, l) => m.lijnMeldingen(l || lijnen[0], null, lijnen, [{id:'r', naam:'Hal'}]).filter(x => /^Kortsluitvast/.test(x.tekst)).map(x => x.soort + ':' + x.tekst.replace(/^.*\(afgeleid\)\. /, ''));
+  /* de rail is draagprofiel, zoals het kennisblad telt (62 BU = 94,74 m): zonder de koppen
+     en de tussenstukken (tweede review 17-12-2026: toen telden die mee, en viel een lijn
+     van precies 62 BU plug & play buiten het kennisblad) */
   const mvDelen = m.lijnDelen(m.lijnOpbouw(mvl));
-  is('de delen van een lijn met een middenvoeding: de rail tot het midden van het tussenstuk, samen de hele lijn', [mvDelen.map(d => d.mm), mvDelen[0].mm + mvDelen[1].mm === m.lijnOpbouw(mvl).lengteMm], [[250 + 19 * 1528 + 270, 270 + 19 * 1528 + 250], true]);
-  is('het advies met de rail: 25 × 60 W op 74,872 m - de C16 valt af, op 60 m niet; boven 94,74 m ook de B16',
-    [m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:74872}), m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:60000}).past, m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:100000}).nodig],
-    [{soort:'letop', n:25, soorten:['60'], past:[], nodig:{B10:3, B16:2, C10:2}, kortTe:['C16'], max:[12, 19, 20, 32]}, ['C16'], {B10:3, C10:2}]);
+  is('de delen van een lijn met een middenvoeding: het draagprofiel van elk deel (19 BU), met de koppen en het tussenstuk de hele lijn', [mvDelen.map(d => d.mm), mvDelen[0].mm + mvDelen[1].mm + 2 * 250 + 540 === m.lijnOpbouw(mvl).lengteMm], [[19 * 1528, 19 * 1528], true]);
+  is('62 BU plug & play en zelfbouw: allebei 94,736 m draagrail', [volLijn(62), volLijn(62, {aansluiting:'zelfbouw', lengte:m.mTekst(62 * 1528)})].map(l => m.voedingsGroepen([l], [{id:'r'}])[0].railMm), [94736, 94736]);
+  /* de B10 en de C10: met de regel waarmee het kennisblad gemaakt is (de kortsluitstroom
+     aan het eind van de rail minstens de aanspreekstroom, 5 × In bij B, 10 × In bij C);
+     die regel geeft de vier regels van het kennisblad hun eigen lengte terug */
+  is('de regel van het kennisblad geeft zijn eigen vier lengtes terug, en de B10 en de C10 94,74 m',
+    [Object.keys(m.KORTSLUITVAST).map(A => m.kortsluitvastAfgeleid(A) === m.KORTSLUITVAST[A]), ['B10', 'B16', 'C10', 'C16'].map(m.aanspreekstroom), m.AUTOMATEN.map(m.kortsluitvastTot)],
+    [[true, true, true, true], [50, 80, 100, 160], [94740, 94740, 94740, 68760]]);
+  is('het advies met de rail: 25 × 60 W op 74,872 m - de C16 valt af, op 60 m niet; tot 94,74 m blijven de B10, B16 en C10, daarboven valt alles af',
+    [m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:74872}), m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:60000}).past, m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:94740}).kortTe, m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:94741})],
+    [{soort:'letop', n:25, soorten:['60'], past:[], nodig:{B10:3, B16:2, C10:2}, kortTe:['C16'], max:[12, 19, 20, 32]}, ['C16'], ['C16'], {soort:'letop', n:25, soorten:['60'], past:[], nodig:{}, kortTe:['B10', 'B16', 'C10', 'C16'], max:[12, 19, 20, 32]}]);
+  is('17 × 60 W op 99,82 m: geen "Op één automaat: een C10" meer', autoMeld([volLijn(17, {patroon:'kwart', lengte:'100'})]).map(x => [/Op één automaat/.test(x.tekst), /geen automaat uit de tabel kortsluitvast/.test(x.tekst)]), [[false, true]]);
   const zb75 = met({ruimte:'r', patroon:'half', aansluiting:'zelfbouw', lengte:'74,9', margeNegeren:true});
   is('de 74,9 m zelfbouwlijn (25 × 60 W): geen C16 meer in het advies, met de reden; de kennisbladmelding zegt hetzelfde',
     [autoMeld([zb75]).map(x => [x.soort, /Een C16 valt af: 74,872 m draagrail is daarop niet kortsluitvast \(hoogstens 68,76 m, kennisblad Distrilight\), ook niet verdeeld over de fasen\. Op één automaat uit de tabel past dit niet: met een B10 zijn het minstens 3 groepen, met een B16 2 en met een C10 2 —/.test(x.tekst)]), ksMeld([zb75])],
-    [[['letop', true]], ['info:Op een C16 is dit niet kortsluitvast, op een B16 wel.']]);
+    [[['letop', true]], ['info:Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.']]);
+  is('de kennisbladmelding helemaal, één keer', m.lijnMeldingen(zb75, null, [zb75], [{id:'r', naam:'Hal'}]).filter(x => /^Kortsluitvast/.test(x.tekst)).map(x => x.tekst),
+    ['Kortsluitvast (kennisblad Distrilight, niet in de handleiding): 74,872 m draagrail op deze lijn; het kennisblad geeft hoogstens 94,74 m op een B16, 68,76 m op een C16, 90 m op een B25 en 45 m op een C25, en niets langer. Een B10 en een C10 staan er niet op; met de regel van het kennisblad (de kortsluitstroom aan het eind van de rail minstens de aanspreekstroom: 5 × In bij type B en 10 × In bij type C) houden die 94,74 m (afgeleid). Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.']);
   const ks1 = volLijn(13, {id:'ks1', patroon:'half', lengte:'40', margeNegeren:false}), ks2 = volLijn(13, {id:'ks2', patroon:'half', lengte:'40', margeNegeren:false, doorlussen:true});
   const ks57 = l => met(Object.assign({ruimte:'r', patroon:'half', lengte:'57,6'}, l || {}));
-  is('per voedingsgroep: twee doorgeluste lijnen van 38,7 m zijn 77,4 m op één voeding (melding op allebei), elk apart niets; een middenvoeding knipt 57,6 m in twee delen onder 45 m',
-    [ksMeld([ks1, ks2], ks1), ksMeld([ks1, ks2], ks2).length, ksMeld([ks1, Object.assign({}, ks2, {doorlussen:false})], ks1), ksMeld([ks57()]), ksMeld([ks57({tussen:{18:'midden'}})])],
-    [['info:Op een C16 is dit niet kortsluitvast, op een B16 wel.'], 1, [], ['info:Een B16 en een C16 houden dit.'], []]);
-  is('boven 94,74 m op één voeding: een let-op, op geen van beide kortsluitvast', ksMeld([volLijn(62)]), ['letop:Op een B16 en een C16 is dit niet kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.']);
+  is('per voedingsgroep: twee doorgeluste lijnen van 40 m zijn 76,4 m draagrail op één voeding (melding op allebei), elk apart niets; een middenvoeding knipt 57,6 m in twee delen onder 45 m',
+    [ksMeld([ks1, ks2], ks1), ksMeld([ks1, ks2], ks2).length, ksMeld([ks1, Object.assign({}, ks2, {doorlussen:false})], ks1), ksMeld([ks57()]), ksMeld([ks57({tussen:{18:'midden'}})]), m.voedingsGroepen([ks1, ks2], [{id:'r'}]).map(g => g.railMm)],
+    [['info:Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.'], 1, [], ['info:Elke automaat uit de handleiding houdt dit (B10, B16, C10 en C16).'], [], [76400]]);
+  is('de grenzen van het kennisblad in BU: 45 BU houdt een C16, 46 niet; 62 BU houdt een B16, 63 niet (ook zelfbouw)', [ksMeld([volLijn(45)]), ksMeld([volLijn(46)]), ksMeld([volLijn(62)]), ksMeld([volLijn(63)]), ksMeld([volLijn(63, {aansluiting:'zelfbouw', lengte:m.mTekst(63 * 1528)})])],
+    [['info:Elke automaat uit de handleiding houdt dit (B10, B16, C10 en C16).'], ['info:Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.'], ['info:Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.'],
+     ['letop:Op geen automaat uit de handleiding is dit kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.'], ['letop:Op geen automaat uit de handleiding is dit kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.']]);
   /* een lijn ×3 waarvan de laatste kopie doorgelust is in de volgende: niet "elk van de 3" */
   const k3x = volLijn(13, {id:'k3x', aantal:3}), kna = volLijn(7, {id:'kna', doorlussen:true});
   is('een lijn ×3 met de laatste kopie doorgelust in de volgende lijn: "op lijn 1 en lijn 2", niet "elk van de 3"; zonder die lijn wel',
@@ -3967,6 +3999,14 @@ function is(wat, gekregen, verwacht){
     [[['letop:In de ruimte (samen geschakeld) 24 modules van 60 W, samen 1440 W, op 1 aan/uit-sensor: he'], [], []], [[], [], []], [[], []], [8], 5]);
   const u11 = met({id:'u1', ruimte:'s', margeNegeren:true, patroon:'half', sensoren:{1:'BM'}, lengte:m.mTekst(21 * 1528 + 500)});
   is('één lijn van 11 × 60 W in een samen geschakelde ruimte: één let-op (die van de ruimte), niet ook die van de lijn', [m.lijnOpbouw(u11).posities.filter(p => p.soort === 'module').length, wMeld([u11], RS)[0].map(x => x.slice(0, 40))], [11, ['letop:In de ruimte (samen geschakeld) 11']]);
+  /* elke lijn maal zijn aantal, en een DALI-master schakelt de last niet (tweede review
+     17-12-2026: beide stonden in de tekst, geen proef keek ernaar) */
+  const sx = [sl('x1', 'BM', '15,8'), Object.assign(sl('x2', 'BS', '15,8'), {aantal:3})];
+  const sd = [Object.assign(sl('d1', 'BD'), {module:daM}), sl('d2', 'BM')];
+  const s2x = [Object.assign(sl('y1', 'BM', '18,9'), {aantal:2})];
+  is('samen geschakeld: een slave-lijn ×3 telt drie keer (20 × 60 W op 1 sensor); een DALI-master telt niet als aan/uit-sensor (8 × 60 W en 8 × 60 W DALI op 1 sensor, 960 W); een masterlijn ×2 zijn twee sensoren (2 × 6 × 60 W, 360 W per sensor)',
+    [wMeld(sx, RS), wMeld(sd, RS), m.lijnOpbouw(s2x[0]).posities.filter(p => p.soort === 'module').length, wMeld(s2x, RS)],
+    [[['letop:In de ruimte (samen geschakeld) 20 modules van 60 W, samen 1200 W, op 1 aan/uit-sensor: he'], []], [[], ['letop:In de ruimte (samen geschakeld) 16 modules van 60 W, samen 960 W, op 1 aan/uit-sensor: het']], 6, [[]]]);
   /* de legenda van de kop volgt de aansluiting; namen uit de handleiding houden hun hoofdletters */
   is('legenda van de kop per aansluiting, en Feed-In-Box blijft Feed-In-Box', [m.aansluiting('plug').legenda, m.aansluiting('zelfbouw').legenda, m.hoofdletter(m.aansluiting('plug').legenda), m.kleineletter(m.aansluiting('plug').naam).slice(0, 40)],
     ['invoer / afdekking (Feed-In-Box / End-Box)', 'begin: eindkap + feed-in-kabel; eind: eindkap', 'Invoer / afdekking (Feed-In-Box / End-Box)', 'plug & play — invoer en afdekking (Feed-']);
@@ -3976,6 +4016,18 @@ function is(wat, gekregen, verwacht){
   is('importverslag: een ander montageartikel bij hetzelfde aantal punten krijgt geen reden; een ander aantal wel',
     [m.materialenUitRijen(lijstRijen([['', '1006413', '', '', '18'], ['', '1044965', '', '', '18']])).lijnen[0].verschillen, m.materialenUitRijen(lijstRijen([['', '1006444', '', '', '20']])).lijnen[0].verschillen.length],
     [['1044965: lijst 18, tool 0'], 2]);
+  /* de sets zijn alternatieven per punt: 9 ketting + 9 staalkabel zijn 18 punten (tweede
+     review 17-12-2026: toen gold het meeste van één artikel, 9) */
+  is('importverslag: twee soorten sets die samen het aantal punten van de tool zijn krijgen geen reden; 12 + 8 wel',
+    [m.materialenUitRijen(lijstRijen([['', '1006444', '', '', '9'], ['', '1006420', '', '', '9']])).lijnen[0].verschillen.filter(v => /handleiding/.test(v)).length, m.materialenUitRijen(lijstRijen([['', '1006444', '', '', '12'], ['', '1006420', '', '', '8']])).lijnen[0].verschillen.filter(v => /handleiding/.test(v)).length],
+    [0, 1]);
+  /* de bedrading die geen functie heeft om te bewijzen: de legenda en de aansluiting op het
+     scherm en in de PDF lezen de aansluiting van de lijn, en de lijnpagina vraagt
+     uitEndBox (tweede review 17-12-2026: met die regels teruggezet bleef alles groen) */
+  const llHtml = readFileSync(join(root, 'lichtlijn.html'), 'utf8');
+  is('de legenda op het scherm en in de PDF, de aansluiting en de End-Box op de lijnpagina komen uit de lijn',
+    [llHtml.includes("'<span><i class=\"kop\"></i> ' + aansluiting(lijn.aansluiting).legenda + '</span>"), llHtml.includes("['kop', hoofdletter(aansluiting(lijn.aansluiting).legenda)]"), llHtml.includes("para('Aansluiting: ' + kleineletter(aansluiting(lijn.aansluiting).naam)"), llHtml.includes("(lijn.doorlussen ? (uitEndBox(lijn, P.lijnen, P.ruimtes) ? '. Gevoed vanuit de vorige lijn: de feed-out kabel 1006390 komt uit de End-Box")],
+    [true, true, true, true]);
   }
 
   /* ---- de werktekening (PDF) inlezen (7-12-2026): de tekening waarmee de binnendienst
