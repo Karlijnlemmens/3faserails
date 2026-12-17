@@ -3893,7 +3893,7 @@ function is(wat, gekregen, verwacht){
   /* (zo veel drivers op één voeding kan alleen op een rail die het kennisblad niet meer
      kent: dan houdt geen automaat hem, ook de C10 niet - tweede review 17-12-2026, toen
      raadde de tool daar nog een C10 aan) */
-  is('64 UO-drivers doorgelust over 195,6 m: geen automaat kortsluitvast, eerst een deel apart voeden, geen aantal groepen', autoMeld(uoKet).map(x => [x.soort, /Op 195,584 m draagrail is geen automaat uit de tabel kortsluitvast \(het kennisblad gaat tot 94,74 m, zie Kortsluitvast\), ook niet verdeeld over de fasen: voed eerst een deel apart met een middenvoeding of een doorvoerstuk; elk deel is dan een eigen groep\.$/.test(x.tekst), /met een (B|C)1/.test(x.tekst), /valt af|vallen af/.test(x.tekst)]), [['letop', true, false, false]]);
+  is('64 UO-drivers doorgelust over 195,6 m: van geen automaat bekend dat hij kortsluitvast is (onbekend, niet nee), eerst een deel apart voeden, geen aantal groepen', autoMeld(uoKet).map(x => [x.soort, /Op 195,584 m draagrail is van geen automaat uit de tabel bekend dat hij kortsluitvast is \(het kennisblad gaat tot 94,74 m, zie Kortsluitvast\), ook niet verdeeld over de fasen: voed eerst een deel apart met een middenvoeding of een doorvoerstuk; elk deel is dan een eigen groep\.$/.test(x.tekst), /met een (B|C)1/.test(x.tekst), /valt af|vallen af/.test(x.tekst)]), [['letop', true, false, false]]);
   /* meer groepen dan drie fasen op een rail die het kennisblad wel kent: 62 × 60 W op
      94,736 m - de C16 valt af, de B16 en de C10 worden elk 4 groepen */
   is('62 drivers van 60 W op 62 BU: de C16 valt af, met een B16 of C10 4 groepen, meer dan de drie fasen', autoMeld([volLijn(62)]).map(x => [x.soort, /Een C16 valt af: 94,736 m draagrail is daarop niet kortsluitvast \(hoogstens 68,76 m, kennisblad Distrilight\)/.test(x.tekst), /past dit niet: met een B10 zijn het minstens 6 groepen, met een B16 4 en met een C10 4 — dat zijn meer groepen dan de drie fasen van één voeding: voed een deel apart/.test(x.tekst)]), [['letop', true, true]]);
@@ -3953,7 +3953,7 @@ function is(wat, gekregen, verwacht){
   /* kortsluitvast per voedingsgroep (review 17-12-2026): de rail van één voeding tegen het
      kennisblad, en het automaatadvies raadt geen automaat aan waarop die rail niet
      kortsluitvast is - verdeeld over de fasen ook niet, want elke fase loopt de hele rail */
-  const ksMeld = (lijnen, l) => m.lijnMeldingen(l || lijnen[0], null, lijnen, [{id:'r', naam:'Hal'}]).filter(x => /^Kortsluitvast/.test(x.tekst)).map(x => x.soort + ':' + x.tekst.replace(/^.*\(afgeleid\)\. /, ''));
+  const ksMeld = (lijnen, l) => m.lijnMeldingen(l || lijnen[0], null, lijnen, [{id:'r', naam:'Hal'}]).filter(x => /^Kortsluitvast/.test(x.tekst)).map(x => x.soort + ':' + x.tekst.replace(/^.*langer zegt het niets\. /, ''));
   /* de rail is draagprofiel, zoals het kennisblad telt (62 BU = 94,74 m): zonder de koppen
      en de tussenstukken (tweede review 17-12-2026: toen telden die mee, en viel een lijn
      van precies 62 BU plug & play buiten het kennisblad) */
@@ -3963,19 +3963,19 @@ function is(wat, gekregen, verwacht){
   /* de B10 en de C10: met de regel waarmee het kennisblad gemaakt is (de kortsluitstroom
      aan het eind van de rail minstens de aanspreekstroom, 5 × In bij B, 10 × In bij C);
      die regel geeft de vier regels van het kennisblad hun eigen lengte terug */
-  is('de regel van het kennisblad geeft zijn eigen vier lengtes terug, en de B10 en de C10 94,74 m',
+  is('de afleiding geeft de vier regels van het kennisblad hun eigen lengte terug (de B16 omdat het blad bij 94,74 m ophoudt), en de B10 en de C10 minstens 94,74 m',
     [Object.keys(m.KORTSLUITVAST).map(A => m.kortsluitvastAfgeleid(A) === m.KORTSLUITVAST[A]), ['B10', 'B16', 'C10', 'C16'].map(m.aanspreekstroom), m.AUTOMATEN.map(m.kortsluitvastTot)],
     [[true, true, true, true], [50, 80, 100, 160], [94740, 94740, 94740, 68760]]);
   is('het advies met de rail: 25 × 60 W op 74,872 m - de C16 valt af, op 60 m niet; tot 94,74 m blijven de B10, B16 en C10, daarboven valt alles af',
     [m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:74872}), m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:60000}).past, m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:94740}).kortTe, m.automaatAdvies({drivers:{'60':25}, onbekend:0, railMm:94741})],
     [{soort:'letop', n:25, soorten:['60'], past:[], nodig:{B10:3, B16:2, C10:2}, kortTe:['C16'], max:[12, 19, 20, 32]}, ['C16'], ['C16'], {soort:'letop', n:25, soorten:['60'], past:[], nodig:{}, kortTe:['B10', 'B16', 'C10', 'C16'], max:[12, 19, 20, 32]}]);
-  is('17 × 60 W op 99,82 m: geen "Op één automaat: een C10" meer', autoMeld([volLijn(17, {patroon:'kwart', lengte:'100'})]).map(x => [/Op één automaat/.test(x.tekst), /geen automaat uit de tabel kortsluitvast/.test(x.tekst)]), [[false, true]]);
+  is('17 × 60 W op een lijn van 100 m (99,32 m draagrail): geen "Op één automaat: een C10" meer', autoMeld([volLijn(17, {patroon:'kwart', lengte:'100'})]).map(x => [/Op één automaat/.test(x.tekst), /Op 99,32 m draagrail is van geen automaat uit de tabel bekend dat hij kortsluitvast is/.test(x.tekst)]), [[false, true]]);
   const zb75 = met({ruimte:'r', patroon:'half', aansluiting:'zelfbouw', lengte:'74,9', margeNegeren:true});
   is('de 74,9 m zelfbouwlijn (25 × 60 W): geen C16 meer in het advies, met de reden; de kennisbladmelding zegt hetzelfde',
     [autoMeld([zb75]).map(x => [x.soort, /Een C16 valt af: 74,872 m draagrail is daarop niet kortsluitvast \(hoogstens 68,76 m, kennisblad Distrilight\), ook niet verdeeld over de fasen\. Op één automaat uit de tabel past dit niet: met een B10 zijn het minstens 3 groepen, met een B16 2 en met een C10 2 —/.test(x.tekst)]), ksMeld([zb75])],
     [[['letop', true]], ['info:Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.']]);
   is('de kennisbladmelding helemaal, één keer', m.lijnMeldingen(zb75, null, [zb75], [{id:'r', naam:'Hal'}]).filter(x => /^Kortsluitvast/.test(x.tekst)).map(x => x.tekst),
-    ['Kortsluitvast (kennisblad Distrilight, niet in de handleiding): 74,872 m draagrail op deze lijn; het kennisblad geeft hoogstens 94,74 m op een B16, 68,76 m op een C16, 90 m op een B25 en 45 m op een C25, en niets langer. Een B10 en een C10 staan er niet op; met de regel van het kennisblad (de kortsluitstroom aan het eind van de rail minstens de aanspreekstroom: 5 × In bij type B en 10 × In bij type C) houden die 94,74 m (afgeleid). Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.']);
+    ['Kortsluitvast (kennisblad Distrilight, niet in de handleiding): 74,872 m draagrail op deze lijn; het kennisblad geeft hoogstens 94,74 m op een B16, 68,76 m op een C16, 90 m op een B25 en 45 m op een C25, en niets langer. Een B10 en een C10 staan er niet op; de tool leidt af dat ze minstens 94,74 m houden (afgeleid, open punt 45): hun aanspreekstroom, 50 A en 100 A (de Icm volgens het kennisblad: 5 × In bij type B en 10 × In bij type C), ligt niet boven de 120 A kortsluitstroom die het kennisblad bij 94,74 m geeft; langer zegt het niets. Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.']);
   const ks1 = volLijn(13, {id:'ks1', patroon:'half', lengte:'40', margeNegeren:false}), ks2 = volLijn(13, {id:'ks2', patroon:'half', lengte:'40', margeNegeren:false, doorlussen:true});
   const ks57 = l => met(Object.assign({ruimte:'r', patroon:'half', lengte:'57,6'}, l || {}));
   is('per voedingsgroep: twee doorgeluste lijnen van 40 m zijn 76,4 m draagrail op één voeding (melding op allebei), elk apart niets; een middenvoeding knipt 57,6 m in twee delen onder 45 m',
@@ -3983,7 +3983,7 @@ function is(wat, gekregen, verwacht){
     [['info:Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.'], 1, [], ['info:Elke automaat uit de handleiding houdt dit (B10, B16, C10 en C16).'], [], [76400]]);
   is('de grenzen van het kennisblad in BU: 45 BU houdt een C16, 46 niet; 62 BU houdt een B16, 63 niet (ook zelfbouw)', [ksMeld([volLijn(45)]), ksMeld([volLijn(46)]), ksMeld([volLijn(62)]), ksMeld([volLijn(63)]), ksMeld([volLijn(63, {aansluiting:'zelfbouw', lengte:m.mTekst(63 * 1528)})])],
     [['info:Elke automaat uit de handleiding houdt dit (B10, B16, C10 en C16).'], ['info:Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.'], ['info:Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel.'],
-     ['letop:Op geen automaat uit de handleiding is dit kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.'], ['letop:Op geen automaat uit de handleiding is dit kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.']]);
+     ['letop:Langer dan 94,74 m gaat het kennisblad niet: van geen automaat uit de handleiding is bekend dat hij dit houdt (open punt 45). Voed een deel apart met een middenvoeding of een doorvoerstuk.'], ['letop:Langer dan 94,74 m gaat het kennisblad niet: van geen automaat uit de handleiding is bekend dat hij dit houdt (open punt 45). Voed een deel apart met een middenvoeding of een doorvoerstuk.']]);
   /* een lijn ×3 waarvan de laatste kopie doorgelust is in de volgende: niet "elk van de 3" */
   const k3x = volLijn(13, {id:'k3x', aantal:3}), kna = volLijn(7, {id:'kna', doorlussen:true});
   is('een lijn ×3 met de laatste kopie doorgelust in de volgende lijn: "op lijn 1 en lijn 2", niet "elk van de 3"; zonder die lijn wel',
@@ -4021,6 +4021,11 @@ function is(wat, gekregen, verwacht){
   is('importverslag: twee soorten sets die samen het aantal punten van de tool zijn krijgen geen reden; 12 + 8 wel',
     [m.materialenUitRijen(lijstRijen([['', '1006444', '', '', '9'], ['', '1006420', '', '', '9']])).lijnen[0].verschillen.filter(v => /handleiding/.test(v)).length, m.materialenUitRijen(lijstRijen([['', '1006444', '', '', '12'], ['', '1006420', '', '', '8']])).lijnen[0].verschillen.filter(v => /handleiding/.test(v)).length],
     [0, 1]);
+  /* ook de twee damwandhaken tellen samen, en de beugel telt als punten (derde review
+     17-12-2026: die twee konden terug zonder dat een proef rood werd) */
+  is('importverslag: de twee damwandhaken samen (9 + 9 = 18) en de beugel (12 sets + 18 beugels: 18 punten) krijgen geen reden; 9 + 8 haken wel',
+    [m.materialenUitRijen(lijstRijen([['', '1024783', '', '', '9'], ['', '1088204', '', '', '9']])).lijnen[0].verschillen.filter(v => /handleiding/.test(v)).length, m.materialenUitRijen(lijstRijen([['', '1006444', '', '', '12'], ['', '1044965', '', '', '18']])).lijnen[0].verschillen.filter(v => /handleiding/.test(v)).length, m.materialenUitRijen(lijstRijen([['', '1024783', '', '', '9'], ['', '1088204', '', '', '8']])).lijnen[0].verschillen.filter(v => /handleiding/.test(v)).length],
+    [0, 0, 1]);
   /* de bedrading die geen functie heeft om te bewijzen: de legenda en de aansluiting op het
      scherm en in de PDF lezen de aansluiting van de lijn, en de lijnpagina vraagt
      uitEndBox (tweede review 17-12-2026: met die regels teruggezet bleef alles groen) */

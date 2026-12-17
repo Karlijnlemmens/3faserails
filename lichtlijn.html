@@ -463,20 +463,26 @@ const DRIVERS = {
    kortste lengte (45 m) zegt de tool het erbij; tot 17-12-2026 per lijn, zonder te kijken
    naar doorgeluste lijnen en tussenstukken. De lengte is draagprofiel: het kennisblad
    telt BU (62 BU = 94,74 m), zonder de koppen en de tussenstukken (lijnDelen).
-   De B10 en de C10 leidt de tool af met de regel waarmee het kennisblad zelf gemaakt is
-   (tweede review 17-12-2026; daarvoor zei de tool er niets over en raadde ze een C10 aan
-   op een rail waar de B16 al afviel): een automaat is kortsluitvast op de langste rail
-   van het kennisblad waar de kortsluitstroom aan het eind (KORTSLUITSTROOM, de laatste
-   kolom) minstens zijn aanspreekstroom is (de tabel "Icm bij type automaten": type B
-   5 × In, type C 10 × In). Die regel geeft voor de vier regels van het kennisblad hun
-   eigen lengte terug (controleer-logica), en voor een B10 (50 A) en een C10 (100 A)
-   94,74 m: de langste rail die het kennisblad noemt (120 A). Langer gaat het kennisblad
-   niet, dus daar is geen automaat kortsluitvast. */
+   De B10 en de C10 leidt de tool zelf af (tweede review 17-12-2026; daarvoor zei de tool
+   er niets over en raadde ze een C10 aan op een rail waar de B16 al afviel, open punt
+   45): een automaat houdt minstens de langste rail van het kennisblad waar de
+   kortsluitstroom (KORTSLUITSTROOM, de laatste kolom; de tool leest die als de stroom
+   aan het eind van die rail) minstens zijn aanspreekstroom is (de kolom Icw, gelijk aan
+   de tabel "Icm bij type automaten": type B 5 × In, type C 10 × In). Het kennisblad
+   klopt met die afleiding: bij de C16, B25 en C25 is de kortsluitstroom de Icw (162/160,
+   125/125, 250/250), en ze geeft de vier regels hun eigen lengte terug - de B16 alleen
+   omdat het blad bij 94,74 m ophoudt (120 A tegen 80 A: de regel zet die lengte niet).
+   Voor een B10 (50 A) en een C10 (100 A) is 94,74 m daarom een ondergrens, de langste
+   rail die het kennisblad noemt (120 A). Langer zegt het kennisblad niets: dan is van
+   geen automaat bekend dat hij de rail houdt (onbekend, niet "nee"), en de tool raadt
+   voorzichtig aan eerst te splitsen (derde review 17-12-2026: de tekst zei eerst dat er
+   geen automaat kortsluitvast was). */
 const KORTSLUITVAST = {B16:94740, C16:68760, B25:90000, C25:45000};
 const KORTSLUITSTROOM = {B16:120, C16:162, B25:125, C25:250};
 const ICM_PER_IN = {B:5, C:10};
 const KORTSLUITVAST_VANAF = 45000;
 function aanspreekstroom(A){ return ICM_PER_IN[A.charAt(0)] * Number(A.slice(1)); }
+/* de rail die een automaat zeker houdt volgens het kennisblad (zie hierboven) */
 function kortsluitvastAfgeleid(A){
   const icm = aanspreekstroom(A);
   return Math.max(0, ...Object.keys(KORTSLUITVAST).filter(R => KORTSLUITSTROOM[R] >= icm).map(R => KORTSLUITVAST[R]));
@@ -1185,11 +1191,11 @@ function automaatMeldingen(lijn, lijnen, ruimtes){
         const meer = lijstTekst(AUTOMATEN.filter(A => a.nodig[A] > 1).map((A, i) => 'met een ' + A + (i ? ' ' : ' zijn het ' + (a.past.length ? '' : 'minstens ')) + a.nodig[A] + (i ? '' : ' groepen')));
         /* wat het kennisblad uitsluit: die automaat valt af, ook over de fasen; vallen
            ze allemaal af, dan eerst de rail korter maken (tweede review 17-12-2026) */
-        const af = a.kortTe.length ? 'Een ' + lijstTekst(a.kortTe, 'en een') + (a.kortTe.length > 1 ? ' vallen' : ' valt') + ' af: ' + rail + ' is daarop niet kortsluitvast (hoogstens ' + lijstTekst(a.kortTe.map(A => mTekst(kortsluitvastTot(A)) + ' m' + (KORTSLUITVAST[A] == null ? ' (afgeleid)' : ''))) + ', kennisblad Distrilight), ook niet verdeeld over de fasen. ' : '';
+        const af = a.kortTe.length ? 'Een ' + lijstTekst(a.kortTe, 'en een') + (a.kortTe.length > 1 ? ' vallen' : ' valt') + ' af: ' + rail + ' is daarop niet kortsluitvast (hoogstens ' + lijstTekst(a.kortTe.map(A => mTekst(kortsluitvastTot(A)) + ' m' + (KORTSLUITVAST[A] == null ? ' (afgeleid; langer zegt het kennisblad niets)' : ''))) + ', kennisblad Distrilight), ook niet verdeeld over de fasen. ' : '';
         const geen = !Object.keys(a.nodig).length;
         tekst = 'Automaat: ' + a.n + ' drivers ' + soortTekst + ' ' + waar + '. Volgens de handleiding hoogstens ' + per
           + (a.soorten.length > 1 ? ', de strengste van de drivers in deze groep' : '') + ' (aanloopstroom per driver ' + aanloop + '). '
-          + (geen ? 'Op ' + rail + ' is geen automaat uit de tabel kortsluitvast (het kennisblad gaat tot ' + mTekst(Math.max(...AUTOMATEN.map(kortsluitvastTot))) + ' m, zie Kortsluitvast), ook niet verdeeld over de fasen: voed eerst een deel apart met een middenvoeding of een doorvoerstuk; elk deel is dan een eigen groep.'
+          + (geen ? 'Op ' + rail + ' is van geen automaat uit de tabel bekend dat hij kortsluitvast is (het kennisblad gaat tot ' + mTekst(Math.max(...AUTOMATEN.map(kortsluitvastTot))) + ' m, zie Kortsluitvast), ook niet verdeeld over de fasen: voed eerst een deel apart met een middenvoeding of een doorvoerstuk; elk deel is dan een eigen groep.'
           : af
           + (a.past.length ? 'Op één automaat: een ' + lijstTekst(a.past, 'of') + '; ' : 'Op één automaat uit de tabel past dit niet: ') + meer
           /* een voeding heeft drie fasen (de fasekeuze L1/L2/L3 op elke module, stap 6):
@@ -1202,18 +1208,22 @@ function automaatMeldingen(lijn, lijnen, ruimtes){
       meld(a ? a.soort : 'letop', tekst);
     }
     /* kortsluitvast: de rail van deze voeding tegen de lengtes van het kennisblad, de
-       B10 en de C10 met hun afgeleide lengte (kortsluitvastTot); houdt geen automaat uit
-       de handleiding het, dan een let-op */
+       B10 en de C10 met hun afgeleide ondergrens (kortsluitvastTot, gezegd als afleiding);
+       houdt geen automaat uit de handleiding het zeker, dan een let-op - langer dan het
+       kennisblad gaat is onbekend, niet "nee" (derde review 17-12-2026) */
     if(railLang){
       const te = AUTOMATEN.filter(A => g.railMm > kortsluitvastTot(A)), ok = AUTOMATEN.filter(A => !te.includes(A));
-      const afg = AUTOMATEN.filter(A => KORTSLUITVAST[A] == null), afgM = [...new Set(afg.map(A => mTekst(kortsluitvastTot(A))))];
+      const afg = AUTOMATEN.filter(A => KORTSLUITVAST[A] == null), afgMm = [...new Set(afg.map(kortsluitvastTot))];
+      const rijVan = mm => Object.keys(KORTSLUITVAST).find(R => KORTSLUITVAST[R] === mm);
+      const veel = afg.length > 1;
+      const afgTekst = !afg.length ? '' : 'Een ' + lijstTekst(afg, 'en een') + (veel ? ' staan' : ' staat') + ' er niet op; de tool leidt af dat ' + (veel ? 'ze' : 'hij') + ' minstens ' + lijstTekst(afgMm.map(mm => mTekst(mm) + ' m')) + (veel ? ' houden' : ' houdt') + ' (afgeleid, open punt 45): '
+        + (veel ? 'hun' : 'zijn') + ' aanspreekstroom, ' + lijstTekst(afg.map(A => aanspreekstroom(A) + ' A')) + ' (de Icm volgens het kennisblad: ' + lijstTekst(Object.keys(ICM_PER_IN).map(t => ICM_PER_IN[t] + ' × In bij type ' + t)) + '), ligt niet boven de '
+        + lijstTekst(afgMm.map(mm => KORTSLUITSTROOM[rijVan(mm)] + ' A')) + ' kortsluitstroom die het kennisblad bij ' + lijstTekst(afgMm.map(mm => mTekst(mm) + ' m')) + ' geeft; langer zegt het niets. ';
       meld(ok.length ? 'info' : 'letop', 'Kortsluitvast (kennisblad Distrilight, niet in de handleiding): ' + rail + ' ' + waar + '; het kennisblad geeft hoogstens '
-        + lijstTekst(Object.keys(KORTSLUITVAST).map(A => mTekst(KORTSLUITVAST[A]) + ' m op een ' + A)) + ', en niets langer. '
-        + (afg.length ? 'Een ' + lijstTekst(afg, 'en een') + (afg.length > 1 ? ' staan' : ' staat') + ' er niet op; met de regel van het kennisblad (de kortsluitstroom aan het eind van de rail minstens de aanspreekstroom: ' + lijstTekst(Object.keys(ICM_PER_IN).map(t => ICM_PER_IN[t] + ' × In bij type ' + t)) + ') '
-          + (afgM.length === 1 ? (afg.length > 1 ? 'houden die ' : 'houdt die ') + afgM[0] + ' m' : lijstTekst(afg.map(A => 'een ' + A + ' ' + mTekst(kortsluitvastTot(A)) + ' m'))) + ' (afgeleid). ' : '')
+        + lijstTekst(Object.keys(KORTSLUITVAST).map(A => mTekst(KORTSLUITVAST[A]) + ' m op een ' + A)) + ', en niets langer. ' + afgTekst
         + (!te.length ? 'Elke automaat uit de handleiding houdt dit (' + lijstTekst(AUTOMATEN) + ').'
           : ok.length ? 'Op een ' + lijstTekst(te, 'of een') + ' is dit niet kortsluitvast, op een ' + lijstTekst(ok, 'of') + ' wel.'
-          : 'Op geen automaat uit de handleiding is dit kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.'));
+          : 'Langer dan ' + mTekst(Math.max(...AUTOMATEN.map(kortsluitvastTot))) + ' m gaat het kennisblad niet: van geen automaat uit de handleiding is bekend dat hij dit houdt (open punt 45). Voed een deel apart met een middenvoeding of een doorvoerstuk.'));
     }
   });
   return uit;

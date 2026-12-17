@@ -97,9 +97,11 @@ L1, L2, L3 en een ongeschakelde fase als nood-L.
   komt van het kennisblad Kortsluitvast van Distrilight (`kortsluitvast.jpg`: B16 94,74 m,
   C16 68,76 m; draagprofiel, in BU: 62 BU en 45 BU) en sluit per voedingsgroep een
   automaat uit waarop de rail niet kortsluitvast is. De B10 en de C10 staan er niet op;
-  de tool leidt ze af met de regel van het kennisblad zelf (kortsluitstroom aan het eind
-  van de rail minstens 5 × In bij B, 10 × In bij C): tot 94,74 m, en zegt "(afgeleid)"
-  (open punt 45). De tool zegt erbij dat dat het kennisblad is.
+  de tool leidt zelf af dat ze minstens 94,74 m houden (hun aanspreekstroom, volgens de
+  Icm-tabel van het kennisblad 5 × In bij B en 10 × In bij C, ligt niet boven de 120 A
+  kortsluitstroom die het blad bij 94,74 m geeft), en zegt "(afgeleid)" (open punt 45).
+  Langer zegt het kennisblad niets: dan noemt de tool het onbekend en raadt ze aan eerst
+  te splitsen. De tool zegt erbij dat dat het kennisblad is.
 - Doorlussen: de feed-out komt uit de End-Box van de lijn ervoor (blz. 2, eind optie 3);
   eindigt die lijn op een eindkap, of is er geen lijn ervoor, dan een let-op.
 - Niet in de tool veranderd, voorgelegd: de omschrijvingen in de artikellijst die van de

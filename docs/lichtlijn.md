@@ -35,13 +35,18 @@ was always 1088204 — keeps Ø 4,0 through `herstelDamwand()`), `SENSOR_MAX_W` 
 switching sensor, the sensor sheet), `KORTSLUITVAST` (the Distrilight kennisblad's rail
 lengths per automaat: B16 94,74 m, C16 68,76 m, B25 90 m, C25 45 m — draagprofiel, the
 kennisblad counts BU, 62 BU = 94,74 m; not in the manual), `KORTSLUITSTROOM` (the
-kennisblad's last column, the short-circuit current at the end of that rail: 120, 162,
-125, 250 A) and `ICM_PER_IN` (its table "Icm bij type automaten": type B 5 × In, type C
-10 × In), with `kortsluitvastTot(A)` — the kennisblad's length, or for the B10 and C10,
-which are not on it, `kortsluitvastAfgeleid(A)`: the longest rail on the kennisblad whose
-kortsluitstroom is at least the automaat's `aanspreekstroom(A)` (that rule gives the four
-rows their own lengths back; B10 50 A and C10 100 A get 94,74 m, the longest the
-kennisblad goes); `KORTSLUITVAST_VANAF` = 45 m), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
+kennisblad's last column, "kortsluitstroom": 120, 162, 125, 250 A — the tool reads it as
+the current at the end of that rail) and `ICM_PER_IN` (its table "Icm bij type
+automaten": type B 5 × In, type C 10 × In; the sheet's first column, headed Icw, carries
+the same values), with `kortsluitvastTot(A)` — the kennisblad's length, or for the B10 and
+C10, which are not on it, `kortsluitvastAfgeleid(A)`: the tool's own derivation (open
+point 45), the longest rail on the kennisblad whose kortsluitstroom is at least the
+automaat's `aanspreekstroom(A)`. The sheet is consistent with that derivation — at the
+C16, B25 and C25 the kortsluitstroom is the Icw (162/160, 125/125, 250/250), and it gives
+the four rows their own lengths back — but does not state it, and the B16 row comes back
+only because the sheet stops at 94,74 m (120 A against 80 A). For a B10 (50 A) and a C10
+(100 A) 94,74 m is therefore a lower bound, the longest rail the sheet has; beyond it the
+length is unknown, not "no"; `KORTSLUITVAST_VANAF` = 45 m), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
 or zelfbouw, each with its `begin` and `eind` articles and the `legenda` text for the
 dark heads of the drawing), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERSTELBAAR`
 and `DAMWANDHAAK`, `BLINDPLATEN`, `NOOD_BLINDPLAAT` (blindplaat + Maximus, the emergency luminaire on a
@@ -739,9 +744,10 @@ kortsluitvast (`kortsluitvastTot()`: over 94,74 m on a B10, B16 or C10 — the B
 derived, see the constants — over 68,76 m on a C16) drops out (`kortTe`): it is neither
 in `past` nor in `nodig`, because spreading over the phases does not shorten the rail per
 automaat (every phase runs the whole rail) — only a middenvoeding or doorvoerstuk does.
-Over 94,74 m all four drop out, `past` and `nodig` are empty, and the text says only that
-no automaat in the table holds that rail ("het kennisblad gaat tot 94,74 m") and to feed a
-part separately first. Otherwise the text
+Over 94,74 m all four drop out (as a precaution: for the B10 and C10 the kennisblad
+simply stops there), `past` and `nodig` are empty, and the text says only that of no
+automaat in the table it is known to be kortsluitvast on that rail ("het kennisblad gaat
+tot 94,74 m") and to feed a part separately first. Otherwise the text
 (`automaatMeldingen()`) names the drivers, the four maxima, the inrush current, which
 automaat drops out on the kennisblad and why, and what to do: spread the modules over
 the phases (the L1/L2/L3 choice on every module, step 6), each with its own automaat, or
@@ -754,10 +760,14 @@ voeding)"), "op het deel … tussen …", or "op één voeding: lijn 1 en lijn 2
 Beside it, per group with more than 45 m of rail (`KORTSLUITVAST_VANAF`), the
 **kortsluitvast** message: "Kortsluitvast (kennisblad Distrilight, niet in de
 handleiding): <rail> m draagrail <waar>; het kennisblad geeft hoogstens … en niets
-langer", the derivation for the B10 and the C10 in one sentence ("… houden die 94,74 m
-(afgeleid)"), and which of the four hold it: "Elke automaat uit de handleiding houdt dit",
-"Op een C16 is dit niet kortsluitvast, op een B10, B16 of C10 wel" (info), or "Op geen
-automaat uit de handleiding is dit kortsluitvast: voed een deel apart …" (let-op).
+langer", the derivation for the B10 and the C10 in one sentence ("de tool leidt af dat ze
+minstens 94,74 m houden (afgeleid, open punt 45): hun aanspreekstroom, 50 A en 100 A (de
+Icm volgens het kennisblad …), ligt niet boven de 120 A kortsluitstroom die het
+kennisblad bij 94,74 m geeft; langer zegt het niets"), and which of the four hold it:
+"Elke automaat uit de handleiding houdt dit", "Op een C16 is dit niet kortsluitvast, op
+een B10, B16 of C10 wel" (info), or "Langer dan 94,74 m gaat het kennisblad niet: van geen
+automaat uit de handleiding is bekend dat hij dit houdt (open punt 45). Voed een deel
+apart …" (let-op).
 One text per group; on the line page of the PDF under the montage paragraph.
 
 **Layout.** The page is the suite's two-column `.cfg-layout` from `zijpaneel.css` (since December 2026, the same as the railconfigurator and the armaturenboek): the cards of the three steps on the left, the navy "Live overzicht" panel on the right — project name, the counts (lines, rooms, fixtures of the projectboek, lichtplan), the materiaallijst of the lines as `.cfg-art-row`s, the warnings (`.cfg-warn` for a line's fout, `.cfg-tip` for a let-op, plus the fixture, lichtplan and briefing warnings) and the buttons Download PDF (`.hoofd`), Preview PDF, Project opslaan and Alles wissen (`.knop-gevaar`); under 980 px the panel drops below the form and the `.cfg-balk` holds the three buttons at the bottom. `tekenSamenvatting()` fills the panel. The page keeps `minmax(0,1fr)` for the left column above 980 px, or the wide line drawing pushes the panel off the screen.
@@ -1049,6 +1059,11 @@ its own length back (B16 80 A → 94,74 m, C16 160 A → 68,76 m, B25 125 A → 
 the kennisblad has (120 A). Beyond 94,74 m it says nothing, so there no automaat is
 kortsluitvast and the advice says only that: split first. The text gives the derivation
 and says "(afgeleid)". Open point 45 asks whoever made the kennisblad to confirm it.
+*(Corrected the same day by the third review, below: the sheet is consistent with that
+rule but does not carry it — the B16 row has 120 A against 80 A, so the rule does not set
+its 94,74 m, which is simply where the sheet stops. For the B10 and C10 94,74 m is a lower
+bound, and beyond it the length is unknown, not "no"; the texts said "geen automaat …
+kortsluitvast" and "met de regel van het kennisblad".)*
 
 **The rail counted the heads.** `railMm` ran from 0 to the line's full length, so it held
 the Feed-In-Box and End-Box (0,25 m each) and half of every tussenstuk. The kennisblad
@@ -1086,6 +1101,29 @@ kortsluitvast message over the kennisblad automaten only, `uitEndBox()` without 
 before, the let-op not through `uitEndBox()`, the derived sentence gone) all went red, one
 at a time. The review's sentence that the earlier sabotages covered the legend was
 wrong: they reverted the `legenda` strings, not the places that print them.
+
+### 17 December 2026 — the third review: unknown is not "no"
+
+A third review of that commit (the same two lenses, each verified on the real code; 4
+findings, 3 stood) found the derivation stated more firmly than its source. On the
+kennisblad the kortsluitstroom times the length is nearly constant (11 140–11 370 A·m on
+the four rows), so at 97,8 m about 115 A would remain — still above the 100 A of a C10.
+The sheet does not say that; it says nothing beyond 94,74 m. The tool keeps the cautious
+advice (over 94,74 m no automaat, feed a part separately first), but the texts now say it
+is *unknown*: "is van geen automaat uit de tabel bekend dat hij kortsluitvast is" in the
+advice, "Langer dan 94,74 m gaat het kennisblad niet: van geen automaat uit de
+handleiding is bekend dat hij dit houdt (open punt 45)" in the kennisblad message, and the
+B10/C10 sentence says "minstens 94,74 m" and names the comparison as the tool's own
+("de tool leidt af"), with the Icm table credited to the sheet. The code comment, both
+layers here, the manual note and open point 45 say the same. Also: the import report's
+two hooks added up and the beugel counted as points had no proof that could fail (now
+one, with 9 + 8 hooks still giving the reason). One finding was refused: a proof title
+naming the line's 99,82 m rather than its 99,32 m of rail was correct for what it built;
+it now names both. Checks 1172 → 1173; five sabotages (the hooks not added up, the beugel
+not counted, "Op geen automaat … kortsluitvast" back, the advice's "geen automaat …
+kortsluitvast" back, "minstens" dropped) all went red, one at a time. Messages on the
+real drawings change only in this wording (the test drawing and the warehouse DXF have
+no rail over 94,74 m).
 
 ### December 2026 — the drawing from DIALux (DXF), without the list
 
