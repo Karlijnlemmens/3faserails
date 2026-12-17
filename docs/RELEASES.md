@@ -24,6 +24,51 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-t — 17-12-2026 — `4593195`
+
+**Lichtlijn**: een lijn uit de DIALux-tekening wordt nooit meer uitgerekt, en de
+lijnpagina meet vanaf een wand die er echt staat.
+
+- **Zo lang als getekend.** Staat er in de as van een lijn alleen een wand ver weg
+  (meer dan twee units voorbij de laatste module) en eindigt er geen lijn ernaast op
+  dezelfde plek, dan is de lijn zo lang als getekend: de armaturen en blindplaten
+  van de tekening met de koppen en de marge. In de magazijntekening met de
+  mezzanine liepen L6, L7 en L8 (drie korte lijnen) tot de wand 60 m verderop
+  (71,991 m); nu zijn ze 13,308 m, 6 BU. De bestellijst was al goed en blijft gelijk.
+  De melding zegt welke wand verderop staat en welke lengte je invult als de lijn
+  toch tot die wand moet.
+- **Het overzicht op ware grootte.** In het overzicht van de tekening staan de
+  armaturen en blindplaten van een DXF-lijn op hun echte maat, op de plek waar de
+  lijnpagina ze zet. Drie modules worden niet meer over 72 m verdeeld.
+- **Geen muur waar geen wand staat.** Loopt een lijn aan een kant niet tot een
+  wand, dan tekent de lijnpagina daar geen muur maar "wand +58,683 m" (de wand
+  verderop) of "geen wand". De maten onder de tekening en in de profieltabel lopen
+  vanaf een echte wand, en de pagina zegt vanaf welke: L9 begint 3,151 m vanaf de
+  linkerwand (eerst 0,965 m vanaf een muur die er niet was), L6 tot L8 worden
+  gemeten vanaf de muur onder.
+- **Ook als je de lengte invult.** De lijn ligt dan tegen de wand die er staat en
+  groeit naar de vrije kant, nooit door een wand; past de lengte niet in de ruimte,
+  dan zegt een melding hoeveel de lijn door de wand zou lopen. Lijnpagina en
+  overzicht zetten haar op dezelfde plek.
+- **Nooit door een wand of de rand van de ruimte.** Een kant zonder wand stopt bij
+  een schuine eindwand of een binnenwand in de as; wat de opbouw dan tekortkomt gaat
+  naar de andere kant. Een rechte wand heet niet meer "niet loodrecht".
+- **Eerlijker verslag.** "Muur tot muur" alleen tussen twee echte wanden (niet bij
+  de wand van de lijn ernaast of waar een gesplitste rij verdergaat); "zonder wand
+  ervoor" wordt de maat tot de wand verderop; geen valse melding "geen wand
+  loodrecht" bij twee schuine wanden.
+- Kleiner: twee lijnen op één getekende lijn krijgen elk hun nummer bij hun eigen
+  stuk (of samen "1/2"); een lijn ×2 uit de lijst die op de tekening aan een andere
+  kant vrij is, wordt gesplitst; "muur" links valt niet meer half buiten de tekening.
+
+Open punt 37 blijft staan: of twee units (3,056 m) de juiste grens is. Een wand op
+3,057 m maakt een kant vrij (L9 van de magazijntekening, de wand op 3,375 m: 31,461 m
+in plaats van 33,647 m); de bestellijst en de maten kloppen in beide gevallen.
+
+Niets anders verandert: de andere echte tekeningen houden hun lengtes en
+bestellijsten, en het armaturenboek, de railtool, de presenters en de PDF van de
+andere tools zijn gelijk aan release s.
+
 ## release-2026-12-s — 16-12-2026 — `94f433f`
 
 **Lichtlijn**: twee even lange lijnen uit de DIALux-tekening krijgen dezelfde lengte,
