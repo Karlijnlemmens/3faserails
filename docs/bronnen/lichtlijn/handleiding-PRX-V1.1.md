@@ -93,7 +93,12 @@ L1, L2, L3 en een ongeschakelde fase als nood-L.
 - Zelfbouw: aan het begin eindkap + feed-in-kabel, aan het eind een eindkap — twee
   eindkappen; in de PDF de eindconnector van stap 9B.
 - Automaat: per voedingsgroep het aantal drivers tegen de tabel van blz. 1, alleen als
-  het nodig is.
+  het nodig is. De lengte van de draagrail per automaat staat niet in de handleiding; die
+  komt van het kennisblad Kortsluitvast van Distrilight (`kortsluitvast.jpg`: B16 94,74 m,
+  C16 68,76 m) en sluit per voedingsgroep een automaat uit waarop de rail niet
+  kortsluitvast is. De tool zegt erbij dat dat het kennisblad is.
+- Doorlussen: de feed-out komt uit de End-Box van de lijn ervoor (blz. 2, eind optie 3);
+  eindigt die lijn op een eindkap, of is er geen lijn ervoor, dan een let-op.
 - Niet in de tool veranderd, voorgelegd: de omschrijvingen in de artikellijst die van de
   handleiding afwijken (de noodvarianten "3h" tegen "1 uur", enkele lumenwaarden) — zie
   `docs/OPEN-PUNTEN.md`.

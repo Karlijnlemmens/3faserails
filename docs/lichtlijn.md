@@ -30,8 +30,13 @@ blind plate of 1015 mm behind it: one position of 2 BU; the screen says "blindpl
 1015 mm" since 17-12-2026 — the manual calls it Blind Cover 1015, it is ⅔ BU),
 `DAMWANDHAKEN` (Ø 3,0 mm, the KDW-haak 1024783 of the manual's step 2C, first and the
 default since 17-12-2026, and Ø 4,0 mm 1088204 from the werkboek; per line, the choice
-names its source), `SENSOR_MAX_W` (600 W per switching sensor, the sensor sheet), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
-or zelfbouw), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERSTELBAAR`
+names its source; a line saved without `damwandType` — before 7-12-2026, when the hook
+was always 1088204 — keeps Ø 4,0 through `herstelDamwand()`), `SENSOR_MAX_W` (600 W per
+switching sensor, the sensor sheet), `KORTSLUITVAST` (the Distrilight kennisblad's rail
+lengths per automaat: B16 94,74 m, C16 68,76 m, B25 90 m, C25 45 m; not in the manual;
+`KORTSLUITVAST_VANAF` = 45 m), `PATRONEN` (vol / om en om / 1 op 2 / 1 op 3 / vrij), `AANSLUITINGEN` (plug & play
+or zelfbouw, each with its `begin` and `eind` articles and the `legenda` text for the
+dark heads of the drawing), `MONTAGES` (opbouw, ketting 2 m, staalkabel 2 m / 4 m) with `VERSTELBAAR`
 and `DAMWANDHAAK`, `BLINDPLATEN`, `NOOD_BLINDPLAAT` (blindplaat + Maximus, the emergency luminaire on a
 blind plate), `SENSOREN` (blindplaat + Esylux Basic / Esylux DUO DALI / Esylux Slave, and the BEG
 melders for 16 m: Master / Master DALI-2 / Slave; `dali` and `slave` drive the warnings), `TUSSENSTUKKEN` and `GROEPEN` (the order of the bill of materials).
@@ -71,8 +76,10 @@ list had that the tool cannot place — since 17-12-2026 also a column that mixe
 with an eindkap or the feed-in kabel: the manual lets begin and end be chosen apart, the
 tool knows only the two pairs, so it becomes zelfbouw and the report says so) and
 `verschillen` (list against tool; when the articles per mounting point (`PER_PUNT`: the
-sets, the verstelbare beugel, the damwandhaken) differ, the reason is added: the tool
-counts the points by the manual, a list from the werkboek by lengte/2 + 1).
+sets, the verstelbare beugel, the damwandhaken) differ *and* the number of points differs
+— the list's points are the most of any `PER_PUNT` article in its column — the reason is
+added: the tool counts the points by the manual, a list from the werkboek by
+lengte/2 + 1; a different article on the same number of points gets no reason).
 `neemMaterialenOver()` puts it in the project and shows the report above the rooms.
 
 **The werktekening (PDF).** The button "Werktekening (PDF) inlezen" next to it reads the
@@ -644,8 +651,8 @@ said about this line, `null` without one — see above).
   start of the line, the invoer included).
 - `profielen[]`: per run between tussenstukken the split 3 BU → 2 BU → 1 BU
   (`draagprofielen` from the data by length).
-- `montagepunten` follow the manual (Handleiding Lichtlijn PRX V1.1, page 4, step 3:
-  "Minimaal 1 installatiepunt per 2,3 meter", the figure: the first point
+- `montagepunten` follow the manual (Handleiding Lichtlijn PRX V1.1, page 2, the LET OP
+  box beside step 1: "Minimaal 1 installatiepunt per 2,3 meter", the figure: the first point
   `MONTAGE_KOP_MIN`–`MONTAGE_KOP_MAX` = 50–500 mm from the head, then at most
   `MONTAGE_TUSSEN_MAX` = 2300 mm between two points): `montageBasis` is the fewest points
   that keep both ends within 500 mm and every gap within 2300 mm, at least 2:
@@ -684,17 +691,23 @@ drawn is always also counted, and the other way round. `lijnMeldingen(lijn, ob, 
 50 m without middenvoeding (the text says the 50 m is Distrilight's article list, not the
 manual), more than 600 W of modules per aan/uit master (`SENSOR_MAX_W` over the driver's
 wattage: 10 × 60 W, 8 × 75 W, 5 × 115 W; a DALI master does not switch the load and has
-no such limit), a slave without master,
+no such limit; what one master switches is its switching group, so in a room ticked
+"samen geschakeld" the watts of all its lines, each × its `aantal`, over the room's
+aan/uit masters — the let-op "In de ruimte (samen geschakeld) …" on the line that carries
+the master, and no per-line one beside it), a slave without master,
 a DALI sensor on a non-DALI line, a BU left over, on a line with nood modules the info
 "Noodpakket: … een ongeschakelde voeding nodig, de nood-L" (the manual's page 5 schema:
 L1–L3 switched, "+ Un-Switched Supply as Emergency L wire"; `lijnpagina:true`, so the PDF
-prints it too), the automaat advice below and, above
-45 m, the kortsluitvast lengths of the Distrilight kennisblad (an info that says it is
-not from the manual). The automaat messages carry `automaat:true`; `lijnTelt()` asks
-with `{zonderAutomaat:true}`, because the advice itself walks the project's lines and
-never makes a line not count.
+prints it too), on a doorgelust line a let-op when the feed-out has no End-Box to come
+out of (`voedingVan()` finds the line it hangs on: none — the first in the numbering, or
+the one before does not count — or one that ends in an eindkap, zelfbouw, also the copy
+before it on a zelfbouw line ×n; the manual has the feed-out only as "End-Box + Kabel";
+`lijnpagina:true`), and the automaat advice and the kortsluitvast lengths below. The
+automaat messages carry `automaat:true`; `lijnTelt()` asks with `{zonderAutomaat:true}`
+(no doorlus and no automaat messages), because those walk the project's lines and never
+make a line not count.
 
-**Automaat (kortsluiting).** The manual's page 5 gives per driver the inrush current
+**Automaat (kortsluiting).** The manual's page 1 gives per driver the inrush current
 (Ipeak, Twidth) and the maximum number of drivers per automaat, B10/B16/C10/C16;
 `DRIVERS` holds that table literally, `AUTOMATEN` the four. `driverVan(code)` takes the
 driver from the module code: UO → 115 W or, DALI, 110 W; HO → 75 W or 75 W DALI;
@@ -704,16 +717,32 @@ of the 295 modules' descriptions for its wattage). What sits on one automaat is 
 of a line between a middenvoeding or doorvoerstuk (`lijnDelen(ob)`; the manual draws
 those as Groep 1 / Groep 2) is a group of its own; a doorgelust line continues the
 group of the last part of the line before it, also from copy to copy of a line ×n; a
-line that does not count breaks the chain. `automaatAdvies(g)` says nothing while the
-group fits on every automaat in the table (≤ the B10 maximum, the strictest driver of
-the group when they differ); above that an **info** with the automaten that do fit and
-the number of groups the others need, or a **let-op** when none of the four does. The
-text (`automaatMeldingen()`) names the drivers, the four maxima, the inrush current, and
-what to do: spread the modules over the phases (the L1/L2/L3 choice on every module,
-step 6), each with its own automaat, or feed a part separately with a middenvoeding or
-doorvoerstuk — and when even a C16 needs more than three groups, that the three phases
-of one feed are not enough. One text per group; on the line page of the PDF under the
-montage paragraph.
+line that does not count breaks the chain. Each group carries `railMm`, the rail on that
+one feed: the parts added up, a part running to the middle of its tussenstuk
+(`lijnDelen()` gives `mm` per part; the feed-out cables are not counted).
+`automaatAdvies(g)` says nothing while the group fits on every automaat in the table
+(≤ the B10 maximum, the strictest driver of the group when they differ); above that an
+**info** with the automaten that do fit and the number of groups the others need, or a
+**let-op** when none of the four does. An automaat on which the group's rail is not
+kortsluitvast by the kennisblad (`KORTSLUITVAST`: over 94,74 m on a B16, over 68,76 m on a
+C16) drops out (`kortTe`): it is neither in `past` nor in `nodig`, because spreading over
+the phases does not shorten the rail per automaat (every phase runs the whole rail) —
+only a middenvoeding or doorvoerstuk does. The B10 and the C10 are not on the
+kennisblad, so they are never ruled out on length (the text says so). The text
+(`automaatMeldingen()`) names the drivers, the four maxima, the inrush current, which
+automaat drops out on the kennisblad and why, and what to do: spread the modules over
+the phases (the L1/L2/L3 choice on every module, step 6), each with its own automaat, or
+feed a part separately with a middenvoeding or doorvoerstuk — and when even the widest
+automaat that is left needs more than three groups, that the three phases of one feed
+are not enough. Where it is said: "op deze lijn", "op elk van de N identieke lijnen"
+(only when every copy is a group alone — when the last copy is doorgelust into the next
+line, the copies that are alone are named: "op lijn 1 en lijn 2 (elk een eigen
+voeding)"), "op het deel … tussen …", or "op één voeding: lijn 1 en lijn 2 (doorgelust)".
+Beside it, per group with more than 45 m of rail (`KORTSLUITVAST_VANAF`), the
+**kortsluitvast** message: "Kortsluitvast (kennisblad Distrilight, niet in de
+handleiding): <rail> m draagrail <waar>; het kennisblad geeft hoogstens …", and whether a
+B16 and a C16 hold it — an info, or a let-op when neither does ("voed een deel apart").
+One text per group; on the line page of the PDF under the montage paragraph.
 
 **Layout.** The page is the suite's two-column `.cfg-layout` from `zijpaneel.css` (since December 2026, the same as the railconfigurator and the armaturenboek): the cards of the three steps on the left, the navy "Live overzicht" panel on the right — project name, the counts (lines, rooms, fixtures of the projectboek, lichtplan), the materiaallijst of the lines as `.cfg-art-row`s, the warnings (`.cfg-warn` for a line's fout, `.cfg-tip` for a let-op, plus the fixture, lichtplan and briefing warnings) and the buttons Download PDF (`.hoofd`), Preview PDF, Project opslaan and Alles wissen (`.knop-gevaar`); under 980 px the panel drops below the form and the `.cfg-balk` holds the three buttons at the bottom. `tekenSamenvatting()` fills the panel. The page keeps `minmax(0,1fr)` for the left column above 980 px, or the wide line drawing pushes the panel off the screen.
 
@@ -756,8 +785,11 @@ the montage paragraph (`montageTekst()`: the number, the head distance, the gap 
 manual's rule, the extra nood points), the automaat advice of that line, the aansluiting
 paragraph (with zelfbouw: remove the end connector at the eindkap, step 9B; doorgelust:
 the feed-out kabel comes out of the End-Box at the end of the previous line, the manual's
-end option 3), a legend (with FO and MV and what the manual draws for them, only when
-the line has them — `tussenLegenda(ob)`, on the screen too), the table "Onderdelen van deze lijn" (the
+end option 3 — only when that line has an End-Box, otherwise "zie de let-op hierboven";
+the names keep their capitals through `kleineletter()`), a legend (the dark heads by the
+line's aansluiting, `AANSLUITINGEN[].legenda` through `hoofdletter()`: Feed-In-Box /
+End-Box, or eindkap + feed-in-kabel and eindkap; with FO and MV and what the manual draws
+for them, only when the line has them — `tussenLegenda(ob)`; both on the screen too), the table "Onderdelen van deze lijn" (the
 line's own `lijnArtikelen()`, ×1, with the number of identical lines in the heading) and
 the table "Draagprofielen in volgorde" with Nr, Vanaf de muur (m), Lengte (mm),
 Draagprofiel, Artikelnummer) → the chapter page Armaturen and the Armaturenlijst (`armLijstKolommen()`), when there are fixtures. It returns `{bytes, bookGroups, ownPageCount, naIntroductie}`.
@@ -773,7 +805,8 @@ the number the next download gets.
 **Project save/restore** as in `bandrasters.html`: `slaProjectOp()` bakes
 `projectPayload()` (project, ruimtes, lijnen, actief, boek, werktekening, the uploaded presenter PDFs from `armEigenPresenters()`, the lichtplan PDFs) into a copy of the page
 (`OPGESLAGEN_PROJECT`, `<base href>`), `herstelProject()` merges a payload over
-`leegLijn()` defaults, turns the first version's per-line room *names* into rooms, and merges the boek over `leegBoek()` (a project saved before December 2026 opens with an empty boek; fixture slots beyond the twelve are added to `ARMATUREN`); `ProjectOpslag.koppel()`
+`leegLijn()` defaults (except the damwandhaak of a line saved without `damwandType`:
+`herstelDamwand()` gives it the Ø 4,0 it always had), turns the first version's per-line room *names* into rooms, and merges the boek over `leegBoek()` (a project saved before December 2026 opens with an empty boek; fixture slots beyond the twelve are added to `ARMATUREN`); `ProjectOpslag.koppel()`
 gives the dirty flag, the restore bar and Ctrl+S, and keeps the browser copy light (no presenters, no lichtplan). `wisAlles()` empties everything, the uploaded presenters and the lichtplan included. `lichtlijn.html?demo` fills the
 workbook example (fixed date), `?demo=pdf` also opens the preview — that is what
 `tools/pdfbaseline.mjs` uses.
@@ -781,7 +814,7 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 **Where to look:**
 - a new article, or a changed description → `docs/bronnen/lichtlijn/artikellijst.csv`, then `node tools/maak-lichtlijn-data.mjs`
 - a rule (pattern, mounting, nood, sensors) → the constants at the top and `lijnOpbouw()`, `lijnArtikelen()`, `lijnMeldingen()`; the proofs in `tools/controleer-logica.mjs` ("lichtlijn")
-- what the manual says (mounting points, aansluiting, drivers per automaat) → `docs/bronnen/lichtlijn/handleiding-PRX-V1.1.md` (the facts, with page numbers), the `MONTAGE_`, `AUTOMATEN` and `DRIVERS` constants, `voedingsGroepen()`, `automaatAdvies()`, `automaatMeldingen()`; the proofs in `tools/controleer-logica.mjs` ("lichtlijn: de handleiding")
+- what the manual says (mounting points, aansluiting, drivers per automaat) → `docs/bronnen/lichtlijn/handleiding-PRX-V1.1.md` (the facts, with page numbers), the `MONTAGE_`, `AUTOMATEN`, `DRIVERS` and `KORTSLUITVAST` constants (the last from `docs/bronnen/lichtlijn/kortsluitvast.jpg`, not the manual), `lijnDelen()`, `voedingsGroepen()`, `voedingVan()`, `automaatAdvies()`, `automaatMeldingen()`; the proofs in `tools/controleer-logica.mjs` ("lichtlijn: de handleiding")
 - the drawing on screen or in the PDF → `lijnRijen()`, then `lijnSvg()` or `tekenLijnPdf()`; the screen look (the light-blue `.tekenvak`, yellow armatures with a navy edge, grey blind plates, the profile row in units, seams and × only on hover or while dragging) is CSS in the page, in the railconfigurator's style
 - dragging → `koppelSlepen()`
 - choosing lines and editing them together → `SELECTIE`, `geselecteerdeLijnen()`, `selecteer()`, `lijnHandtekening()`, `selecteerZelfde()` (and the reset in `herstelProject()`); `pasToe` and `vernieuwKop()` in `tekenLijn()`, `opAlle` in `koppelSlepen()` with `verwijderBlindplaat()` and `zetArmatuur()`, the bar and the click handler in `tekenWerktekening()`, the number discs and their collision rule at the end of `overzichtPrimitieven()`; the proofs in `tools/controleer-logica.mjs` ("lijnen kiezen en samen bewerken")
@@ -818,10 +851,16 @@ grow; the verstelbare beugel and the damwandhaak now count it too. Measured with
 (three nood modules) 24 → 21 sets, room B 24,948 m 14 → 12, a 58,6 m line of 38 modules
 from a real list 31 → 27, an 11,2 m line 7 → 6, a 74,9 m zelfbouw line 39 → 34, a 2,0 m
 line 3 → 2, a 26,5 m UO line 15 → 13. The first point now sits 0,45–0,49 m from the head
-(it was at 0, on the end piece). This answers open point 24 (the workbook's colleague
+(it was at 0, on the end piece). *(Corrected after the review of the same day, measured
+again with the code before and after: the workbook's room A has its three nood on blind
+plates — Maximus, no extra point — and went **21 → 18**, not 24 → 21; the "2,0 m line" is
+the 2,028 m line of the proofs; 0,45–0,49 m holds on the lines of 11 m and up, the
+2,028 m line has its points 0,307 m from the head — the head distance is anything from
+about 0,3 to 0,5 m, in proportion 500 : 2300 to the gap.)* This answers open point 24 (the workbook's colleague
 rounded down, the tool up): the manual's rule replaces both. The workbook example still
 differs from the tool, now only in the mounting (the list 26 and 18, the tool 23 and 16
-with the sets), and the proofs say so.
+with the sets), and the proofs say so. *(Correction: those are the numbers of the 10160
+materials list; the workbook example itself says 20 and 13 points, the tool 18 and 12.)*
 
 **Zelfbouw.** The manual's begin option 2 is "7 + 8 Eindkap + Kabel" and the end option
 2 is "7 Eindkap": two eindkappen 1006406 per zelfbouw line. The tool counted one (the
@@ -843,7 +882,9 @@ counts (a choice: the manual gives no rule for a mix; the strictest is the safe 
 The advice speaks of the phases because the manual's step 6 has the installer choose
 L1/L2/L3 on every module. The kennisblad note stays, as info, with "(kennisblad
 Distrilight, niet in de handleiding)" in front. Measured: the workbook example and the
-DXF projects (14 HO modules per line at most, the B10 holds 15) get no advice; the
+DXF projects (14 HO modules per line at most, the B10 holds 15) get no advice *(correction:
+true for the workbook (13 HO) and the warehouse DXF (14 HO); the test drawing with 19–24
+HO modules per line does get an info — a B16 or C10 up to 24 HO, two groups on a B10)*; the
 58,6 m line of 38 modules of 60 W a let-op (none of the four holds 38: B10 4 groups,
 the others 2); the 74,9 m zelfbouw line of 25 an info (only a C16). The advice comes
 on the screen's line readout, the side panel only lists the let-ops (as for every
@@ -891,7 +932,9 @@ verifier per reader tried to refute each finding; 45 findings, 32 stood — seve
   without a word, 0,25 m short; the report now says so.
 - *The kennisblad Kortsluitvast* also has a table "Aantal drivers op MCB" — for other
   drivers (Osram 60/120 W, Xitanium DALI 75/150 W, the old system). The tool takes the
-  manual's table; the kennisblad's rail lengths stay as the info above 45 m.
+  manual's table; the kennisblad's rail lengths stay as the info above 45 m. *(Same day,
+  after the review: the rail lengths now count per voedingsgroep and rule automaten out
+  of the advice — see below.)*
 
 Put to inside sales or Pragmalux instead (open points): the verstelbare beugel 1044965
 per point on top of the ketting set, which already has a beugel (the manual shows it as
@@ -913,6 +956,59 @@ points). The proofs went from 1120 to 1141 checks; 21 sabotages of the new rules
 montage formula, the head distance, the nood point, the zelfbouw eindkap, the driver
 table, the driver choice, the groups, the chains, the middenvoeding, the strictest
 driver, the info/let-op boundary, the phase sentence, the texts) all went red.
+
+### 17 December 2026 — the review of the manual round
+
+An independent review of that commit (three readers — the mounting points, the automaat
+advice, every text against the manual — each with a verifier that ran the real code; 14
+findings, 13 stood) found two things that mattered and a handful of smaller ones.
+
+**The advice contradicted the line under it.** The automaat advice took only the
+manual's driver table; the kennisblad's rail lengths stood beside it as a separate info,
+per line. So a 74,9 m zelfbouw line of 25 × 60 W was told "Op één automaat: een C16",
+and one line lower "hoogstens … 68,8 m op een C16". Two doorgeluste lines of 38,7 m — 77,4 m
+of rail on one C16 — got no kortsluitvast note at all (each line was under 45 m), while a
+57,6 m line split by a middenvoeding into two parts of about 29 m did. Now the rail counts
+per voedingsgroep, like the drivers (`railMm`, `lijnDelen()` with `mm`), and an automaat on
+which that rail is not kortsluitvast by the kennisblad drops out of the advice, also
+spread over the phases: every phase runs the whole rail, only a middenvoeding or a
+doorvoerstuk shortens it. The B10 and the C10 are not on the kennisblad and are never
+ruled out on length; the text says they are not on it rather than invent a figure.
+Measured: on the test drawing with 24 HO modules per line, the four lines of 72,316 m said
+"een B16, C10 of C16" and now say "Een C16 valt af … Op één automaat: een B16 of C10"; the
+warehouse DXF (14 HO, 57,0 m and 47,9 m) keeps no advice, its kortsluitvast note now names
+the rail it is about. The 74,9 m zelfbouw line went from info ("een C16") to let-op (none
+of the four on one automaat: B16 or C10 over two phases).
+
+**The 600 W per sensor ignored a room switched together.** The check took the line's
+own modules over the line's own masters; in a room ticked "samen geschakeld" the master
+of one line switches every line, and the slave lines have no master to divide by — three
+lines of 8 × 60 W on one BEG Master (1440 W) passed. Now the switching group counts, as it
+already did for the master/slave messages.
+
+**Smaller.** "Op elk van de 3 identieke lijnen" when the last copy was doorgelust into the
+next line (it is in that chain, not alone) — now the copies that are alone are named. The
+doorlus text said the feed-out comes out of the End-Box of the previous line even when
+that line was zelfbouw and ends in an eindkap, or when there was no line before — now a
+let-op (also on the PDF line page) and the End-Box sentence only where there is one. The
+legend called the dark heads "Feed-In-Box / End-Box" on a zelfbouw line — now by the
+line's aansluiting. The import report blamed the manual's rule for a difference in the
+mounting articles when the number of points was the same (a 1044965 beugel on an opbouw
+list) — now only when the count differs. A project saved between 1 and 7 December (lines
+without `damwandType`, the hook then always 1088204) opened on the new default Ø 3,0 —
+`herstelDamwand()` gives it back its Ø 4,0. The proof "het advies is nooit een fout" only
+asked `lijnTelt()`, which never runs the advice; it now checks every automaat message of
+five extreme cases. Page numbers in this file (the 2,3 m rule is on page 2, the driver
+table on page 1) and the measurements above are corrected with a note. The
+kennisblad's own "Aantal drivers op MCB" table (Osram and Xitanium drivers) was raised and
+not taken up: its labels are other drivers, its rows not the manual's.
+
+Checks went from 1151 to 1162; 14 sabotages of the new rules (the rail out of the advice,
+the rail per line instead of per group, a tussenstuk that does not cut the rail, "elk van
+de N" always, the room's sensor check silenced or doubled with the line's, the two
+doorlus let-ops, the old hook, the import reason, the zelfbouw legend, an advice of soort
+fout, the kortsluitvast message gone, the phase sentence over the dropped automaten) all
+went red.
 
 ### December 2026 — the drawing from DIALux (DXF), without the list
 

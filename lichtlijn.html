@@ -453,6 +453,17 @@ const DRIVERS = {
   '115':   {naam:'115 W (UO)',      w:115,      piek:56.4, duur:132, max:{B10:7,  B16:12, C10:12, C16:20}},
   '110DA': {naam:'110 W DALI (UO)', w:110, piek:5.1,  duur:760, max:{B10:10, B16:16, C10:16, C16:27}},
 };
+/* Kortsluitvast: het kennisblad "LED Lichtlijnsysteem Kortsluitvast Info" van
+   Distrilight (docs/bronnen/lichtlijn/kortsluitvast.jpg, "Draagrail lengte in relatie met
+   automaat", draaddikte 2,5): hoogstens zoveel mm draagrail op één automaat. De
+   handleiding noemt geen lengtes. De B10 en de C10 staan niet op het kennisblad (de tool
+   zegt daar niets over), de B25 en de C25 niet in de tabel van de handleiding. Het geldt
+   per voedingsgroep: over de fasen verdelen maakt de rail per automaat niet korter (elke
+   fase loopt de hele rail door), een middenvoeding of een doorvoerstuk wel. Boven de
+   kortste lengte (45 m) zegt de tool het erbij; tot 17-12-2026 per lijn, zonder te kijken
+   naar doorgeluste lijnen en tussenstukken. */
+const KORTSLUITVAST = {B16:94740, C16:68760, B25:90000, C25:45000};
+const KORTSLUITVAST_VANAF = 45000;
 
 const PATRONEN = [
   {id:'vol',   naam:'Vol — elke positie een armatuur',            blind:0},
@@ -469,8 +480,10 @@ const PATRONEN = [
    ("7 + 8 Eindkap + Kabel") en aan het eind een eindkap - twee eindkappen per lijn. Tot
    17-12-2026 telde de tool er bij zelfbouw maar één. */
 const AANSLUITINGEN = [
-  {id:'plug',     naam:'Plug & play — invoer en afdekking (Feed-In-Box en End-Box), elk incl. 25 cm profiel', begin:['1027715'], eind:['1027722'], kop:true},
-  {id:'zelfbouw', naam:'Zelfbouw — begin: eindkap + feed-in-kabel, eind: eindkap',    begin:['1006406', '1006376'], eind:['1006406'], kop:false},
+  {id:'plug',     naam:'Plug & play — invoer en afdekking (Feed-In-Box en End-Box), elk incl. 25 cm profiel', begin:['1027715'], eind:['1027722'], kop:true,
+   legenda:'invoer / afdekking (Feed-In-Box / End-Box)'},
+  {id:'zelfbouw', naam:'Zelfbouw — begin: eindkap + feed-in-kabel, eind: eindkap',    begin:['1006406', '1006376'], eind:['1006406'], kop:false,
+   legenda:'begin: eindkap + feed-in-kabel; eind: eindkap'},
 ];
 /* Doorlussen: hangt een lijn achter de vorige (lijn 1 -> 2 -> 3), dan hebben alleen de
    lijnen die gevoed worden, 2 en 3, de elektro feed-out nodig - en verder niets (de
@@ -495,6 +508,10 @@ const DAMWANDHAKEN = [
 ];
 const DAMWANDHAAK = DAMWANDHAKEN[0].code;
 function damwandhaak(id){ return DAMWANDHAKEN.find(d => d.id === id) || DAMWANDHAKEN[0]; }
+/* De haak van een opgeslagen lijn: een lijn van vóór 7-12-2026 heeft geen damwandType,
+   en toen was de haak altijd 1088204 (Ø 4,0); de standaard van leegLijn() (Ø 3,0, sinds
+   17-12-2026) geldt alleen voor nieuwe lijnen (review 17-12-2026). */
+function herstelDamwand(l){ return l && Object.prototype.hasOwnProperty.call(l, 'damwandType') ? l.damwandType : '4.0'; }
 /* de artikelen die per montagepunt tellen: de set, de verstelbare beugel, de damwandhaak */
 const PER_PUNT = new Set(MONTAGES.map(m => m.set).concat([VERSTELBAAR], DAMWANDHAKEN.map(d => d.code)));
 /* De UO-module (Highlum) is 2039 mm en krijgt in de lijn altijd een halve blindplaat
@@ -1018,26 +1035,28 @@ function driverVan(code){
    doorvoerstuk ("Stroomonderbreker / Groep 1", "Power / Groep 2", stap 8C) en aan beide
    kanten van een middenvoeding ("Power / Groep 1", "Power / Groep 2", stap 8D) een
    eigen groep. Per deel waar het begint en eindigt (invoer, midden, doorvoer, eind) en
-   het aantal drivers: de modules, met en zonder nood. */
+   het aantal drivers: de modules, met en zonder nood; en mm, de lengte van de rail van
+   dat deel (voor KORTSLUITVAST), met de grens in het midden van het tussenstuk. */
 function lijnDelen(ob){
   const delen = [];
-  let van = 'invoer', n = 0;
+  let van = 'invoer', n = 0, vanMm = 0;
   ob.posities.forEach(p => {
     if(p.soort === 'module') n++;
     const t = ob.tussen.find(t => t.i === p.i);
-    if(t){ delen.push({van, tot:t.soort, n}); van = t.soort; n = 0; }
+    if(t){ const totMm = t.van + DOORVOER / 2; delen.push({van, tot:t.soort, n, mm:totMm - vanMm}); van = t.soort; n = 0; vanMm = totMm; }
   });
-  delen.push({van, tot:'eind', n});
+  delen.push({van, tot:'eind', n, mm:ob.lengteMm - vanMm});
   return delen;
 }
 const DEEL_PLEK = {invoer:'de invoer', eind:'het eind', midden:'de middenvoeding', doorvoer:'het doorvoerstuk'};
 /* De voedingsgroepen van het project: wat samen op één automaat komt. Elk deel van een
    lijn (lijnDelen) is een groep; een doorgeluste lijn (doorlussen: gevoed vanuit de
-   vorige lijn met de feed-out, handleiding stap 9: "End-Box + Kabel") zet de groep van
-   het laatste deel van de vorige lijn voort, ook van kopie tot kopie bij een lijn ×n.
-   De volgorde is die van de nummering; een lijn die niet meetelt breekt de keten. Per
-   groep de leden ({lijn, kopie, deel, delen}) en de drivers per soort (onbekend: een
-   module die de tool niet kan ontleden). */
+   vorige lijn met de feed-out, handleiding blz. 2, eind optie 3: "End-Box + Kabel") zet
+   de groep van het laatste deel van de vorige lijn voort, ook van kopie tot kopie bij een
+   lijn ×n. De volgorde is die van de nummering; een lijn die niet meetelt breekt de
+   keten. Per groep de leden ({lijn, kopie, deel, delen}), de drivers per soort
+   (onbekend: een module die de tool niet kan ontleden) en railMm, de draagrail op die
+   ene voeding (de delen bij elkaar opgeteld; de feed-out kabels niet). */
 function voedingsGroepen(lijnen, ruimtes){
   const groepen = [];
   let open = null;
@@ -1048,34 +1067,51 @@ function voedingsGroepen(lijnen, ruimtes){
     const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
     for(let k = 0; k < keer; k++) delen.forEach((d, j) => {
       let g = j === 0 && lijn.doorlussen ? open : null;
-      if(!g){ g = {leden:[], drivers:{}, onbekend:0}; groepen.push(g); }
+      if(!g){ g = {leden:[], drivers:{}, onbekend:0, railMm:0}; groepen.push(g); }
       g.leden.push({lijn, kopie:k, deel:j, delen});
       if(drv) g.drivers[drv] = (g.drivers[drv] || 0) + d.n; else g.onbekend += d.n;
+      g.railMm += d.mm;
       open = g;
     });
   }));
   return groepen;
 }
+/* De lijn waar een doorgeluste lijn zijn stroom van krijgt: het lid vóór zijn eerste
+   deel in zijn voedingsgroep, of null (de eerste lijn van de nummering, of de lijn ervoor
+   telt niet mee). */
+function voedingVan(lijn, lijnen, ruimtes){
+  const isBegin = x => x.lijn === lijn && x.kopie === 0 && x.deel === 0;
+  const g = voedingsGroepen(lijnen, ruimtes).find(g => g.leden.some(isBegin));
+  const i = g ? g.leden.findIndex(isBegin) : -1;
+  return i > 0 ? g.leden[i - 1].lijn : null;
+}
 /* Het advies voor één groep, of null als hij op elke automaat uit de tabel past (dan is
    er niets te kiezen: "als het nodig is", de gebruiker). Per automaat hoeveel groepen er
    nodig zijn (ceil(drivers / max)); past hij op geen enkele, dan een let-op, anders info.
    Verschillende drivers in één groep (doorgeluste lijnen met een andere module): de
-   handleiding geeft alleen aantallen per soort, dus de tool rekent met de strengste. */
+   handleiding geeft alleen aantallen per soort, dus de tool rekent met de strengste.
+   Een automaat waarop de rail van de groep niet kortsluitvast is (KORTSLUITVAST, het
+   kennisblad) valt af, ook verdeeld over de fasen: hij staat in kortTe en niet in past
+   of nodig (review 17-12-2026: de tool raadde een C16 aan voor 74,9 m rail, terwijl de
+   melding eronder zei dat een C16 hoogstens 68,76 m houdt). */
 function automaatAdvies(g){
   const soorten = Object.keys(DRIVERS).filter(s => g.drivers[s] > 0);
   const n = soorten.reduce((t, s) => t + g.drivers[s], 0);
   if(!n) return null;
   const max = A => Math.min.apply(null, soorten.map(s => DRIVERS[s].max[A]));
   if(n <= max('B10')) return null;
-  const past = AUTOMATEN.filter(A => n <= max(A)), nodig = {};
-  AUTOMATEN.forEach(A => { nodig[A] = Math.ceil(n / max(A)); });
-  return {soort:past.length ? 'info' : 'letop', n, soorten, past, nodig, max:AUTOMATEN.map(A => max(A))};
+  const kortTe = AUTOMATEN.filter(A => KORTSLUITVAST[A] != null && (g.railMm || 0) > KORTSLUITVAST[A]);
+  const bruikbaar = AUTOMATEN.filter(A => !kortTe.includes(A));
+  const past = bruikbaar.filter(A => n <= max(A)), nodig = {};
+  bruikbaar.forEach(A => { nodig[A] = Math.ceil(n / max(A)); });
+  return {soort:past.length ? 'info' : 'letop', n, soorten, past, nodig, kortTe, max:AUTOMATEN.map(A => max(A))};
 }
 function lijstTekst(a, woord){ return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ' + (woord || 'en') + ' ' + a[a.length - 1]; }
 /* De meldingen over de automaat voor één lijn: per groep waar de lijn in zit en die
    advies nodig heeft één tekst (dezelfde tekst één keer, bij een lijn ×n zonder
-   doorlussen zijn de kopieën gelijk). Elke melding heeft automaat:true (de lijnpagina
-   van de PDF zet ze onder "Automaat"). */
+   doorlussen zijn de kopieën gelijk), en per groep met meer dan KORTSLUITVAST_VANAF rail
+   de lengtes van het kennisblad. Elke melding heeft automaat:true (de lijnpagina van de
+   PDF zet ze onder de montage). */
 function automaatMeldingen(lijn, lijnen, ruimtes){
   if(!(lijnen || []).includes(lijn)){ lijnen = [lijn]; }
   const groepen = voedingsGroepen(lijnen, ruimtes || []).filter(g => g.leden.some(x => x.lijn === lijn));
@@ -1088,34 +1124,56 @@ function automaatMeldingen(lijn, lijnen, ruimtes){
     const deel = x.delen.length < 2 ? '' : x.deel === 0 ? ' tot ' + DEEL_PLEK[x.delen[0].tot] : x.deel === x.delen.length - 1 ? ' vanaf ' + DEEL_PLEK[x.delen[x.deel].van] : ' tussen ' + DEEL_PLEK[x.delen[x.deel].van] + ' en ' + DEEL_PLEK[x.delen[x.deel].tot];
     return (eigen ? eigen + (keer > 1 ? ' (' + (x.kopie + 1) + '/' + keer + ')' : '') : nr ? 'lijn ' + (nr.van + x.kopie) : 'deze lijn') + deel;
   };
+  const meld = (soort, tekst) => { if(gezien.has(tekst)) return; gezien.add(tekst); uit.push({soort, tekst, automaat:true}); };
   groepen.forEach(g => {
     const a = automaatAdvies(g);
-    if(!a && !g.onbekend) return;
+    const railLang = g.railMm > KORTSLUITVAST_VANAF;
+    if(!a && !g.onbekend && !railLang) return;
     let waar;
     if(g.leden.length === 1){
       const x = g.leden[0];
       const keer = Math.max(1, Math.round(Number(x.lijn.aantal) || 1));
-      waar = x.delen.length < 2 ? (keer > 1 ? 'op elk van de ' + keer + ' identieke lijnen' : 'op deze lijn') : 'op het deel ' + (keer > 1 ? 'van elk van de ' + keer + ' identieke lijnen' : 'van deze lijn') + ' tussen ' + DEEL_PLEK[x.delen[x.deel].van] + ' en ' + DEEL_PLEK[x.delen[x.deel].tot] + ' (een eigen groep, zoals de handleiding hem tekent)';
+      /* de kopieën van deze lijn die met dit deel elk een groep alleen zijn: hangt de
+         laatste kopie aan de volgende lijn (die is doorgelust), dan is die er geen en
+         geldt "elk van de identieke lijnen" niet (review 17-12-2026) */
+      const alleen = groepen.filter(h => h.leden.length === 1 && h.leden[0].lijn === x.lijn && h.leden[0].deel === x.deel).map(h => h.leden[0]);
+      if(keer > 1 && alleen.length < keer) waar = 'op ' + lijstTekst(alleen.map(naam)) + (alleen.length > 1 ? ' (elk een eigen voeding)' : '');
+      else waar = x.delen.length < 2 ? (keer > 1 ? 'op elk van de ' + keer + ' identieke lijnen' : 'op deze lijn') : 'op het deel ' + (keer > 1 ? 'van elk van de ' + keer + ' identieke lijnen' : 'van deze lijn') + ' tussen ' + DEEL_PLEK[x.delen[x.deel].van] + ' en ' + DEEL_PLEK[x.delen[x.deel].tot] + ' (een eigen groep, zoals de handleiding hem tekent)';
     } else waar = 'op één voeding: ' + lijstTekst(g.leden.map(naam)) + ' (doorgelust)';
-    let tekst;
-    if(!a) tekst = 'Automaat: van ' + g.onbekend + ' module' + (g.onbekend === 1 ? '' : 's') + ' ' + waar + ' kent de tool de driver niet; de handleiding geeft het maximum per automaat per driver.';
-    else {
-      const soortTekst = a.soorten.length === 1 ? 'van ' + DRIVERS[a.soorten[0]].naam : '(' + lijstTekst(a.soorten.map(s => g.drivers[s] + ' van ' + DRIVERS[s].naam)) + ')';
-      const aanloop = lijstTekst(a.soorten.map(s => (a.soorten.length > 1 ? DRIVERS[s].naam + ': ' : '') + String(DRIVERS[s].piek).replace('.', ',') + ' A gedurende ' + DRIVERS[s].duur + ' µs'));
-      const per = lijstTekst(AUTOMATEN.map((A, i) => a.max[i] + ' op een ' + A));
-      const groepen = lijstTekst(AUTOMATEN.filter(A => a.nodig[A] > 1).map((A, i) => 'met een ' + A + (i ? ' ' : ' zijn het ' + (a.past.length ? '' : 'minstens ')) + a.nodig[A] + (i ? '' : ' groepen')));
-      tekst = 'Automaat: ' + a.n + ' drivers ' + soortTekst + ' ' + waar + '. Volgens de handleiding hoogstens ' + per
-        + (a.soorten.length > 1 ? ', de strengste van de drivers in deze groep' : '') + ' (aanloopstroom per driver ' + aanloop + '). '
-        + (a.past.length ? 'Op één automaat: een ' + lijstTekst(a.past, 'of') + '; ' : 'Op één automaat uit de tabel past dit niet: ') + groepen
-        /* een voeding heeft drie fasen (de fasekeuze L1/L2/L3 op elke module, stap 6):
-           vraagt zelfs een C16 meer dan drie groepen, dan is verdelen over de fasen niet genoeg */
-        + (Math.min(...AUTOMATEN.map(A => a.nodig[A])) > 3
-          ? ' — dat zijn meer groepen dan de drie fasen van één voeding: voed een deel apart met een middenvoeding of een doorvoerstuk, en verdeel per deel de modules over de fasen (de fasekeuze L1, L2 of L3 op elke module, stap 6 van de handleiding), elk met een eigen automaat.'
-          : ' — verdeel de modules dan over de fasen (de fasekeuze L1, L2 of L3 op elke module, stap 6 van de handleiding), elk met een eigen automaat, of voed een deel apart met een middenvoeding of een doorvoerstuk.');
+    const rail = mTekst(g.railMm) + ' m draagrail';
+    if(a || g.onbekend){
+      let tekst;
+      if(!a) tekst = 'Automaat: van ' + g.onbekend + ' module' + (g.onbekend === 1 ? '' : 's') + ' ' + waar + ' kent de tool de driver niet; de handleiding geeft het maximum per automaat per driver.';
+      else {
+        const soortTekst = a.soorten.length === 1 ? 'van ' + DRIVERS[a.soorten[0]].naam : '(' + lijstTekst(a.soorten.map(s => g.drivers[s] + ' van ' + DRIVERS[s].naam)) + ')';
+        const aanloop = lijstTekst(a.soorten.map(s => (a.soorten.length > 1 ? DRIVERS[s].naam + ': ' : '') + String(DRIVERS[s].piek).replace('.', ',') + ' A gedurende ' + DRIVERS[s].duur + ' µs'));
+        const per = lijstTekst(AUTOMATEN.map((A, i) => a.max[i] + ' op een ' + A));
+        const meer = lijstTekst(AUTOMATEN.filter(A => a.nodig[A] > 1).map((A, i) => 'met een ' + A + (i ? ' ' : ' zijn het ' + (a.past.length ? '' : 'minstens ')) + a.nodig[A] + (i ? '' : ' groepen')));
+        /* wat het kennisblad uitsluit: die automaat valt af, ook over de fasen */
+        const af = a.kortTe.length ? 'Een ' + lijstTekst(a.kortTe, 'en een') + (a.kortTe.length > 1 ? ' vallen' : ' valt') + ' af: ' + rail + ' is daarop niet kortsluitvast (hoogstens ' + lijstTekst(a.kortTe.map(A => mTekst(KORTSLUITVAST[A]) + ' m')) + ', kennisblad Distrilight), ook niet verdeeld over de fasen. ' : '';
+        tekst = 'Automaat: ' + a.n + ' drivers ' + soortTekst + ' ' + waar + '. Volgens de handleiding hoogstens ' + per
+          + (a.soorten.length > 1 ? ', de strengste van de drivers in deze groep' : '') + ' (aanloopstroom per driver ' + aanloop + '). ' + af
+          + (a.past.length ? 'Op één automaat: een ' + lijstTekst(a.past, 'of') + '; ' : 'Op één automaat uit de tabel past dit niet: ') + meer
+          /* een voeding heeft drie fasen (de fasekeuze L1/L2/L3 op elke module, stap 6):
+             vraagt zelfs de ruimste automaat die overblijft meer dan drie groepen, dan is
+             verdelen over de fasen niet genoeg */
+          + (Math.min(...Object.values(a.nodig)) > 3
+            ? ' — dat zijn meer groepen dan de drie fasen van één voeding: voed een deel apart met een middenvoeding of een doorvoerstuk, en verdeel per deel de modules over de fasen (de fasekeuze L1, L2 of L3 op elke module, stap 6 van de handleiding), elk met een eigen automaat.'
+            : ' — verdeel de modules dan over de fasen (de fasekeuze L1, L2 of L3 op elke module, stap 6 van de handleiding), elk met een eigen automaat, of voed een deel apart met een middenvoeding of een doorvoerstuk.');
+      }
+      meld(a ? a.soort : 'letop', tekst);
     }
-    if(gezien.has(tekst)) return;
-    gezien.add(tekst);
-    uit.push({soort:a ? a.soort : 'letop', tekst, automaat:true});
+    /* kortsluitvast: de rail van deze voeding tegen de lengtes van het kennisblad; houdt
+       geen van de twee automaten uit de handleiding die er staan het, dan een let-op */
+    if(railLang){
+      const bekend = AUTOMATEN.filter(A => KORTSLUITVAST[A] != null);
+      const te = bekend.filter(A => g.railMm > KORTSLUITVAST[A]), ok = bekend.filter(A => !te.includes(A));
+      meld(ok.length ? 'info' : 'letop', 'Kortsluitvast (kennisblad Distrilight, niet in de handleiding): ' + rail + ' ' + waar + '; het kennisblad geeft hoogstens '
+        + lijstTekst(Object.keys(KORTSLUITVAST).map(A => mTekst(KORTSLUITVAST[A]) + ' m op een ' + A)) + ' (de B10 en de C10 staan er niet op). '
+        + (!te.length ? 'Een ' + lijstTekst(ok, 'en een') + ' houden dit.'
+          : ok.length ? 'Op een ' + lijstTekst(te, 'of een') + ' is dit niet kortsluitvast, op een ' + lijstTekst(ok, 'of een') + ' wel.'
+          : 'Op een ' + lijstTekst(te, 'en een') + ' is dit niet kortsluitvast: voed een deel apart met een middenvoeding of een doorvoerstuk.'));
+    }
   });
   return uit;
 }
@@ -1170,10 +1228,6 @@ function lijnMeldingen(lijn, ob, lijnen, ruimtes, opties){
   const masters = sensoren.filter(p => !p.sensor.slave).length;
   const schakelMasters = sensoren.filter(p => !p.sensor.slave && !p.sensor.dali).length;
   const drvW = driverVan(ob.module) ? DRIVERS[driverVan(ob.module)].w : null;
-  if(sensoren.length && schakelMasters && drvW && modules * drvW / schakelMasters > SENSOR_MAX_W){
-    const perSensor = Math.floor(SENSOR_MAX_W / drvW);
-    uit.push({soort:'letop', tekst:modules + ' modules van ' + drvW + ' W op ' + schakelMasters + ' aan/uit-sensor' + (schakelMasters > 1 ? 'en' : '') + ': het sensorblad geeft per sensor max. ' + SENSOR_MAX_W + ' W vanwege de inschakelpiek, dus hoogstens ' + perSensor + ' modules van ' + drvW + ' W; bij meer een los relais.'});
-  }
   /* de schakelgroep (10-12-2026): één master per lijn, of één per ruimte als de ruimte
      "samen geschakeld" is; de rest slave. lijnen en ruimtes komen van het project van
      de pagina (P) als de aanroeper ze niet meegeeft. */
@@ -1182,6 +1236,33 @@ function lijnMeldingen(lijn, ob, lijnen, ruimtes, opties){
   const keer = Math.max(1, Math.round(Number(lijn.aantal) || 1));
   const mastersGroep = groep.samen ? groep.lijnen.reduce((n, l) => n + lijnMasters(l, l === lijn ? ob : undefined), 0) : masters * keer;
   const waar = groep.samen ? 'in de ruimte (samen geschakeld)' : 'op de lijn';
+  /* de last per aan/uit-sensor (SENSOR_MAX_W): wat één master schakelt is zijn
+     schakelgroep, de lijn of in een samen geschakelde ruimte al haar lijnen (elk maal
+     zijn aantal); een DALI-master schakelt de last niet. De let-op staat bij de lijn die
+     zo'n master draagt (review 17-12-2026: drie lijnen van 8 × 60 W op één master in een
+     samen geschakelde ruimte bleven stil). */
+  if(schakelMasters && !groep.samen && drvW && modules * drvW / schakelMasters > SENSOR_MAX_W){
+    const perSensor = Math.floor(SENSOR_MAX_W / drvW);
+    uit.push({soort:'letop', tekst:modules + ' modules van ' + drvW + ' W op ' + schakelMasters + ' aan/uit-sensor' + (schakelMasters > 1 ? 'en' : '') + ': het sensorblad geeft per sensor max. ' + SENSOR_MAX_W + ' W vanwege de inschakelpiek, dus hoogstens ' + perSensor + ' modules van ' + drvW + ' W; bij meer een los relais.'});
+  }
+  if(schakelMasters && groep.samen){
+    let w = 0, mods = 0, sm = 0;
+    const wattages = new Set();
+    groep.lijnen.forEach(l => {
+      const o = l === lijn ? ob : lijnOpbouw(l);
+      if(o.fout) return;
+      const k = Math.max(1, Math.round(Number(l.aantal) || 1));
+      sm += o.posities.filter(p => p.sensor && !p.sensor.slave && !p.sensor.dali).length * k;
+      const d = driverVan(o.module);
+      if(!d) return;
+      const m = o.posities.filter(p => p.soort === 'module').length * k;
+      mods += m; w += m * DRIVERS[d].w; wattages.add(DRIVERS[d].w);
+    });
+    if(sm && w / sm > SENSOR_MAX_W){
+      const een = wattages.size === 1 ? [...wattages][0] : null;
+      uit.push({soort:'letop', tekst:'In de ruimte (samen geschakeld) ' + mods + ' modules' + (een ? ' van ' + een + ' W' : '') + ', samen ' + w + ' W, op ' + sm + ' aan/uit-sensor' + (sm > 1 ? 'en' : '') + ': het sensorblad geeft per sensor max. ' + SENSOR_MAX_W + ' W vanwege de inschakelpiek' + (een ? ', dus hoogstens ' + Math.floor(SENSOR_MAX_W / een) + ' modules van ' + een + ' W' : '') + '; bij meer een los relais.'});
+    }
+  }
   if(sensoren.some(p => p.sensor.slave) && !mastersGroep)
     uit.push({soort:'letop', tekst:'Een slave zonder master ' + waar + ': zet er ook een master bij (BEG Master, op een DALI-lijn BEG Master DALI-2).'});
   if(mastersGroep > 1 && masters > 0 && (groep.samen || masters > 1)){   /* in de ruimte: alleen op de lijnen die zelf een master dragen */
@@ -1203,11 +1284,23 @@ function lijnMeldingen(lijn, ob, lijnen, ruimtes, opties){
     uit.push({soort:'letop', tekst:'DALI-modules: de master hoort een DALI-sensor te zijn (BEG Master DALI-2, of Esylux DUO), met dezelfde slaves. De aan/uit-sensor hier schakelt de hele lijn alleen aan en uit.'});
   if(sensoren.some(p => !p.sensor.slave && p.sensor.dali === false) && groepDali)
     uit.push({soort:'letop', tekst:'In deze samen geschakelde ruimte liggen DALI-modules: de master van de ruimte hoort dan een DALI-sensor te zijn (BEG Master DALI-2, of Esylux DUO), met dezelfde slaves. De aan/uit-master hier schakelt ze alleen aan en uit.'});
-  /* de drivers per automaat (de handleiding), alleen waar het nodig is */
-  if(!(opties && opties.zonderAutomaat)) automaatMeldingen(lijn, proj.lijnen, proj.ruimtes).forEach(m => uit.push(m));
-  /* de lengte van de draagrail per automaat: het kennisblad Kortsluitvast van
-     Distrilight (de handleiding noemt geen lengtes) */
-  if(lengteM > 45) uit.push({soort:'info', automaat:true, tekst:'Kortsluitvast (kennisblad Distrilight, niet in de handleiding): hoogstens 94,7 m draagrail op een B16, 68,8 m op een C16, 90 m op een B25 en 45 m op een C25 per lijn — kies de automaat erbij.'});
+  if(!(opties && opties.zonderAutomaat)){
+    /* doorgelust: de feed-out kabel komt volgens de handleiding uit de End-Box van de
+       lijn ervoor (blz. 2, eind optie 3: "End-Box + Kabel"). Eindigt die op een eindkap
+       (zelfbouw; bij een lijn ×n die zelfbouw is ook de kopie ervoor), of is er geen lijn
+       ervoor, dan klopt dat niet (review 17-12-2026) */
+    if(lijn.doorlussen){
+      const vorige = voedingVan(lijn, proj.lijnen, proj.ruimtes);
+      const nr = vorige && lijnNummers(proj.lijnen, proj.ruimtes)[vorige.id];
+      const vorigeNaam = vorige ? ((vorige.naam || '').trim() || (nr ? 'lijn ' + nr.tot : 'de lijn ervoor')) : '';
+      if(!vorige) uit.push({soort:'letop', lijnpagina:true, tekst:'Doorgelust vanuit de vorige lijn, maar er is geen lijn ervoor die meetelt (dit is de eerste in de nummering, of de lijn ervoor telt niet mee): de feed-out kabel 1006390 heeft hier geen End-Box om uit te komen. Vink doorlussen uit of controleer de volgorde.'});
+      else if(!aansluiting(vorige.aansluiting).kop || (keer > 1 && !aansluiting(lijn.aansluiting).kop))
+        uit.push({soort:'letop', lijnpagina:true, tekst:'Doorgelust vanuit ' + (aansluiting(vorige.aansluiting).kop ? 'de kopie ervoor' : vorigeNaam) + ': die eindigt op een eindkap (zelfbouw), maar de handleiding geeft de feed-out kabel 1006390 alleen uit een End-Box (blz. 2, eind optie 3: End-Box + Kabel). Zet die lijn op plug & play of controleer de aansluiting.'});
+    }
+    /* de drivers per automaat (de handleiding) en de rail per automaat (het kennisblad
+       Kortsluitvast), per voedingsgroep, alleen waar het nodig is */
+    automaatMeldingen(lijn, proj.lijnen, proj.ruimtes).forEach(m => uit.push(m));
+  }
   if(ob.rest - 2 * ob.marge >= UNIT) uit.push({soort:'info', tekst:'Er blijft ' + mTekst(ob.rest - 2 * ob.marge) + ' m over na de marge: een BU past er alleen bij als het patroon dat toelaat (de uiteinden zijn altijd een armatuur).'});
   return uit;
 }
@@ -1220,6 +1313,9 @@ function lijnTelt(lijn, ob){
   return ob.n > 0 && !lijnMeldingen(lijn, ob, null, null, {zonderAutomaat:true}).some(m => m.soort === 'fout');
 }
 function mTekst(mm){ return (mm / 1000).toFixed(3).replace(/\.?0+$/, '').replace('.', ','); }
+/* de eerste letter groot of klein, de rest zoals hij is (Feed-In-Box blijft Feed-In-Box) */
+function hoofdletter(s){ return String(s).charAt(0).toUpperCase() + String(s).slice(1); }
+function kleineletter(s){ return String(s).charAt(0).toLowerCase() + String(s).slice(1); }
 /* De montagepunten in woorden, voor het scherm en de lijnpagina: waar ze liggen (de
    handleiding: 50-500 mm van de kop, daartussen hoogstens 2,3 m) en de extra punten
    voor de modules met nood */
@@ -1460,8 +1556,11 @@ function materialenUitRijen(rijen){
     const alle = new Set(Object.keys(art).concat(Object.keys(regel.tel)));
     alle.forEach(c => { const a = art[c] || 0, b = regel.tel[c] || 0; if(a !== b) regel.verschillen.push(c + ': lijst ' + b + ', tool ' + a); });
     /* een lijst uit het werkboek telt lengte/2 + 1 montagepunten, de tool sinds
-       17-12-2026 de handleiding: dat verschil krijgt zijn reden erbij */
-    if(regel.verschillen.some(v => PER_PUNT.has(v.split(':')[0]))) regel.verschillen.push('de tool telt ' + ob.montagepunten + ' montagepunten volgens de handleiding (minstens één per ' + mTekst(MONTAGE_TUSSEN_MAX) + ' m, de eerste ' + MONTAGE_KOP_MIN + '–' + MONTAGE_KOP_MAX + ' mm van de kop' + (ob.montageNood ? ', plus één per module met noodpakket' : '') + ')');
+       17-12-2026 de handleiding: dat verschil krijgt zijn reden erbij - alleen als het
+       aantal punten verschilt (het meeste van een artikel dat per punt telt: de set, de
+       beugel of de haak), niet als alleen het artikel anders is (review 17-12-2026) */
+    const lijstPunten = Math.max(0, ...[...PER_PUNT].map(c => regel.tel[c] || 0));
+    if(lijstPunten && lijstPunten !== ob.montagepunten && regel.verschillen.some(v => PER_PUNT.has(v.split(':')[0]))) regel.verschillen.push('de tool telt ' + ob.montagepunten + ' montagepunten volgens de handleiding (minstens één per ' + mTekst(MONTAGE_TUSSEN_MAX) + ' m, de eerste ' + MONTAGE_KOP_MIN + '–' + MONTAGE_KOP_MAX + ' mm van de kop' + (ob.montageNood ? ', plus één per module met noodpakket' : '') + ')');
   });
   /* codes die de tool niet kent */
   mk.codes.filter(c => !artikel(c)).forEach(c => meldingen.push('onbekende artikelcode in de lijst: ' + c));
@@ -3385,6 +3484,7 @@ function herstelProject(bron){
   });
   ((bron && bron.lijnen) || []).forEach(l => {
     const n = Object.assign(leegLijn(), l);
+    n.damwandType = herstelDamwand(l);
     /* de eerste versie had per lijn een ruimtenaam in plaats van een ruimte: dan wordt
        elke naam een ruimte, in de volgorde waarin hij voorkomt */
     if(!P.ruimtes.some(x => x.id === l.ruimte)){
@@ -3790,7 +3890,7 @@ function tekenSectie(lijn){
     tk.appendChild(el('div', {class:'legenda', html:
       '<span><i class="module"></i> armatuur</span><span><i class="blind"></i> blindplaat</span>'
       + '<span><i class="rond"></i> nood (noodmodule, of blindplaat + Maximus)</span><span><i class="sensor"></i> sensor</span>'
-      + '<span><i class="kop"></i> invoer / afdekking (Feed-In-Box / End-Box)</span><span><i class="profiel"></i> draagprofiel (units)</span>'
+      + '<span><i class="kop"></i> ' + aansluiting(lijn.aansluiting).legenda + '</span><span><i class="profiel"></i> draagprofiel (units)</span>'
       + '<span><i class="stip"></i> montagepunt</span>'
       + tussenLegenda(ob).map(t => '<span><i class="' + t.id + '"></i> ' + t.tekst + '</span>').join('')}));
     /* staat er aan de kant van de invoer geen wand (een lijn uit de DXF zo lang als
@@ -4306,10 +4406,15 @@ async function buildPdf(){
          groep tegen de tabel van de handleiding, en de lengte uit het kennisblad */
       lijnMeldingen(lijn, ob).filter(m => m.automaat || m.lijnpagina).forEach(m => para(m.tekst, 8.5, C.tekst));
       /* zelfbouw sluit af met een eindkap: dan moet de eindconnector eruit (stap 9B) */
-      para('Aansluiting: ' + aansluiting(lijn.aansluiting).naam.toLowerCase() + (lijn.aansluiting === 'zelfbouw' ? ' (bij de eindkap aan het eind de eindconnector verwijderen, stap 9B van de handleiding)' : '') + (lijn.doorlussen ? '. Gevoed vanuit de vorige lijn: de feed-out kabel 1006390 komt uit de End-Box aan het eind van die lijn (handleiding blz. 2, eind optie 3: End-Box + Kabel)' : '') + '. De maten onder de tekening zijn gemeten ' + maatUitleg(ob) + ': het begin van de lijn, het begin van elke positie met een nummer, de tussenstukken en het einde; de profielen liggen in de getekende volgorde.', 8, C.grey);
+      /* doorgelust: de End-Box alleen noemen als de lijn ervoor er een heeft (anders
+         staat de let-op van lijnMeldingen hierboven) */
+      const vorige = lijn.doorlussen ? voedingVan(lijn, P.lijnen, P.ruimtes) : null;
+      const uitEndBox = vorige && aansluiting(vorige.aansluiting).kop && (keer < 2 || aansluiting(lijn.aansluiting).kop);
+      para('Aansluiting: ' + kleineletter(aansluiting(lijn.aansluiting).naam) + (lijn.aansluiting === 'zelfbouw' ? ' (bij de eindkap aan het eind de eindconnector verwijderen, stap 9B van de handleiding)' : '')
+        + (lijn.doorlussen ? (uitEndBox ? '. Gevoed vanuit de vorige lijn: de feed-out kabel 1006390 komt uit de End-Box aan het eind van die lijn (handleiding blz. 2, eind optie 3: End-Box + Kabel)' : '. Gevoed vanuit de vorige lijn met de feed-out kabel 1006390 (zie de let-op hierboven)') : '') + '. De maten onder de tekening zijn gemeten ' + maatUitleg(ob) + ': het begin van de lijn, het begin van elke positie met een nummer, de tussenstukken en het einde; de profielen liggen in de getekende volgorde.', 8, C.grey);
 
       /* de legenda */
-      const leg = [['module', 'Armatuur (LED-module)'], ['blind', 'Blindplaat'], ['nood', 'Nood: noodmodule of blindplaat + Maximus'], ['sensor', 'Blindplaat met sensor'], ['kop', 'Invoer / afdekking (Feed-In-Box / End-Box)'], ['profiel', 'Draagprofiel, lengte in mm'], ['mount', 'Montagepunt']]
+      const leg = [['module', 'Armatuur (LED-module)'], ['blind', 'Blindplaat'], ['nood', 'Nood: noodmodule of blindplaat + Maximus'], ['sensor', 'Blindplaat met sensor'], ['kop', hoofdletter(aansluiting(lijn.aansluiting).legenda)], ['profiel', 'Draagprofiel, lengte in mm'], ['mount', 'Montagepunt']]
         .concat(tussenLegenda(ob).map(t => [t.id, t.tekst, t.kleur]));
       need(28);
       let lx = Mg;
