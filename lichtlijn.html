@@ -2349,9 +2349,13 @@ function dxfOntleden(d){
      alleen zonder lijst beslist de lengte (een module 1528 of 2039 mm, een Maximus 320) */
   const metLijst = tabel.some(r => r.index);
   const zonderRij = {};   /* index → aantal armaturen met een index die in geen lijst staat */
+  /* het nummer van de laag is de index alleen in een tekening van één gebouw met één
+     lijst: bij meer gebouwen telt DIALux de lagen per gebouw opnieuw (de DXF van
+     18-12-2026: DLX_LUM 1 met index 1 in het ene gebouw en index 4 in het andere) */
+  const laagIsIndex = (d.gebouwen || []).length <= 1 && new Set(tabel.map(r => r.lijst)).size <= 1;
   /* 1. de armaturen: per laag DLX_LUM n de gesloten figuren, de buitenste per armatuur
         (de binnenlijn van een module ligt in de buitenlijn), met het indexnummer uit
-        DLX_LUMKEY_IDX in of bij de figuur, anders het nummer van de laag */
+        DLX_LUMKEY_IDX in of bij de figuur, anders het nummer van de laag (zie laagIsIndex) */
   const idxTeksten = [].concat(...laagMet(/^DLX_LUMKEY_IDX$/i).map(tekstenOp));
   const armaturen = [];
   laagMet(/^DLX_LUM\b/i).filter(l => !/IDX|KEY/i.test(l)).forEach(laag => {
@@ -2360,7 +2364,7 @@ function dxfOntleden(d){
        een sensor 70 in 90); een kleiner figuur binnen een groter — een sensor getekend
        op een Maximus — is een armatuur op zich */
     const buiten = figs.filter(f => !figs.some(g => g !== f && g.x0 <= f.x0 + 5 && g.y0 <= f.y0 + 5 && g.x1 >= f.x1 - 5 && g.y1 >= f.y1 - 5 && (g.w > f.w + 5 || g.h > f.h + 5) && f.w >= 0.75 * g.w && f.h >= 0.75 * g.h));
-    const laagIdx = (/(\d+)\s*$/.exec(laag) || [])[1] || '';
+    const laagIdx = laagIsIndex ? (/(\d+)\s*$/.exec(laag) || [])[1] || '' : '';
     buiten.forEach(f => {
       /* DIALux zet het indexnummer op een hoek van de figuur; de hoek het dichtst bij de
          tekst wint, want het nummer van een Maximus in de tussenruimte ligt ook binnen de
@@ -2724,7 +2728,7 @@ function dxfOntleden(d){
   lijnen.forEach(l => { ['x1', 'y1', 'x2', 'y2', 'len'].forEach(k => { l[k] = Math.round(l[k] * 10) / 10; }); l.symbolen.forEach(s => { s.t = Math.round(s.t); s.lang = Math.round(s.lang); s.x = Math.round(s.x); s.y = Math.round(s.y); }); });
   const aantallen = {lijnen:lijnen.length, labels:labels.length, modules:armaturen.filter(a => a.soort === 'module').length, sensoren:cirkels.length + sensorArmaturen.length - los.symbolen, nood:rijen.reduce((s, r) => s + r.nood.length, 0), ruimtes:ruimtes.length};
   return {lijnen, vlakken, overig, overigWeg:0, labels, los, vak, aantallen,
-          dxf:{tabel, lijsten:[...new Set(tabel.map(r => r.lijst))], indexDubbel:[...new Set(tabel.map(r => r.index))].filter(i => i && !dxfRijVan(tabel, i)).map(i => ({index:i, lijsten:tabel.filter(r => r.index === i).length, artikelen:[...new Set(tabel.filter(r => r.index === i).map(r => r.artikel))]})), zonderRij, ruimtes:ruimtes.map(x => ({k:x.k, naam:x.naam, opp:Math.round(x.opp / 1e6), cx:Math.round(x.cx), cy:Math.round(x.cy), afstandNaam:x.afstandNaam, rijen:x.rijen.length})), lagen:d.lagen, versie:d.versie, eenheid:d.eenheid || 'mm', eenheidUit:d.eenheidUit || 'armaturen', gebouwen:d.gebouwen || [], overig:(() => { const t = {}; armaturen.filter(a => a.soort === 'overig').forEach(a => { const k = (a.code || '') + '|' + (a.naam || ''); (t[k] = t[k] || {code:a.code || '', naam:a.naam || '', aantal:0}).aantal++; }); return Object.values(t); })(), aux:auxLagen.length > 0, sensorArmaturen:sensorArmaturen.length, sensorNamen:[...new Set(sensorArmaturen.map(a => (a.naam || '') + (a.code ? ' (' + a.code + ')' : '')).filter(Boolean))], armaturenLos:los.armaturen, rijenZonderRuimte:rijen.filter(r => r.ruimte == null).length}};
+          dxf:{tabel, lijsten:[...new Set(tabel.map(r => r.lijst))], indexDubbel:[...new Set(tabel.map(r => r.index))].filter(i => i && !dxfRijVan(tabel, i)).map(i => { const r = tabel.filter(x => x.index === i); return {index:i, lijsten:new Set(r.map(x => x.lijst)).size, regels:r.length, artikelen:[...new Set(r.map(x => x.artikel))]}; }), zonderRij, ruimtes:ruimtes.map(x => ({k:x.k, naam:x.naam, opp:Math.round(x.opp / 1e6), cx:Math.round(x.cx), cy:Math.round(x.cy), afstandNaam:x.afstandNaam, rijen:x.rijen.length})), lagen:d.lagen, versie:d.versie, eenheid:d.eenheid || 'mm', eenheidUit:d.eenheidUit || 'armaturen', gebouwen:d.gebouwen || [], overig:(() => { const t = {}; armaturen.filter(a => a.soort === 'overig').forEach(a => { const k = (a.code || '') + '|' + (a.naam || ''); (t[k] = t[k] || {code:a.code || '', naam:a.naam || '', aantal:0}).aantal++; }); return Object.values(t); })(), aux:auxLagen.length > 0, sensorArmaturen:sensorArmaturen.length, sensorNamen:[...new Set(sensorArmaturen.map(a => (a.naam || '') + (a.code ? ' (' + a.code + ')' : '')).filter(Boolean))], armaturenLos:los.armaturen, rijenZonderRuimte:rijen.filter(r => r.ruimte == null).length}};
 }
 
 /* Eén getekende lijn tegen een lijn van het project: de schaal op de steek van de
@@ -3272,9 +3276,12 @@ function lijnenUitTekening(P, tek){
   /* de armaturenlijsten: meer dan één (een per gebouw en etage), een index die in twee
      lijsten een ander artikel heeft, en armaturen met een index die in geen lijst staat */
   if((dx.lijsten || []).length > 1){ const namen = dx.lijsten.filter(Boolean).map(t => t.replace(/^armaturenlijst\s*/i, '').replace(/^\((.*)\)$/, '$1').trim()).filter(Boolean); verslag.push({soort:'goed', tekst:'De tekening heeft ' + dx.lijsten.length + ' armaturenlijsten' + (namen.length ? ' (' + namen.join('; ') + ')' : '') + ': de tool leest ze samen.'}); }
-  (dx.indexDubbel || []).forEach(x => { verslag.push({soort:'letop', tekst:'Index ' + x.index + ' staat in ' + (x.lijsten === 2 ? 'twee' : x.lijsten) + ' armaturenlijsten met een ander artikel (' + x.artikelen.join(', ') + '): de tool weet niet welk het is en leest die armaturen niet als lichtlijn (ze staan bij Armaturen, zonder naam); kijk de tekening na.'}); });
-  const zonderRij = Object.keys(dx.zonderRij || {}), zonderRijN = zonderRij.reduce((s, i) => s + dx.zonderRij[i], 0);
-  if(zonderRijN) verslag.push({soort:'letop', tekst:mvTekst(zonderRijN, 'armatuur heeft', 'armaturen hebben') + ' een index die in geen armaturenlijst van de tekening staat (' + zonderRij.map(i => i || 'zonder nummer').join(', ') + '): de tool raadt niet op ' + (zonderRijN === 1 ? 'zijn' : 'hun') + ' lengte of het een module of een Maximus is; ' + (zonderRijN === 1 ? 'hij staat' : 'ze staan') + ' bij Armaturen, zonder naam.'});
+  const telwoord = n => n === 2 ? 'twee' : String(n);
+  (dx.indexDubbel || []).forEach(x => { verslag.push({soort:'letop', tekst:'Index ' + x.index + ' staat ' + (x.lijsten > 1 ? 'in ' + telwoord(x.lijsten) + ' armaturenlijsten' : telwoord(x.regels) + ' keer in de armaturenlijst') + ' met een ander artikel (' + x.artikelen.join(', ') + '): de tool weet niet welk het is en leest die armaturen niet als lichtlijn (ze staan bij Armaturen, zonder naam); kijk de tekening na.'}); });
+  const zonderRij = Object.keys(dx.zonderRij || {}).filter(Boolean), zonderRijN = zonderRij.reduce((s, i) => s + dx.zonderRij[i], 0), zonderIdx = (dx.zonderRij || {})[''] || 0;
+  const geenGok = n => ': de tool raadt niet op ' + (n === 1 ? 'zijn' : 'hun') + ' lengte of het een module of een Maximus is; ' + (n === 1 ? 'hij staat' : 'ze staan') + ' bij Armaturen, zonder naam.';
+  if(zonderRijN) verslag.push({soort:'letop', tekst:mvTekst(zonderRijN, 'armatuur heeft', 'armaturen hebben') + ' een index die in geen armaturenlijst van de tekening staat (' + zonderRij.join(', ') + ')' + geenGok(zonderRijN)});
+  if(zonderIdx) verslag.push({soort:'letop', tekst:mvTekst(zonderIdx, 'armatuur heeft', 'armaturen hebben') + ' geen indexnummer in de tekening' + geenGok(zonderIdx)});
   if(dx.gebouwen && dx.gebouwen.length > 1) verslag.push({soort:'letop', tekst:'De tekening heeft ' + dx.gebouwen.length + ' gebouwen (' + dx.gebouwen.join(', ') + ') in één bestand; ze zijn samen gelezen.'});
   if(tek.los.symbolen) verslag.push({soort:'letop', tekst:mvTekst(tek.los.symbolen, 'getekende sensor ligt', 'getekende sensoren liggen') + ' niet bij een lijn.'});
   if(tek.los.labels.length) verslag.push({soort:'letop', tekst:'Nummers zonder lijn in de buurt: ' + tek.los.labels.join(', ') + '.'});

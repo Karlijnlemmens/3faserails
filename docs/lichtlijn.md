@@ -250,15 +250,19 @@ first drops the identical pieces, then stitches the rest into chains on shared
 endpoints; a closed chain with the inner outline of a module inside it is one
 fixture, `dxfFiguur()` gives its box, area and centroid), `DLX_LUMKEY_IDX` the index
 number at a corner of each fixture (the corner **nearest** the text wins, because the
-"2" of a Maximus in a gap lies inside the outline of the module next to it),
+"2" of a Maximus in a gap lies inside the outline of the module next to it; without such
+a text the number of the fixture's layer, `DLX_LUM n`, but only in a drawing of one
+building with one list — `laagIsIndex`: DIALux numbers the layers again per building),
 `DLX_LUMKEY` the tables that say which index is which article (`dxfArmaturenlijst()`:
 **every** armaturenlijst of the drawing — DIALux writes one per building and floor,
 "Armaturenlijst (Hal, BG)", "Armaturenlijst (Kantoor, Etage 1)", with the index numbers
 running on across the project — each with its header row found on "Artikelnummer", the
 index, article, name, maker and count columns by name and its title kept; a table
 without an article column, such as the results of the calculation, is not a list;
-`dxfRijVan()` gives the row of an index, and none when two lists give the same index a
-different article: the tool does not pick one, the report names it), `DLX_TXT` the labels L1…L8, `DLX_DESC` the names, `DLX_CONT` the
+`dxfRijVan()` gives the row of an index — the same index with the same article in two
+lists is one row — and none when the lists give the index a different article: the tool
+does not pick one, and the report says "Index 2 staat in twee armaturenlijsten met een
+ander artikel (…)" or, within one list, "staat twee keer in de armaturenlijst"), `DLX_TXT` the labels L1…L8, `DLX_DESC` the names, `DLX_CONT` the
 walls, `DLX_CALC` the calculation planes and `DLX_AUX` the range circles of the
 sensors. A fixture is a **module** when its article parses as one (`moduleVelden()`),
 is a module in the article list, or — without a usable article — is about 1528 mm long
@@ -270,7 +274,8 @@ article 1027791 in its row, or — without any list — about 320 mm long). The 
 alone decides only without a list: when the drawing has one and a fixture's index is
 in none of its lists, the fixture is overig, counted per index in `dxf.zonderRij`, and
 the report says "N armaturen hebben een index die in geen armaturenlijst van de
-tekening staat (…): de tool raadt niet op hun lengte …" (18-12-2026: two Skylines and a
+tekening staat (…): de tool raadt niet op hun lengte …" — and a fixture with no index
+number at all, "N armaturen hebben geen indexnummer in de tekening" (18-12-2026: two Skylines and a
 Hermes of 1,5 m whose rows stood in the second list became two lichtlijnen). With more
 than one list the report says so ("De tekening heeft 2 armaturenlijsten (Hal, BG;
 Kantoor, Etage 1): de tool leest ze samen"); anything else — a Hermes, a PICTO exit sign — is **overig**: not
@@ -916,6 +921,25 @@ list, the length deciding with a list for the module or for the Maximus, the lis
 always assumed, the first list winning a double index, and the three report lines)
 each went red. Seen but not changed: the Skyline gets "(soort niet herkend)" in the
 order of the book — its catalogue name says neither opbouw nor pendel.
+
+*The review of that commit (2eddfdd), the same day,* confirmed four points, all fixed:
+the rule that the same index with the **same** article in two lists is no conflict had
+no proof (with "any second row is a conflict" every lichtlijn of a project with the
+module in two buildings would vanish, and all checks stayed green); the report counted
+rows as lists ("in twee armaturenlijsten" where one list had the index twice); the
+proofs could not tell the corner text from the layer number, because every variant had
+layer n holding index n; and — older than this round — a fixture without an index text
+took its layer number, which in a drawing of two buildings is a guess: with the index
+texts removed from the user's drawing, the eight downlights on the second building's
+`DLX_LUM 1` became index 1, the module, and **eight bogus short lines** came back. Now
+the layer number counts only in a drawing of one building with one list
+(`laagIsIndex`), a fixture without an index is reported ("geen indexnummer in de
+tekening"), and the variant `tweedeLijst` is a real two-building export (`DLX_BLD0_…`,
+the Skylines on `DLX_BLD1_LUM 1` with index 7) with the variants `zonderIdx` and
+`dubbeleIndex: 'zelfde' / 'eenLijst'`, and the fixtures of `zonderRij` on the layers of
+the module and the Maximus. 1180 → 1181 checks; six more sabotages red (among them the
+reviewers' two); the eleven DXFs on hand unchanged (every fixture there has its index
+text).
 
 ### 18 December 2026 — the blind plates as the order list counts them (melding 11)
 

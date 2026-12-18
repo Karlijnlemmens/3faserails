@@ -4624,8 +4624,20 @@ function is(wat, gekregen, verwacht){
     [0, 3, 10, 2, [3], true]);
   const dx_di = dx_var({tweedeLijst:true, dubbeleIndex:true});
   is('dezelfde index in twee lijsten met een ander artikel (index 2: de Maximus en een PICTO): de tool kiest niet; die armaturen zijn geen Maximus (L1 zonder nood) en het verslag zegt waarom',
-    [dx_di.T.dxf.indexDubbel, dx_di.T.aantallen.nood, dx_di.lijn(1).nood, dx_di.v.some(v => v.soort === 'letop' && v.tekst === 'Index 2 staat in twee armaturenlijsten met een ander artikel (1027791, 1005102): de tool weet niet welk het is en leest die armaturen niet als lichtlijn (ze staan bij Armaturen, zonder naam); kijk de tekening na.')],
-    [[{index:'2', lijsten:2, artikelen:['1027791', '1005102']}], 0, [], true]);
+    [dx_di.T.dxf.indexDubbel, dx_di.T.dxf.zonderRij, dx_di.v.some(v => v.tekst.includes('in geen armaturenlijst')), dx_di.T.aantallen.nood, dx_di.lijn(1).nood, dx_di.v.some(v => v.soort === 'letop' && v.tekst === 'Index 2 staat in twee armaturenlijsten met een ander artikel (1027791, 1005102): de tool weet niet welk het is en leest die armaturen niet als lichtlijn (ze staan bij Armaturen, zonder naam); kijk de tekening na.')],
+    [[{index:'2', lijsten:2, regels:2, artikelen:['1027791', '1005102']}], {}, false, 0, [], true]);
+  /* review 18-12-2026: dezelfde index met hetzelfde artikel in twee lijsten (dezelfde module
+     in twee gebouwen) is geen tegenspraak; de index twee keer in één lijst heet zo; en zonder
+     indexnummer zegt het laagnummer bij twee gebouwen niets (DIALux telt de lagen per
+     gebouw opnieuw: de Skylines op DLX_BLD1_LUM 1 waren anders index 1, de module) */
+  const dx_zelfde = dx_var({tweedeLijst:true, dubbeleIndex:'zelfde'}), dx_een = dx_var({dubbeleIndex:'eenLijst'}), dx_zi = dx_var({tweedeLijst:true, zonderIdx:true});
+  is('dezelfde index met hetzelfde artikel in twee lijsten is geen tegenspraak (3 lijnen, 10 modules); twee keer in één lijst met een ander artikel heet "twee keer in de armaturenlijst"; zonder indexnummer in een tekening van twee gebouwen geen lijn uit het laagnummer, en het verslag zegt het',
+    [dx_zelfde.T.dxf.indexDubbel, dx_zelfde.T.aantallen.lijnen, dx_zelfde.T.aantallen.modules, dx_zelfde.T.dxf.gebouwen,
+     dx_een.T.dxf.indexDubbel, dx_een.v.some(v => v.soort === 'letop' && v.tekst.startsWith('Index 2 staat twee keer in de armaturenlijst met een ander artikel (1027791, 1005102): de tool weet niet welk het is')),
+     dx_zi.T.aantallen.lijnen, dx_zi.T.aantallen.modules, dx_zi.T.dxf.zonderRij, dx_zi.v.some(v => v.soort === 'letop' && v.tekst === '2 armaturen hebben geen indexnummer in de tekening: de tool raadt niet op hun lengte of het een module of een Maximus is; ze staan bij Armaturen, zonder naam.')],
+    [[], 3, 10, [0, 1],
+     [{index:'2', lijsten:1, regels:2, artikelen:['1027791', '1005102']}], true,
+     3, 10, {'':2}, true]);
   /* de overige armaturen in de regels van stap 3: de eerste lege regel, de naam uit de catalogus als de code erin staat, anders die van de tekening; een regel erbij als ze op zijn */
   const dx_slots = [{id:'arm01', slot:{aanduiding:'A', name:'Al gevuld', code:'1', groep:'', qty:2}}, {id:'arm02', slot:m.leegArmSlot()}];
   const dx_ov_r = m.overigNaarArmaturen(dx_ov.T.dxf.overig, dx_slots, () => { const s = {id:'arm03', slot:m.leegArmSlot()}; dx_slots.push(s); return s; }, code => code === '1005102' ? 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)' : '');
