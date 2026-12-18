@@ -3517,7 +3517,7 @@ function is(wat, gekregen, verwacht){
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnPlek', 'lijnKanten', 'maatVanMuur', 'profielMaat', 'maatUitleg', 'muurKop', 'kantenTekst', 'beschikbaarTekst', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'lijnTelt', 'mTekst', 'hoofdletter', 'kleineletter', 'KORTSLUITVAST', 'KORTSLUITSTROOM', 'ICM_PER_IN', 'aanspreekstroom', 'kortsluitvastAfgeleid', 'kortsluitvastTot', 'KORTSLUITVAST_VANAF', 'voedingVan', 'uitEndBox', 'blindTelling', 'PER_PUNT', 'MONTAGE_KOP_MIN', 'MONTAGE_KOP_MAX', 'MONTAGE_TUSSEN_MAX', 'AUTOMATEN', 'DRIVERS', 'driverVan', 'lijnDelen', 'DEEL_PLEK', 'voedingsGroepen', 'automaatAdvies', 'lijstTekst', 'automaatMeldingen', 'tussenLegenda', 'montageTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'SVG_B', 'lijnSvg', 'metVersie',
+     'lijnMeldingen', 'lijnTelt', 'mTekst', 'hoofdletter', 'kleineletter', 'KORTSLUITVAST', 'KORTSLUITSTROOM', 'ICM_PER_IN', 'aanspreekstroom', 'kortsluitvastAfgeleid', 'kortsluitvastTot', 'KORTSLUITVAST_VANAF', 'voedingVan', 'uitEndBox', 'blindTelling', 'lijnTelling', 'PER_PUNT', 'MONTAGE_KOP_MIN', 'MONTAGE_KOP_MAX', 'MONTAGE_TUSSEN_MAX', 'AUTOMATEN', 'DRIVERS', 'driverVan', 'lijnDelen', 'DEEL_PLEK', 'voedingsGroepen', 'automaatAdvies', 'lijstTekst', 'automaatMeldingen', 'tussenLegenda', 'montageTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'SVG_B', 'lijnSvg', 'metVersie',
      'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities',
      'KOLOM_LIJN', 'excelDatum', 'verdeel', 'materialenKolommen', 'lijnUitKolom', 'materialenUitRijen',
      'WT_MIN_LIJN', 'WT_LIJN_AFSTAND', 'WT_SYMBOOL_GAT', 'WT_SYMBOOL_LANG', 'WT_OP_LIJN', 'WT_LABEL_AFSTAND', 'WT_OVERIG_MAX', 'WT_LABEL',
@@ -4046,8 +4046,18 @@ function is(wat, gekregen, verwacht){
   is('de blindplaten op het scherm en de lijnpagina zijn die van de bestellijst: 14 gewone en 4 met Maximus op de DXF-lijn; ook met aluminium, sensoren, UO en nood op een plaat',
     [m.lijnOpbouw(dxfLijn).buTotaal, m.blindTelling(m.lijnOpbouw(dxfLijn)), btLijnen.map(btTel), btLijnen.slice(1).map(l => m.blindTelling(m.lijnOpbouw(l)))],
     [28, {gewoon:14, nood:4, sensor:0}, [true, true, true], [{gewoon:3, nood:1, sensor:2}, {gewoon:2, nood:1, sensor:1}]]);
-  is('het scherm en de lijnpagina tellen met blindTelling, en de oude som (met de Maximus erbij) is weg',
-    [llHtml.includes("el('b', {text:String(bt.gewoon)}), el('span', {text:platen(bt.gewoon) + ' (' + bpNaam + ')'})"), llHtml.includes("bt.nood ? el('div', {}, [el('b', {text:String(bt.nood)})"), llHtml.includes("+ ', ' + lijstTekst(blindTxt) + '.', 8.5, C.tekst);"), llHtml.includes('String(blind + sens + noodB)'), /const sens = ob\.posities\.filter\(p => p\.sensor\)\.length, blind = ob\.posities\.filter\(p => p\.soort === 'blind'\)\.length/.test(llHtml)],
+  /* wat het scherm en de lijnpagina er werkelijk over zeggen, uit lijnTelling (review
+     18-12-2026: een broncontrole op de PDF-regel bleef groen met de oude som terug, en het
+     scherm zei "1 armaturen" waar de PDF "1 armatuur" schreef) */
+  const telVan = l => { const t = m.lijnTelling(l, m.lijnOpbouw(l)); return [t.regels, t.zin]; };
+  is('scherm en lijnpagina: de DXF-lijn 14 blindplaten en apart 4 met Maximus; aluminium met sensoren; één armatuur in het enkelvoud',
+    [telVan(dxfLijn), telVan(btLijnen[1]), telVan(met({ruimte:'r', lengte:'3', patroon:'half'})), telVan(met({ruimte:'r', lengte:'3', patroon:'half', nood:[0]}))],
+    [[[[10, 'armaturen'], [14, 'blindplaten (kunststof)'], [4, 'blindplaten + Maximus (nood, 1005065-M)']], '10 armaturen, 14 blindplaten en 4 blindplaten + Maximus (nood)'],
+     [[[3, 'armaturen'], [3, 'blindplaten (aluminium)'], [1, 'blindplaat + Maximus (nood, 1005065-M)'], [2, 'blindplaten + sensor']], '3 armaturen, 3 blindplaten, 1 blindplaat + Maximus (nood) en 2 blindplaten + sensor'],
+     [[[1, 'armatuur'], [0, 'blindplaten (kunststof)']], '1 armatuur, 0 blindplaten'],
+     [[[1, 'armatuur, waarvan 1 met nood'], [0, 'blindplaten (kunststof)']], '1 armatuur (1 met nood), 0 blindplaten']]);
+  is('het scherm en de lijnpagina nemen hun tekst uit lijnTelling, en de oude som (met de Maximus erbij) is weg',
+    [llHtml.includes("...lijnTelling(lijn, ob).regels.map(([n, t]) => el('div', {}, [el('b', {text:String(n)}), el('span', {text:t})])),"), llHtml.includes("+ '   ·   ' + lijnTelling(lijn, ob).zin + '.', 8.5, C.tekst);"), llHtml.includes("el('span', {text:(ob.profielen.length === 1 ? 'draagprofiel' : 'draagprofielen') + ': ' + profTxt})"), llHtml.includes('String(blind + sens + noodB)'), /const sens = ob\.posities\.filter\(p => p\.sensor\)\.length, blind = ob\.posities\.filter\(p => p\.soort === 'blind'\)\.length/.test(llHtml)],
     [true, true, true, false, false]);
   }
 

@@ -780,8 +780,11 @@ choice with `moduleNoot()`, and `tekenSectie()`: the palette of draggable chips,
 SVG from `lijnSvg()` and the readout: BU and length, armaturen, the blind plates as the
 order list counts them — `blindTelling(ob)`: the plain ones (kunststof or aluminium), and
 apart, only when there are any, the plates with Maximus (nood, 1005065-M) and with a
-sensor, each its own article; the PDF line page writes the same three in its summary
-line — profiles, montagepunten). A field you type in (the length, a module code)
+sensor, each its own article — profiles, montagepunten; one armatuur, blindplaat or
+draagprofiel in the singular). The armaturen and blind-plate rows of the readout and the
+summary sentence of the PDF line page both come from `lijnTelling(lijn, ob)` (`regels`
+for the screen, `zin` for the PDF), so the two cannot drift apart and the proofs read the
+real text. A field you type in (the length, a module code)
 only refreshes that section through `vernieuwTekening()`, so it keeps its focus;
 choices that rebuild the form (`wijzig`) are selects and ticks,
 `tekenSamenvatting()` the totals and warnings on the right, `ververs()` the per-change
@@ -887,6 +890,19 @@ beugels 1044965 and 23 damwandhaken 1088204 per line, which the drawing does not
 the tool leaves them off until they are ticked (and its default hook is the manual's
 1024783, Ø 3,0). The two short lines in the other rooms are in the drawing but not in the
 werkboek. The user is asked whether the tool should keep the manual's count.
+
+*The review of that commit (fc2e094), the same day:* the source check on the PDF sentence
+only looked at its closing `lijstTekst(blindTxt)`, so a reviewer put the summed count back
+inside `blindTxt` ("18 blindplaten (4 met nood)") and all 1175 checks stayed green; the
+sensor row on screen had no check at all; and the screen still said "1 armaturen" and "1
+draagprofielen" where the PDF now wrote "1 armatuur". The rows and the sentence now come
+from one function, `lijnTelling()`, and the proof compares its real output on four lines
+(the drawing's line, aluminium with Maximus and two sensors — "3 armaturen, 3
+blindplaten, 1 blindplaat + Maximus (nood) en 2 blindplaten + sensor" — and a line of one
+armatuur with and without nood); source checks only tie the screen, the PDF and the
+singular draagprofiel to it. 1176 checks; eight sabotages (among them the reviewer's) went
+red. So the sentence above that the source checks "tie the screen and the PDF to it" held
+only for putting the old code back, not for the sum returning through the new variables.
 
 ### 17 December 2026 — in line with the manual (Handleiding Lichtlijn PRX V1.1)
 

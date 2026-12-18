@@ -1002,6 +1002,27 @@ function blindTelling(ob){
   const blind = ob.posities.filter(p => p.soort === 'blind');
   return {gewoon:blind.filter(p => !p.nood && !p.sensor).length, nood:blind.filter(p => p.nood).length, sensor:blind.filter(p => !p.nood && p.sensor).length};
 }
+
+/* Wat het scherm (de uitkomst onder de tekening: per regel een aantal en een tekst) en de
+   lijnpagina van de PDF (één zin) over de armaturen en de blindplaten van een lijn zeggen,
+   uit één plek, zodat ze niet uiteenlopen en een proef de echte tekst kan lezen. De review
+   van 18-12-2026: een broncontrole bleef groen met de oude som terug in de PDF-zin, en het
+   scherm zei "1 armaturen" waar de PDF "1 armatuur" schreef. */
+function lijnTelling(lijn, ob){
+  const modules = ob.posities.filter(p => p.soort === 'module').length;
+  const noodN = ob.posities.filter(p => p.nood && p.soort === 'module').length;
+  const bt = blindTelling(ob);
+  const bpNaam = (BLINDPLATEN.find(b => b.id === lijn.blindplaat) || BLINDPLATEN[0]).naam.toLowerCase();
+  const arm = n => n === 1 ? 'armatuur' : 'armaturen', platen = n => n === 1 ? 'blindplaat' : 'blindplaten';
+  const regels = [
+    [modules, arm(modules) + (noodN ? ', waarvan ' + noodN + ' met nood' : '')],
+    [bt.gewoon, platen(bt.gewoon) + ' (' + bpNaam + ')'],
+    bt.nood ? [bt.nood, platen(bt.nood) + ' + Maximus (nood, ' + NOOD_BLINDPLAAT + ')'] : null,
+    bt.sensor ? [bt.sensor, platen(bt.sensor) + ' + sensor'] : null,
+  ].filter(Boolean);
+  const blindZin = [bt.gewoon + ' ' + platen(bt.gewoon), bt.nood ? bt.nood + ' ' + platen(bt.nood) + ' + Maximus (nood)' : '', bt.sensor ? bt.sensor + ' ' + platen(bt.sensor) + ' + sensor' : ''].filter(Boolean);
+  return {regels, zin:modules + ' ' + arm(modules) + (noodN ? ' (' + noodN + ' met nood)' : '') + ', ' + lijstTekst(blindZin)};
+}
 function groepVolgorde(code, groep){
   const gi = GROEPEN.findIndex(g => g[0] === groep);
   const lijst = DATA[groep] || [];
@@ -3965,19 +3986,11 @@ function tekenSectie(lijn){
     if(ob.maat && (ob.maat.van !== 'begin' || ob.maat.af)) tk.appendChild(el('p', {class:'uitleg', text:'De maten onder de tekening zijn gemeten ' + maatUitleg(ob) + '.'}));
 
     /* --- de uitkomst van deze lijn --- */
-    const modules = ob.posities.filter(p => p.soort === 'module').length;
-    const noodN = ob.posities.filter(p => p.nood && p.soort === 'module').length;
-    const bt = blindTelling(ob);
-    const bpNaam = (BLINDPLATEN.find(b => b.id === lijn.blindplaat) || BLINDPLATEN[0]).naam.toLowerCase();
-    const platen = n => n === 1 ? 'blindplaat' : 'blindplaten';
     const profTxt = (() => { const t = {}; ob.profielen.forEach(p => { t[p.bu] = (t[p.bu] || 0) + 1; }); return Object.keys(t).sort((a, b) => b - a).map(bu => t[bu] + ' × ' + bu + ' BU').join(', '); })();
     const u = el('div', {class:'uitkomst', style:'margin-top:12px'}, [
       el('div', {}, [el('b', {text:ob.buTotaal + ' BU'}), el('span', {text:'lijn van ' + mTekst(ob.lengteMm) + ' m, speling ' + mTekst(ob.speling) + ' m aan elke kant' + (ob.uo ? '; UO: elke armatuur 2039 mm met een blindplaat van 1015 mm (' + HALVE_BLINDPLAAT + ') erachter' : '')})]),
-      el('div', {}, [el('b', {text:String(modules)}), el('span', {text:'armaturen' + (noodN ? ', waarvan ' + noodN + ' met nood' : '')})]),
-      el('div', {}, [el('b', {text:String(bt.gewoon)}), el('span', {text:platen(bt.gewoon) + ' (' + bpNaam + ')'})]),
-      bt.nood ? el('div', {}, [el('b', {text:String(bt.nood)}), el('span', {text:platen(bt.nood) + ' + Maximus (nood, ' + NOOD_BLINDPLAAT + ')'})]) : null,
-      bt.sensor ? el('div', {}, [el('b', {text:String(bt.sensor)}), el('span', {text:platen(bt.sensor) + ' + sensor'})]) : null,
-      el('div', {}, [el('b', {text:String(ob.profielen.length)}), el('span', {text:'draagprofielen: ' + profTxt})]),
+      ...lijnTelling(lijn, ob).regels.map(([n, t]) => el('div', {}, [el('b', {text:String(n)}), el('span', {text:t})])),
+      el('div', {}, [el('b', {text:String(ob.profielen.length)}), el('span', {text:(ob.profielen.length === 1 ? 'draagprofiel' : 'draagprofielen') + ': ' + profTxt})]),
       el('div', {}, [el('b', {text:String(ob.montagepunten)}), el('span', {text:'montagepunten: ' + montageTekst(ob)})]),
     ]);
     tk.appendChild(u);
@@ -4458,13 +4471,9 @@ async function buildPdf(){
       need(40);
       const nrTxt = (lijn.naam || '').trim() ? ' (' + nummerTekst(nummers[lijn.id]).toLowerCase() + ')' : '';
       text(Mg, y, 12.5, (lijnNaam(lijn) + nrTxt + (ruimteVan(lijn) ? '  —  ' + ruimteVan(lijn) : '')).toUpperCase(), {bold:true, cond:true, color:C.hoofd}); y += 17;
-      const modules = ob.posities.filter(p => p.soort === 'module').length, noodN = ob.posities.filter(p => p.nood && p.soort === 'module').length;
-      const bt = blindTelling(ob);
-      const blindTxt = [mvTekst(bt.gewoon, 'blindplaat', 'blindplaten'), bt.nood ? mvTekst(bt.nood, 'blindplaat', 'blindplaten') + ' + Maximus (nood)' : '', bt.sensor ? mvTekst(bt.sensor, 'blindplaat', 'blindplaten') + ' + sensor' : ''].filter(Boolean);
       para((keer > 1 ? keer + ' identieke lijnen.   ' : '') + ob.buTotaal + ' BU, lijn van ' + mTekst(ob.lengteMm) + ' m ' + beschikbaarTekst(ob) + '; speling ' + mTekst(ob.speling) + ' m aan elke kant'
         + (ob.speling < MARGE_WAND - 1 ? ' (minder dan ' + mTekst(MARGE_WAND) + ' m, bewust toegestaan)' : ob.speling < MARGE_LIEFST - 1 ? ' (minder dan de ' + mTekst(MARGE_LIEFST) + ' m die het liefst vrij blijft)' : '')
-        + '   ·   ' + patroon(lijn.patroon).naam.toLowerCase() + '   ·   ' + mvTekst(modules, 'armatuur', 'armaturen') + (noodN ? ' (' + noodN + ' met nood)' : '')
-        + ', ' + lijstTekst(blindTxt) + '.', 8.5, C.tekst);
+        + '   ·   ' + patroon(lijn.patroon).naam.toLowerCase() + '   ·   ' + lijnTelling(lijn, ob).zin + '.', 8.5, C.tekst);
       tekenLijnPdf(ob);
       const mo = montage(lijn.montage);
       para('Montage: ' + mo.naam.toLowerCase() + ' — ' + ob.montagepunten + ' montagepunten: ' + montageTekst(ob)
