@@ -3517,7 +3517,7 @@ function is(wat, gekregen, verwacht){
      'artikel', 'patroon', 'aansluiting', 'montage', 'sensor', 'tussenstuk', 'moduleVelden', 'moduleCode', 'noodCode',
      'volgnummer', 'leegLijn', 'lengteMm', 'lijnModule', 'vrijeArmaturen', 'maakVrij', 'schuifIndices', 'verwijderPositie', 'verwijderBlindplaat', 'zetArmatuur', 'voegBlindToe', 'lijnPlek', 'lijnKanten', 'maatVanMuur', 'profielMaat', 'maatUitleg', 'muurKop', 'kantenTekst', 'beschikbaarTekst', 'lijnOpbouw', 'lijnArtikelen', 'groepVolgorde',
      'ruimteNaam', 'lijnenPerRuimte', 'lijnNummers', 'nummerTekst', 'projectArtikelen', 'nummerStap', 'toonNummer',
-     'lijnMeldingen', 'lijnTelt', 'mTekst', 'hoofdletter', 'kleineletter', 'KORTSLUITVAST', 'KORTSLUITSTROOM', 'ICM_PER_IN', 'aanspreekstroom', 'kortsluitvastAfgeleid', 'kortsluitvastTot', 'KORTSLUITVAST_VANAF', 'voedingVan', 'uitEndBox', 'PER_PUNT', 'MONTAGE_KOP_MIN', 'MONTAGE_KOP_MAX', 'MONTAGE_TUSSEN_MAX', 'AUTOMATEN', 'DRIVERS', 'driverVan', 'lijnDelen', 'DEEL_PLEK', 'voedingsGroepen', 'automaatAdvies', 'lijstTekst', 'automaatMeldingen', 'tussenLegenda', 'montageTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'SVG_B', 'lijnSvg', 'metVersie',
+     'lijnMeldingen', 'lijnTelt', 'mTekst', 'hoofdletter', 'kleineletter', 'KORTSLUITVAST', 'KORTSLUITSTROOM', 'ICM_PER_IN', 'aanspreekstroom', 'kortsluitvastAfgeleid', 'kortsluitvastTot', 'KORTSLUITVAST_VANAF', 'voedingVan', 'uitEndBox', 'blindTelling', 'PER_PUNT', 'MONTAGE_KOP_MIN', 'MONTAGE_KOP_MAX', 'MONTAGE_TUSSEN_MAX', 'AUTOMATEN', 'DRIVERS', 'driverVan', 'lijnDelen', 'DEEL_PLEK', 'voedingsGroepen', 'automaatAdvies', 'lijstTekst', 'automaatMeldingen', 'tussenLegenda', 'montageTekst', 'maatpunten', 'lijnRijen', 'unitsTekst', 'SVG_B', 'lijnSvg', 'metVersie',
      'damwandhaak', 'UO_MM', 'HALVE_BLINDPLAAT', 'telPosities',
      'KOLOM_LIJN', 'excelDatum', 'verdeel', 'materialenKolommen', 'lijnUitKolom', 'materialenUitRijen',
      'WT_MIN_LIJN', 'WT_LIJN_AFSTAND', 'WT_SYMBOOL_GAT', 'WT_SYMBOOL_LANG', 'WT_OP_LIJN', 'WT_LABEL_AFSTAND', 'WT_OVERIG_MAX', 'WT_LABEL',
@@ -4033,6 +4033,22 @@ function is(wat, gekregen, verwacht){
   is('de legenda op het scherm en in de PDF, de aansluiting en de End-Box op de lijnpagina komen uit de lijn',
     [llHtml.includes("'<span><i class=\"kop\"></i> ' + aansluiting(lijn.aansluiting).legenda + '</span>"), llHtml.includes("['kop', hoofdletter(aansluiting(lijn.aansluiting).legenda)]"), llHtml.includes("para('Aansluiting: ' + kleineletter(aansluiting(lijn.aansluiting).naam)"), llHtml.includes("(lijn.doorlussen ? (uitEndBox(lijn, P.lijnen, P.ruimtes) ? '. Gevoed vanuit de vorige lijn: de feed-out kabel 1006390 komt uit de End-Box")],
     [true, true, true, true]);
+  /* de blindplaten zoals de bestellijst ze telt (melding 11, 18-12-2026): de lijn uit de
+     DXF die de gebruiker naast het werkboek V6 legde - 28 BU, 10 armaturen, nood op vier
+     blindplaten - heeft 14 gewone platen en 4 met Maximus (het werkboek: 1006314 ×14,
+     1005065-M ×4); scherm en lijnpagina zeiden "18 blindplaten, waarvan 4 met nood" */
+  const dxfLijn = met({ruimte:'r', lengte:'46,369', patroon:'derde', nood:[1, 10, 19, 26]});
+  const btTel = l => { const ob = m.lijnOpbouw(l), tel = {}; m.lijnArtikelen(l, ob).forEach(a => { tel[a.code] = a.aantal; });
+    const bp = (m.BLINDPLATEN.find(b => b.id === l.blindplaat) || m.BLINDPLATEN[0]).code;
+    return JSON.stringify(m.blindTelling(ob)) === JSON.stringify({gewoon:tel[bp] || 0, nood:tel[m.NOOD_BLINDPLAAT] || 0, sensor:m.SENSOREN.reduce((t, x) => t + (tel[x.code] || 0), 0)}); };
+  const btLijnen = [dxfLijn, met({ruimte:'r', lengte:'20', patroon:'kwart', blindplaat:'aluminium', nood:[2], sensoren:{1:'BM', 5:'BS'}}),
+    met({ruimte:'r', margeNegeren:true, patroon:'half', lengte:m.mTekst(5 * 3056 + 4 * 1528 + 500), module:uoM, sensoren:{1:'BM'}, nood:[3]})];
+  is('de blindplaten op het scherm en de lijnpagina zijn die van de bestellijst: 14 gewone en 4 met Maximus op de DXF-lijn; ook met aluminium, sensoren, UO en nood op een plaat',
+    [m.lijnOpbouw(dxfLijn).buTotaal, m.blindTelling(m.lijnOpbouw(dxfLijn)), btLijnen.map(btTel), btLijnen.slice(1).map(l => m.blindTelling(m.lijnOpbouw(l)))],
+    [28, {gewoon:14, nood:4, sensor:0}, [true, true, true], [{gewoon:3, nood:1, sensor:2}, {gewoon:2, nood:1, sensor:1}]]);
+  is('het scherm en de lijnpagina tellen met blindTelling, en de oude som (met de Maximus erbij) is weg',
+    [llHtml.includes("el('b', {text:String(bt.gewoon)}), el('span', {text:platen(bt.gewoon) + ' (' + bpNaam + ')'})"), llHtml.includes("bt.nood ? el('div', {}, [el('b', {text:String(bt.nood)})"), llHtml.includes("+ ', ' + lijstTekst(blindTxt) + '.', 8.5, C.tekst);"), llHtml.includes('String(blind + sens + noodB)'), /const sens = ob\.posities\.filter\(p => p\.sensor\)\.length, blind = ob\.posities\.filter\(p => p\.soort === 'blind'\)\.length/.test(llHtml)],
+    [true, true, true, false, false]);
   }
 
   /* ---- de werktekening (PDF) inlezen (7-12-2026): de tekening waarmee de binnendienst

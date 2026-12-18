@@ -991,6 +991,17 @@ function lijnArtikelen(lijn, ob){
   if(mo.pendel && lijn.damwand) plus(damwandhaak(lijn.damwandType).code, ob.montagepunten);
   return Object.values(tel).sort((a, b) => groepVolgorde(a.code, a.groep) - groepVolgorde(b.code, b.groep));
 }
+/* De blindplaten van een lijn zoals de bestellijst (lijnArtikelen) ze telt: de gewone
+   (kunststof of aluminium, BLINDPLATEN), die met Maximus (nood, NOOD_BLINDPLAAT: een
+   eigen artikel met zijn eigen plaat) en die met een sensor (ook een eigen artikel). Het
+   scherm en de lijnpagina noemen ze apart, zoals de Excel-tool van de binnendienst
+   (Blindplaten, en bij Accessoires de platen met Maximus of sensor). Tot 18-12-2026
+   zeiden ze "18 blindplaten, waarvan 4 met nood (Maximus)" waar de lijst 14 gewone
+   platen bestelt (de gebruiker, met een DXF en het werkboek V6 ernaast). */
+function blindTelling(ob){
+  const blind = ob.posities.filter(p => p.soort === 'blind');
+  return {gewoon:blind.filter(p => !p.nood && !p.sensor).length, nood:blind.filter(p => p.nood).length, sensor:blind.filter(p => !p.nood && p.sensor).length};
+}
 function groepVolgorde(code, groep){
   const gi = GROEPEN.findIndex(g => g[0] === groep);
   const lijst = DATA[groep] || [];
@@ -3956,14 +3967,16 @@ function tekenSectie(lijn){
     /* --- de uitkomst van deze lijn --- */
     const modules = ob.posities.filter(p => p.soort === 'module').length;
     const noodN = ob.posities.filter(p => p.nood && p.soort === 'module').length;
-    const noodB = ob.posities.filter(p => p.nood && p.soort === 'blind').length;
-    const blind = ob.posities.filter(p => p.soort === 'blind' && !p.sensor && !p.nood).length;
-    const sens = ob.posities.filter(p => p.sensor).length;
+    const bt = blindTelling(ob);
+    const bpNaam = (BLINDPLATEN.find(b => b.id === lijn.blindplaat) || BLINDPLATEN[0]).naam.toLowerCase();
+    const platen = n => n === 1 ? 'blindplaat' : 'blindplaten';
     const profTxt = (() => { const t = {}; ob.profielen.forEach(p => { t[p.bu] = (t[p.bu] || 0) + 1; }); return Object.keys(t).sort((a, b) => b - a).map(bu => t[bu] + ' × ' + bu + ' BU').join(', '); })();
     const u = el('div', {class:'uitkomst', style:'margin-top:12px'}, [
       el('div', {}, [el('b', {text:ob.buTotaal + ' BU'}), el('span', {text:'lijn van ' + mTekst(ob.lengteMm) + ' m, speling ' + mTekst(ob.speling) + ' m aan elke kant' + (ob.uo ? '; UO: elke armatuur 2039 mm met een blindplaat van 1015 mm (' + HALVE_BLINDPLAAT + ') erachter' : '')})]),
       el('div', {}, [el('b', {text:String(modules)}), el('span', {text:'armaturen' + (noodN ? ', waarvan ' + noodN + ' met nood' : '')})]),
-      el('div', {}, [el('b', {text:String(blind + sens + noodB)}), el('span', {text:'blindplaten' + (noodB ? ', waarvan ' + noodB + ' met nood (Maximus)' : '') + (sens ? (noodB ? ' en ' : ', waarvan ') + sens + ' met sensor' : '')})]),
+      el('div', {}, [el('b', {text:String(bt.gewoon)}), el('span', {text:platen(bt.gewoon) + ' (' + bpNaam + ')'})]),
+      bt.nood ? el('div', {}, [el('b', {text:String(bt.nood)}), el('span', {text:platen(bt.nood) + ' + Maximus (nood, ' + NOOD_BLINDPLAAT + ')'})]) : null,
+      bt.sensor ? el('div', {}, [el('b', {text:String(bt.sensor)}), el('span', {text:platen(bt.sensor) + ' + sensor'})]) : null,
       el('div', {}, [el('b', {text:String(ob.profielen.length)}), el('span', {text:'draagprofielen: ' + profTxt})]),
       el('div', {}, [el('b', {text:String(ob.montagepunten)}), el('span', {text:'montagepunten: ' + montageTekst(ob)})]),
     ]);
@@ -4446,13 +4459,12 @@ async function buildPdf(){
       const nrTxt = (lijn.naam || '').trim() ? ' (' + nummerTekst(nummers[lijn.id]).toLowerCase() + ')' : '';
       text(Mg, y, 12.5, (lijnNaam(lijn) + nrTxt + (ruimteVan(lijn) ? '  —  ' + ruimteVan(lijn) : '')).toUpperCase(), {bold:true, cond:true, color:C.hoofd}); y += 17;
       const modules = ob.posities.filter(p => p.soort === 'module').length, noodN = ob.posities.filter(p => p.nood && p.soort === 'module').length;
-      const noodB = ob.posities.filter(p => p.nood && p.soort === 'blind').length;
-      const sens = ob.posities.filter(p => p.sensor).length, blind = ob.posities.filter(p => p.soort === 'blind').length;
-      const blindTxt = [noodB ? noodB + ' met nood' : '', sens ? sens + ' met sensor' : ''].filter(Boolean).join(', ');
+      const bt = blindTelling(ob);
+      const blindTxt = [mvTekst(bt.gewoon, 'blindplaat', 'blindplaten'), bt.nood ? mvTekst(bt.nood, 'blindplaat', 'blindplaten') + ' + Maximus (nood)' : '', bt.sensor ? mvTekst(bt.sensor, 'blindplaat', 'blindplaten') + ' + sensor' : ''].filter(Boolean);
       para((keer > 1 ? keer + ' identieke lijnen.   ' : '') + ob.buTotaal + ' BU, lijn van ' + mTekst(ob.lengteMm) + ' m ' + beschikbaarTekst(ob) + '; speling ' + mTekst(ob.speling) + ' m aan elke kant'
         + (ob.speling < MARGE_WAND - 1 ? ' (minder dan ' + mTekst(MARGE_WAND) + ' m, bewust toegestaan)' : ob.speling < MARGE_LIEFST - 1 ? ' (minder dan de ' + mTekst(MARGE_LIEFST) + ' m die het liefst vrij blijft)' : '')
-        + '   ·   ' + patroon(lijn.patroon).naam.toLowerCase() + '   ·   ' + modules + ' armaturen' + (noodN ? ' (' + noodN + ' met nood)' : '')
-        + ', ' + blind + ' blindplaten' + (blindTxt ? ' (' + blindTxt + ')' : '') + '.', 8.5, C.tekst);
+        + '   ·   ' + patroon(lijn.patroon).naam.toLowerCase() + '   ·   ' + mvTekst(modules, 'armatuur', 'armaturen') + (noodN ? ' (' + noodN + ' met nood)' : '')
+        + ', ' + lijstTekst(blindTxt) + '.', 8.5, C.tekst);
       tekenLijnPdf(ob);
       const mo = montage(lijn.montage);
       para('Montage: ' + mo.naam.toLowerCase() + ' — ' + ob.montagepunten + ' montagepunten: ' + montageTekst(ob)

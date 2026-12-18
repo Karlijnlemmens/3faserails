@@ -777,7 +777,11 @@ One text per group; on the line page of the PDF under the montage paragraph.
 **Screen.** `P` is the project (`project`, `lijnen`, `actief`, `boek`); `tekenLijnlijst()` the
 row of line tabs, `tekenLijn()` the editor of the active line (fields, the module
 choice with `moduleNoot()`, and `tekenSectie()`: the palette of draggable chips, the
-SVG from `lijnSvg()` and the readout). A field you type in (the length, a module code)
+SVG from `lijnSvg()` and the readout: BU and length, armaturen, the blind plates as the
+order list counts them — `blindTelling(ob)`: the plain ones (kunststof or aluminium), and
+apart, only when there are any, the plates with Maximus (nood, 1005065-M) and with a
+sensor, each its own article; the PDF line page writes the same three in its summary
+line — profiles, montagepunten). A field you type in (the length, a module code)
 only refreshes that section through `vernieuwTekening()`, so it keeps its focus;
 choices that rebuild the form (`wijzig`) are selects and ticks,
 `tekenSamenvatting()` the totals and warnings on the right, `ververs()` the per-change
@@ -852,6 +856,37 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 - checks: `node tools/controleer-alles.mjs` (`--pdf` for the PDF regression, scenario `lichtlijn`)
 
 ## Background and history
+
+### 18 December 2026 — the blind plates as the order list counts them (melding 11)
+
+The user loaded a DIALux drawing (three lines of 28 BU in one room, 10 HO modules on
+every third position, the Maximus on four blind plates per line, plus two short lines in
+other rooms) and filled the same three lines in inside sales' Excel tool (werkboek V6),
+then compared: "met name de montagepunten maar ook het aantal blindplaten. de tool haalt
+de blindplaten met maximus niet af van het totaal aantal blindplaten".
+
+Measured per line, werkboek against tool: the profiles (9 × 4584 + 1 × 1528), the box
+pair, 10 × 4090-L-HO, **1006314 × 14 and 1005065-M × 4 were already equal** in the order
+list, the side panel and the PDF's parts table — `lijnArtikelen()` gives a position with a
+Maximus the article 1005065-M instead of the plain plate. What said otherwise was the
+readout on the screen and the summary line of the PDF line page: "18 blindplaten, waarvan
+4 met nood (Maximus)", the plain and the Maximus plates added up, where the werkboek lists
+14 under Blindplaten and the 4 under Accessoires. Now both name them apart through
+`blindTelling()`: "14 blindplaten (kunststof)" and "4 blindplaten + Maximus (nood,
+1005065-M)", and a plate with a sensor likewise; the PDF line reads "10 armaturen, 14
+blindplaten en 4 blindplaten + Maximus (nood)" (and "1 armatuur" now in the singular). A
+proof checks `blindTelling()` against `lijnArtikelen()` on the drawing's line and on lines
+with aluminium plates, sensors, UO modules and nood on a plate; two source checks tie the
+screen and the PDF to it. Five sabotages (the Maximus or the sensor counted as plain, the
+old sum back on screen, the PDF without the split, the Maximus cell gone) went red.
+
+The other differences are not errors: the werkboek counts **montagepunten** as lengte/2 +
+1 (43,284 m → 22,6 → 23 per line), the tool since 17 December the manual's rule (at least
+one per 2,3 m, the first 50–500 mm from the head: 20); the werkboek also has 23 verstelbare
+beugels 1044965 and 23 damwandhaken 1088204 per line, which the drawing does not say —
+the tool leaves them off until they are ticked (and its default hook is the manual's
+1024783, Ø 3,0). The two short lines in the other rooms are in the drawing but not in the
+werkboek. The user is asked whether the tool should keep the manual's count.
 
 ### 17 December 2026 — in line with the manual (Handleiding Lichtlijn PRX V1.1)
 
