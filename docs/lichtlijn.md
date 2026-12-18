@@ -940,6 +940,12 @@ the Skylines on `DLX_BLD1_LUM 1` with index 7) with the variants `zonderIdx` and
 the module and the Maximus. 1180 → 1181 checks; six more sabotages red (among them the
 reviewers' two); the eleven DXFs on hand unchanged (every fixture there has its index
 text).
+A second look at that fix (4fd188d) found that `laagIsIndex` had no proof of its own
+halves, nor of the case where the layer number must still count: setting it to `false`
+emptied a one-building drawing without index texts (0 lines instead of 3) and all checks
+stayed green. Three variants now cover it (`geenIdx`, alone, with a second list in one
+building, and with `tweedeGebouw`): 3 lines from the layers, then none with 12 fixtures
+reported. 1182 checks; four sabotages red (never, always, buildings only, lists only).
 
 ### 18 December 2026 — the blind plates as the order list counts them (melding 11)
 

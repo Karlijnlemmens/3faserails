@@ -78,6 +78,10 @@
  *               DLX_BLD1_LUMKEY): DIALux schrijft een lijst per gebouw en etage, met de indexen
  *               doorgenummerd
  *   zonderIdx   bij tweedeLijst: de Skylines zonder hun indexnummer
+ *   geenIdx     geen enkel indexnummer (DLX_LUMKEY_IDX): de tool heeft dan alleen het nummer van
+ *               de laag (DLX_LUM n), en dat is de index alleen bij één gebouw met één lijst
+ *   tweedeGebouw  een tweede gebouw met alleen een wandstuk ver weg (DLX_BLD1_CONT), alles
+ *               verder op de lagen van gebouw 0: twee gebouwen met één armaturenlijst
  *   dubbeleIndex  true: de tweede armaturenlijst geeft ook index 2 (de Maximus), met een ander
  *               artikel (de PICTO 1005102); 'zelfde': de tweede lijst geeft index 1 met hetzelfde
  *               artikel (4090-L-HO, dezelfde module in twee gebouwen); 'eenLijst': de eerste lijst
@@ -163,6 +167,7 @@ export function maakProefDxf(opties){
   e += p('0', 'LINE') + p('8', 'DLX_CONT') + p('10', A.x0) + p('20', A.y0) + p('30', '0.0') + p('11', A.x1) + p('21', A.y0) + p('31', '0.0');
   }
   if(D.stub) e += wand([D.stub.x, D.stub.y0], [D.stub.x, D.stub.y1]);
+  if(o.tweedeGebouw) e += polyline('§CONT', [[60000, 0], [61000, 0]], false);
   /* Hal B: drie wanden los, de rechterwand uit het blok MUUR */
   const B = D.halB;
   e += wand([B.x0, B.y0], [B.x0, B.y1]) + wand([B.x0, B.y1], [B.x1, B.y1]) + wand([B.x0, B.y0], [B.x1, B.y0]);
@@ -208,7 +213,7 @@ export function maakProefDxf(opties){
   if(o.tweedeLijst || (o.dubbeleIndex && o.dubbeleIndex !== 'eenLijst')) e += tabel(o.tweedeLijst ? '§LUMKEY' : 'DLX_LUMKEY', [['Armaturenlijst (Kantoor, Etage 1)', '', '', '', ''], ['Index', 'Fabrikant', 'Artikelnaam', 'Artikelnummer', 'Aantal']]
     .concat(o.tweedeLijst ? [['7', 'PRAGMALUX', 'Pragmalux Skyline 1,5m 12.5-44W 1700-6250lm 2CCT prisma', '1027838-P', '2']] : [])
     .concat(o.dubbeleIndex === 'zelfde' ? [['1', 'PRAGMALUX', 'PRX LED module HO 1528mm', '4090-L-HO', '4']] : o.dubbeleIndex === true ? [['2', 'PRAGMALUX', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W', '1005102', '2']] : []), 2);
-  const lagen = ['0', 'DLX_LUM 1', 'DLX_LUM 2', 'DLX_LUMKEY_IDX', 'DLX_LUMKEY', 'DLX_TXT', 'DLX_DESC', 'DLX_CONT', 'DLX_CALC'].concat(o.zonderAux || (o.sensorArmatuur && !o.ookCirkels) ? [] : ['DLX_AUX']).concat(o.uo || o.nood || o.sensorArmatuur ? ['DLX_LUM 3'] : []).concat(o.overig ? ['DLX_LUM 4', 'DLX_LUM 5'] : []).concat(o.downlights ? ['DLX_LUM 6'] : []).concat(o.tweedeLijst ? ['§LUM 1', '§LUMKEY_IDX', '§LUMKEY'] : []);
+  const lagen = ['0', 'DLX_LUM 1', 'DLX_LUM 2', 'DLX_LUMKEY_IDX', 'DLX_LUMKEY', 'DLX_TXT', 'DLX_DESC', 'DLX_CONT', 'DLX_CALC'].concat(o.zonderAux || (o.sensorArmatuur && !o.ookCirkels) ? [] : ['DLX_AUX']).concat(o.uo || o.nood || o.sensorArmatuur ? ['DLX_LUM 3'] : []).concat(o.overig ? ['DLX_LUM 4', 'DLX_LUM 5'] : []).concat(o.downlights ? ['DLX_LUM 6'] : []).concat(o.tweedeLijst ? ['§LUM 1', '§LUMKEY_IDX', '§LUMKEY'] : []).concat(o.tweedeGebouw ? ['§CONT'] : []);
   const uit = p('0', 'SECTION') + p('2', 'HEADER') + p('9', '$ACADVER') + p('1', 'AC1032') + p('9', '$INSUNITS') + p('70', '1') + p('0', 'ENDSEC')
     + p('0', 'SECTION') + p('2', 'TABLES') + p('0', 'TABLE') + p('2', 'LAYER') + [...new Set(lagen.map(l => o.sensorArmatuur ? l.replace(/^DLX_LUM \d+$/, 'DLX_LUM') : l))].map(l => p('0', 'LAYER') + p('2', l)).join('') + p('0', 'ENDTAB') + p('0', 'ENDSEC')
     + p('0', 'SECTION') + p('2', 'BLOCKS') + p('0', 'BLOCK') + p('8', '0') + p('2', 'MUUR') + p('10', '0.0') + p('20', '0.0') + p('30', '0.0')
@@ -217,7 +222,8 @@ export function maakProefDxf(opties){
     + p('0', 'SECTION') + p('2', 'ENTITIES') + e + p('0', 'ENDSEC') + p('0', 'EOF');
   F = 1;
   /* alle armaturen op één laag DLX_LUM zonder nummer (de export van 16-12-2026) */
-  const uit2 = o.sensorArmatuur ? uit.replace(/DLX_LUM \d+/g, 'DLX_LUM') : uit;
-  if(o.tweedeLijst) return uit2.replace(/DLX_/g, 'DLX_BLD0_').replace(/§/g, 'DLX_BLD1_');
+  const uit1 = o.sensorArmatuur ? uit.replace(/DLX_LUM \d+/g, 'DLX_LUM') : uit;
+  const uit2 = o.geenIdx ? uit1.replace(/DLX_LUMKEY_IDX/g, 'DLX_GEEN_IDX') : uit1;
+  if(o.tweedeLijst || o.tweedeGebouw) return uit2.replace(/DLX_/g, 'DLX_BLD0_').replace(/§/g, 'DLX_BLD1_');
   return o.gebouw ? uit2.replace(/DLX_/g, 'DLX_BLD' + o.gebouw + '_') : uit2;
 }

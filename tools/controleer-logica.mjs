@@ -4638,6 +4638,13 @@ function is(wat, gekregen, verwacht){
     [[], 3, 10, [0, 1],
      [{index:'2', lijsten:1, regels:2, artikelen:['1027791', '1005102']}], true,
      3, 10, {'':2}, true]);
+  /* het laagnummer als index (zonder een indexnummer bij de hoek): wel bij één gebouw met
+     één lijst, niet bij twee lijsten of twee gebouwen (review van 4fd188d: geen van beide
+     helften van laagIsIndex had een eigen proef, en ook het geval waarin het wel geldt niet) */
+  const dx_li = [{geenIdx:true}, {geenIdx:true, dubbeleIndex:'zelfde'}, {geenIdx:true, tweedeGebouw:true}].map(o => dx_var(o));
+  is('zonder indexnummers: bij één gebouw met één lijst is de laag de index (3 lijnen, 10 modules, 2 Maximus); bij twee lijsten in één gebouw en bij twee gebouwen met één lijst niet (geen lijn, 12 armaturen zonder indexnummer gemeld)',
+    dx_li.map(x => [x.T.dxf.gebouwen.length, x.T.dxf.lijsten.length, x.T.aantallen.lijnen, x.T.aantallen.modules, x.T.aantallen.nood, x.T.dxf.zonderRij]),
+    [[0, 1, 3, 10, 2, {}], [0, 2, 0, 0, 0, {'':12}], [2, 1, 0, 0, 0, {'':12}]]);
   /* de overige armaturen in de regels van stap 3: de eerste lege regel, de naam uit de catalogus als de code erin staat, anders die van de tekening; een regel erbij als ze op zijn */
   const dx_slots = [{id:'arm01', slot:{aanduiding:'A', name:'Al gevuld', code:'1', groep:'', qty:2}}, {id:'arm02', slot:m.leegArmSlot()}];
   const dx_ov_r = m.overigNaarArmaturen(dx_ov.T.dxf.overig, dx_slots, () => { const s = {id:'arm03', slot:m.leegArmSlot()}; dx_slots.push(s); return s; }, code => code === '1005102' ? 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)' : '');
