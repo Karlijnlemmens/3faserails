@@ -24,6 +24,55 @@ Daarna een blok hieronder: de tag, de datum, de commit, en per tool in gewone ta
 wat collega's merken. Niet wat er in de code veranderde — dat staat in de
 commits — maar wat ze op het scherm en in de PDF zien.
 
+## release-2026-12-u — 18-12-2026 — `69ee761`
+
+**Lichtlijn**: in lijn met de Handleiding Lichtlijn PRX V1.1, een kortsluitadvies per
+voedingsgroep, de blindplaten zoals de bestellijst ze telt, en geen nep-lijnen meer uit
+een DIALux-tekening met meer gebouwen.
+
+- **Montagepunten volgens de handleiding.** Minstens één per 2,3 m, het eerste 50–500 mm
+  van de kop, gelijk verdeeld, plus één extra per module met noodpakket. Set, verstelbare
+  beugel en damwandhaak gaan per punt mee; de lijnpagina zegt hoe ze verdeeld zijn. Dat
+  zijn er minder dan eerst (de magazijntekening 179 → 155 sets) en minder dan het
+  Excel-werkboek V6 telt, dat lengte/2 + 1 rekent (een lijn van 43,284 m: 20 in de tool,
+  23 in het werkboek). Of de tool de handleiding blijft volgen ligt nog bij de gebruiker.
+- **Damwandhaak** standaard de KDW-haak Ø 3,0 mm (1024783) uit de handleiding; Ø 4,0
+  (1088204, het werkboek) blijft te kiezen, en een project van vóór 7 december houdt Ø 4,0.
+- **Kortsluitadvies per voedingsgroep.** Uit de drivertabel van de handleiding: past een
+  groep niet op een B10, dan zegt de tool welke automaat wel past, of dat de modules over
+  de fasen of over een apart gevoed deel moeten. Doorgeluste lijnen tellen samen, een
+  middenvoeding of doorvoerstuk knipt de groep. De draagrail moet ook **kortsluitvast**
+  zijn (kennisblad: B16 tot 94,74 m, C16 tot 68,76 m; B10 en C10 afgeleid tot 94,74 m,
+  open punt 45): de tool raadt geen automaat aan waarop de rail dat niet is. Boven 94,74 m
+  zegt hij dat het niet bekend is en dat je eerst een deel apart voedt. Het advies staat
+  ook op de lijnpagina in de PDF.
+- **Nood en sensoren.** Noodmodules krijgen de melding dat ze een ongeschakelde nood-L
+  nodig hebben. Een aan/uit-sensor schakelt hoogstens 600 W, gerekend met het wattage van
+  de gekozen module, en in een samen geschakelde ruimte over alle lijnen van de master.
+- **Zelfbouw** (eindkap + feed-in-kabel) krijgt twee eindkappen, met de opmerking dat de
+  eindconnector eruit moet. De legenda verklaart FO en MV en volgt de aansluiting.
+- **De blindplaten apart.** Het scherm en de lijnpagina zeiden "18 blindplaten, waarvan 4
+  met nood"; nu "14 blindplaten (kunststof)" en apart "4 blindplaten + Maximus", zoals de
+  bestellijst (die was al goed) en het werkboek ze tellen. Een plaat met sensor krijgt ook
+  een eigen regel, en één armatuur of draagprofiel staat in het enkelvoud.
+- **Alle armaturenlijsten van de DXF.** Een tekening met twee gebouwen heeft twee
+  armaturenlijsten; de tool las alleen de eerste, en een Hermes en twee Skylines van 1,5 m
+  uit de tweede werden op hun lengte twee korte lichtlijnen. Nu leest hij alle lijsten
+  (5 → 3 lijnen in die tekening), en bij Armaturen komen de 61 overige armaturen met naam
+  en aantal in plaats van 53 × "armatuur zonder naam". Heeft de tekening een lijst, dan
+  raadt de tool niet meer op de lengte: een armatuur dat in geen lijst staat, of zonder
+  indexnummer in een tekening van meer gebouwen, wordt gemeld en niet als lichtlijn gelezen.
+- Kleiner: het importverslag van "Materialen per lijn" zegt alleen "volgens de
+  handleiding" als het aantal montagepunten verschilt; doorlussen noemt waar de
+  feed-out-kabel vandaan komt.
+
+Open punten 38–45 (verschillen tussen handleiding, artikellijst en kennisblad) blijven
+staan; de tool doet wat erbij staat.
+
+Niets anders verandert: de tien andere echte tekeningen houden hun lijnen, en het
+armaturenboek, de railtool, de presenters en de PDF van de andere tools zijn gelijk aan
+release t.
+
 ## release-2026-12-t — 17-12-2026 — `4593195`
 
 **Lichtlijn**: een lijn uit de DIALux-tekening wordt nooit meer uitgerekt, en de
