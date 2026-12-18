@@ -3525,7 +3525,7 @@ function is(wat, gekregen, verwacht){
      'werktekeningLezen', 'tekstBreedte', 'WT_BREED', 'plaatsingUitLijn', 'mvTekst', 'lijnSensorPlekken', 'sensorenOpPlekken', 'werktekeningKoppelen', 'werktekeningToepassen', 'spiegelLijn', 'overzichtPrimitieven', 'overzichtSvg',
      'actieveLijn', 'SELECTIE', 'geselecteerdeLijnen', 'selecteer', 'lijnHandtekening', 'selecteerZelfde',
      'standaardSensor', 'schakelGroep', 'lijnMasters', 'kiesSensor',
-     'DXF_RIJ', 'DXF_PUNT', 'DXF_LABEL_AFSTAND', 'DXF_SENSOR_NAAST', 'DXF_WAND_TOL', 'DXF_WAND_VER', 'DXF_RIJ_EINDE', 'DXF_RUIMTE_MIN','DXF_SENSOR_NAAM','DXF_EENHEDEN','DXF_LETTERS','DXF_SENSOR_DUBBEL','dxfNaarMm','DXF_NOOD_NAAM','DXF_MAXIMUS_MM','DXF_MODULE_NAAM','dxfGebouwen','overigTekst','overigNaarArmaturen','leegArmSlot', 'dxfLezen', 'dxfBlokkenUitzetten', 'dxfKetens', 'dxfFiguur', 'dxfBinnen', 'dxfArmaturenlijst', 'dxfOntleden',
+     'DXF_RIJ', 'DXF_PUNT', 'DXF_LABEL_AFSTAND', 'DXF_SENSOR_NAAST', 'DXF_WAND_TOL', 'DXF_WAND_VER', 'DXF_RIJ_EINDE', 'DXF_RUIMTE_MIN','DXF_SENSOR_NAAM','DXF_EENHEDEN','DXF_LETTERS','DXF_SENSOR_DUBBEL','dxfNaarMm','DXF_NOOD_NAAM','DXF_MAXIMUS_MM','DXF_MODULE_NAAM','dxfGebouwen','overigTekst','overigNaarArmaturen','leegArmSlot', 'dxfLezen', 'dxfBlokkenUitzetten', 'dxfKetens', 'dxfFiguur', 'dxfBinnen', 'dxfArmaturenlijst', 'dxfRijVan', 'dxfOntleden',
      'dxfPlek', 'dxfPasMaken', 'lijnenUitTekening', 'DWG_TEKST', 'DXF_BINAIR_TEKST', 'tekeningSoort', 'ruimteNummer', 'leegRuimte'],
     /* de selectie werkt op het project P van de pagina: hier een leeg project, dat de proeven vullen */
     'const DATA = globalThis.__lichtlijnData;\nlet P = {lijnen:[], ruimtes:[], actief:null};\n'
@@ -4603,6 +4603,29 @@ function is(wat, gekregen, verwacht){
   is('een project met meer dan één gebouw: de lagen heten DLX_BLD2_LUM 1, DLX_BLD2_CONT, … — het voorvoegsel gaat eraf, gebouw 2 bekend, dezelfde aantallen en lijnen als zonder', [dx_geb.T.dxf.gebouwen, dx_geb.T.dxf.lagen.includes('DLX_CONT'), dx_geb.T.dxf.lagen.some(l => /BLD/.test(l)), dx_geb.T.aantallen, dx_geb.lijn(1).lengte, Object.keys(dx_geb.lijn(1).sensoren).map(Number), dx_geb.v.some(v => v.tekst.includes('gebouwen'))], [[2], true, false, dx_T.aantallen, '14,9', Object.keys(dx_l1.sensoren).map(Number), false]);
   const dx_ov = dx_var({overig:true});
   is('een Hermes van 1500 mm (onbekende code, geen module in de naam) en een PICTO in de rij van L1 zijn geen module en geen Maximus: niet geplaatst, L1 houdt 5 modules en nood op 3, het verslag noemt ze met aantal', [dx_ov.T.aantallen.modules, dx_ov.T.aantallen.nood, dx_ov.T.dxf.overig, dx_ov.lijn(1).nood, m.lijnOpbouw(dx_ov.lijn(1)).posities.filter(p => p.soort === 'module').length, dx_ov.v.filter(v => v.soort === 'goed' && v.tekst.startsWith('2 armaturen in de tekening horen niet bij de lichtlijn') && v.tekst.includes('bij Armaturen gezet') && v.tekst.includes('LED Waterproof Hermes IP66 30-53W (1000480) ×1') && v.tekst.includes('(1005102) ×1')).length], [10, 2, [{code:'1000480', naam:'LED Waterproof Hermes IP66 30-53W', aantal:1}, {code:'1005102', naam:'Pragmalux PICTO Opbouw Noodverlichting IP65 3W', aantal:1}], [3], 5, 1]);
+  /* twee armaturenlijsten (de gebruiker, 18-12-2026, met een DXF van twee gebouwen: "die
+     twee korte lijnen ... dit zijn geen lichtlijnen"): DIALux schrijft een lijst per gebouw
+     en etage, de indexen doorgenummerd; de tool las alleen de eerste, dus twee Skylines van
+     1,5 m uit het tweede gebouw hadden geen regel en werden op hun lengte een lichtlijn */
+  const dx_2l = dx_var({tweedeLijst:true});
+  is('twee armaturenlijsten: beide gelezen; twee Skylines van 1500 mm uit de tweede lijst zijn geen lichtlijn maar overige armaturen met hun naam; dezelfde drie lijnen als zonder; het verslag noemt de lijsten',
+    [m.dxfArmaturenlijst(m.dxfLezen(maakProefDxf({tweedeLijst:true}))).map(r => r.index + ' ' + r.artikel), dx_2l.T.aantallen.lijnen, dx_2l.T.aantallen.modules, dx_2l.T.dxf.overig, dx_2l.P.lijnen.length, dx_2l.v.some(v => v.soort === 'goed' && v.tekst === 'De tekening heeft 2 armaturenlijsten (Gebouw 1, Etage 1; Kantoor, Etage 1): de tool leest ze samen.')],
+    [['1 4090-L-HO', '2 1027791', '7 1027838-P'], 3, 10, [{code:'1027838-P', naam:'Pragmalux Skyline 1,5m 12.5-44W 1700-6250lm 2CCT prisma', aantal:2}], 3, true]);
+  /* staat de index van een armatuur in geen lijst terwijl de tekening er wel een heeft, dan
+     raadt de tool niet op de lengte (dat deed hij, en zo werden de Skylines hierboven een
+     lijn): alleen een tekening zonder armaturenlijst herkent de module en de Maximus zo */
+  const dx_zr = dx_var({zonderRij:true});
+  is('een armatuur met een index die in geen armaturenlijst staat is geen module en geen Maximus op zijn lengte alleen: geen lijn in Hal B, L1 houdt alleen de nood op 3; bij de overige armaturen zonder naam, het verslag noemt de indexen',
+    [dx_zr.T.aantallen.lijnen, dx_zr.T.aantallen.modules, dx_zr.T.aantallen.nood, dx_zr.lijn(1).nood, dx_zr.T.dxf.overig, dx_zr.v.some(v => v.soort === 'letop' && v.tekst === '2 armaturen hebben een index die in geen armaturenlijst van de tekening staat (8, 9): de tool raadt niet op hun lengte of het een module of een Maximus is; ze staan bij Armaturen, zonder naam.')],
+    [3, 10, 2, [3], [{code:'', naam:'', aantal:2}], true]);
+  const dx_zt = dx_var({zonderTabel:true});
+  is('zonder armaturenlijst herkent de tool de module (1528 mm) en de Maximus (320 mm) wel op hun lengte: dezelfde lijnen, modules en nood als met de lijst, de lijn op de standaardmodule met de melding',
+    [dx_zt.T.dxf.tabel.length, dx_zt.T.aantallen.lijnen, dx_zt.T.aantallen.modules, dx_zt.T.aantallen.nood, dx_zt.lijn(1).nood, dx_zt.v.some(v => v.tekst.includes('geen artikelnummer bij de modules (geen armaturenlijst in de tekening)'))],
+    [0, 3, 10, 2, [3], true]);
+  const dx_di = dx_var({tweedeLijst:true, dubbeleIndex:true});
+  is('dezelfde index in twee lijsten met een ander artikel (index 2: de Maximus en een PICTO): de tool kiest niet; die armaturen zijn geen Maximus (L1 zonder nood) en het verslag zegt waarom',
+    [dx_di.T.dxf.indexDubbel, dx_di.T.aantallen.nood, dx_di.lijn(1).nood, dx_di.v.some(v => v.soort === 'letop' && v.tekst === 'Index 2 staat in twee armaturenlijsten met een ander artikel (1027791, 1005102): de tool weet niet welk het is en leest die armaturen niet als lichtlijn (ze staan bij Armaturen, zonder naam); kijk de tekening na.')],
+    [[{index:'2', lijsten:2, artikelen:['1027791', '1005102']}], 0, [], true]);
   /* de overige armaturen in de regels van stap 3: de eerste lege regel, de naam uit de catalogus als de code erin staat, anders die van de tekening; een regel erbij als ze op zijn */
   const dx_slots = [{id:'arm01', slot:{aanduiding:'A', name:'Al gevuld', code:'1', groep:'', qty:2}}, {id:'arm02', slot:m.leegArmSlot()}];
   const dx_ov_r = m.overigNaarArmaturen(dx_ov.T.dxf.overig, dx_slots, () => { const s = {id:'arm03', slot:m.leegArmSlot()}; dx_slots.push(s); return s; }, code => code === '1005102' ? 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W 150lm (catalogus)' : '');

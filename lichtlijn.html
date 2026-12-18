@@ -2294,14 +2294,22 @@ function dxfBinnen(p, punten){
   }
   return binnen;
 }
-/* De armaturenlijst uit de tabel van DIALux (DLX_LUMKEY): per index het artikelnummer,
-   de naam en het aantal. De kolommen op hun kopregel gevonden, in het Nederlands,
-   Engels of Duits; zonder zo'n tabel een lege lijst. */
+/* De armaturenlijsten uit de tabellen van DIALux (DLX_LUMKEY): per index het
+   artikelnummer, de naam en het aantal, en de titel van de lijst. De kolommen op hun
+   kopregel gevonden, in het Nederlands, Engels of Duits; zonder zo'n tabel een lege lijst.
+   DIALux schrijft een lijst per gebouw en etage ("Armaturenlijst (Hal, BG)",
+   "Armaturenlijst (Kantoor, Etage 1)"), de indexen doorgenummerd over het project: de tool
+   leest ze allemaal. Tot 18-12-2026 alleen de eerste, en de armaturen uit de tweede (twee
+   Skylines en een Hermes van 1,5 m) werden op hun lengte een lichtlijn (de gebruiker: "dit
+   zijn geen lichtlijnen"). Een tabel zonder kolom artikelnummer (de resultaten van de
+   berekening) is geen armaturenlijst. */
 function dxfArmaturenlijst(d){
   const kolom = (rij, re) => rij.findIndex(c => re.test(c));
+  const alle = [];
   for(const t of d.entiteiten.filter(e => e.soort === 'tabel')){
     const k = t.rijen.findIndex(r => kolom(r, /artikel\s*-?\s*(nummer|nr|code)|article\s*(no|number|code)|bestell?\s*-?\s*(nummer|nr)|order\s*(no|number)/i) >= 0);
     if(k < 0) continue;
+    const titel = k ? String(t.rijen[0].find(c => String(c).trim()) || '').trim() : '';
     const kop = t.rijen[k];
     const ci = kolom(kop, /^(index|#|nr\.?|no\.?|pos\.?)$/i), ca = kolom(kop, /artikel\s*-?\s*(nummer|nr|code)|article\s*(no|number|code)|bestell?\s*-?\s*(nummer|nr)|order\s*(no|number)/i);
     const cn = kolom(kop, /naam|name|bezeichnung|omschrijving|description/i), cf = kolom(kop, /fabrikant|manufacturer|hersteller/i), cq = kolom(kop, /aantal|qty|quantity|anzahl|stuks|pcs/i);
@@ -2309,11 +2317,18 @@ function dxfArmaturenlijst(d){
     t.rijen.slice(k + 1).forEach(r => {
       const index = ci >= 0 ? r[ci] : '';
       if(!index && !(ca >= 0 && r[ca])) return;
-      uit.push({index:String(index).trim(), artikel:ca >= 0 ? String(r[ca]).trim().toUpperCase() : '', naam:cn >= 0 ? r[cn] : '', fabrikant:cf >= 0 ? r[cf] : '', aantal:cq >= 0 ? Number(String(r[cq]).replace(',', '.')) || 0 : 0});
+      uit.push({index:String(index).trim(), artikel:ca >= 0 ? String(r[ca]).trim().toUpperCase() : '', naam:cn >= 0 ? r[cn] : '', fabrikant:cf >= 0 ? r[cf] : '', aantal:cq >= 0 ? Number(String(r[cq]).replace(',', '.')) || 0 : 0, lijst:titel});
     });
-    if(uit.length) return uit;
+    alle.push(...uit);
   }
-  return [];
+  return alle;
+}
+/* De regel van een index uit de armaturenlijsten: null als hij in geen lijst staat, en ook
+   als twee lijsten hem een ander artikel geven (dat doet DIALux niet, de indexen lopen door;
+   gebeurt het toch, dan raadt de tool niet welk het is). */
+function dxfRijVan(tabel, index){
+  const r = tabel.filter(x => x.index === index);
+  return r.length && r.every(x => x.artikel === r[0].artikel) ? r[0] : null;
 }
 /* Uit de entiteiten van de DXF: de rijen armaturen (de lichtlijnen), per rij de
    modules, de Maximus in de tussenruimtes, het label, de wanden loodrecht erop, de
@@ -2330,6 +2345,10 @@ function dxfOntleden(d){
   const lijnenOp = l => (perLaag[l] || []).filter(e => e.soort === 'lijn');
   const tekstenOp = l => (perLaag[l] || []).filter(e => e.soort === 'tekst');
   const tabel = dxfArmaturenlijst(d);
+  /* heeft de tekening een armaturenlijst (met indexen), dan zegt die wat elk armatuur is;
+     alleen zonder lijst beslist de lengte (een module 1528 of 2039 mm, een Maximus 320) */
+  const metLijst = tabel.some(r => r.index);
+  const zonderRij = {};   /* index → aantal armaturen met een index die in geen lijst staat */
   /* 1. de armaturen: per laag DLX_LUM n de gesloten figuren, de buitenste per armatuur
         (de binnenlijn van een module ligt in de buitenlijn), met het indexnummer uit
         DLX_LUMKEY_IDX in of bij de figuur, anders het nummer van de laag */
@@ -2352,17 +2371,21 @@ function dxfOntleden(d){
         if(a <= 2 * (t.h || 100) && (!beste || a < beste.a)) beste = {t, a};
       });
       const index = beste ? beste.t.tekst : laagIdx;
-      const rij = tabel.find(r => r.index === index) || null;
+      const rij = dxfRijVan(tabel, index);
+      if(metLijst && !rij && !tabel.some(r => r.index === index)) zonderRij[index] = (zonderRij[index] || 0) + 1;
       const lang = Math.max(f.w, f.h);
       const code = rij ? rij.artikel : '';
       const velden = moduleVelden(code);
       /* een module: de code zegt het (het patroon van de PRX-Line, of een module uit de
-       lijst), en zonder bekende code beslist de lengte (1528 of 2039 mm); een armatuur
+       lijst), en zonder bekende code beslist de lengte (1528 of 2039 mm) — als de lijst
+       hem een module noemt, of als de tekening geen armaturenlijst heeft; een armatuur
        met een onbekende code wordt zo een module met de melding "kies de module", geen
-       Maximus (die is 320 mm) */
+       Maximus (die is 320 mm). Staat zijn index in geen lijst terwijl de tekening er een
+       heeft, dan is hij geen module en geen Maximus (18-12-2026: zo werden twee Skylines
+       uit de tweede lijst een lichtlijn) */
     const bekend = !!artikel(code);
     const lengteModule = Math.abs(lang - UNIT) <= 0.1 * UNIT || Math.abs(lang - UO_MM) <= 0.1 * UO_MM;
-    const module = !!(velden || (bekend && (DATA.modules || []).some(m => m.code === code)) || (!bekend && lengteModule && (!rij || DXF_MODULE_NAAM.test(rij.naam + ' ' + rij.artikel))));
+    const module = !!(velden || (bekend && (DATA.modules || []).some(m => m.code === code)) || (!bekend && lengteModule && (rij ? DXF_MODULE_NAAM.test(rij.naam + ' ' + rij.artikel) : !metLijst)));
       /* geen module: een sensor als de armaturenlijst hem zo noemt (de lichtadviseur zet
          de BEG als armatuur in DIALux, 16-12-2026: "BEG sensor", artikel "Special"),
          anders een Maximus */
@@ -2370,7 +2393,7 @@ function dxfOntleden(d){
          320 mm — de Maximus gaat vóór het sensorwoord, zodat "Maximus … met
          bewegingsmelder" nood blijft; een ander armatuur (een Hermes, een PICTO,
          16-12-2026) hoort niet bij de lichtlijn en wordt gemeld, niet geplaatst */
-      const noodArm = !module && (rij ? DXF_NOOD_NAAM.test(rij.naam + ' ' + rij.artikel) || rij.artikel === '1027791' : Math.abs(lang - DXF_MAXIMUS_MM) <= 0.1 * DXF_MAXIMUS_MM);
+      const noodArm = !module && (rij ? DXF_NOOD_NAAM.test(rij.naam + ' ' + rij.artikel) || rij.artikel === '1027791' : !metLijst && Math.abs(lang - DXF_MAXIMUS_MM) <= 0.1 * DXF_MAXIMUS_MM);
       const sensorArm = !module && !noodArm && !!rij && DXF_SENSOR_NAAM.test(rij.naam + ' ' + rij.artikel);
       armaturen.push({laag, index, code, naam:rij ? rij.naam : '', soort:module ? 'module' : sensorArm ? 'sensor' : noodArm ? 'nood' : 'overig', x0:f.x0, y0:f.y0, x1:f.x1, y1:f.y1, cx:(f.x0 + f.x1) / 2, cy:(f.y0 + f.y1) / 2, w:f.w, h:f.h, hor:f.w >= f.h});
     });
@@ -2701,7 +2724,7 @@ function dxfOntleden(d){
   lijnen.forEach(l => { ['x1', 'y1', 'x2', 'y2', 'len'].forEach(k => { l[k] = Math.round(l[k] * 10) / 10; }); l.symbolen.forEach(s => { s.t = Math.round(s.t); s.lang = Math.round(s.lang); s.x = Math.round(s.x); s.y = Math.round(s.y); }); });
   const aantallen = {lijnen:lijnen.length, labels:labels.length, modules:armaturen.filter(a => a.soort === 'module').length, sensoren:cirkels.length + sensorArmaturen.length - los.symbolen, nood:rijen.reduce((s, r) => s + r.nood.length, 0), ruimtes:ruimtes.length};
   return {lijnen, vlakken, overig, overigWeg:0, labels, los, vak, aantallen,
-          dxf:{tabel, ruimtes:ruimtes.map(x => ({k:x.k, naam:x.naam, opp:Math.round(x.opp / 1e6), cx:Math.round(x.cx), cy:Math.round(x.cy), afstandNaam:x.afstandNaam, rijen:x.rijen.length})), lagen:d.lagen, versie:d.versie, eenheid:d.eenheid || 'mm', eenheidUit:d.eenheidUit || 'armaturen', gebouwen:d.gebouwen || [], overig:(() => { const t = {}; armaturen.filter(a => a.soort === 'overig').forEach(a => { const k = (a.code || '') + '|' + (a.naam || ''); (t[k] = t[k] || {code:a.code || '', naam:a.naam || '', aantal:0}).aantal++; }); return Object.values(t); })(), aux:auxLagen.length > 0, sensorArmaturen:sensorArmaturen.length, sensorNamen:[...new Set(sensorArmaturen.map(a => (a.naam || '') + (a.code ? ' (' + a.code + ')' : '')).filter(Boolean))], armaturenLos:los.armaturen, rijenZonderRuimte:rijen.filter(r => r.ruimte == null).length}};
+          dxf:{tabel, lijsten:[...new Set(tabel.map(r => r.lijst))], indexDubbel:[...new Set(tabel.map(r => r.index))].filter(i => i && !dxfRijVan(tabel, i)).map(i => ({index:i, lijsten:tabel.filter(r => r.index === i).length, artikelen:[...new Set(tabel.filter(r => r.index === i).map(r => r.artikel))]})), zonderRij, ruimtes:ruimtes.map(x => ({k:x.k, naam:x.naam, opp:Math.round(x.opp / 1e6), cx:Math.round(x.cx), cy:Math.round(x.cy), afstandNaam:x.afstandNaam, rijen:x.rijen.length})), lagen:d.lagen, versie:d.versie, eenheid:d.eenheid || 'mm', eenheidUit:d.eenheidUit || 'armaturen', gebouwen:d.gebouwen || [], overig:(() => { const t = {}; armaturen.filter(a => a.soort === 'overig').forEach(a => { const k = (a.code || '') + '|' + (a.naam || ''); (t[k] = t[k] || {code:a.code || '', naam:a.naam || '', aantal:0}).aantal++; }); return Object.values(t); })(), aux:auxLagen.length > 0, sensorArmaturen:sensorArmaturen.length, sensorNamen:[...new Set(sensorArmaturen.map(a => (a.naam || '') + (a.code ? ' (' + a.code + ')' : '')).filter(Boolean))], armaturenLos:los.armaturen, rijenZonderRuimte:rijen.filter(r => r.ruimte == null).length}};
 }
 
 /* Eén getekende lijn tegen een lijn van het project: de schaal op de steek van de
@@ -3246,6 +3269,12 @@ function lijnenUitTekening(P, tek){
   if(dx.armaturenLos) verslag.push({soort:'letop', tekst:mvTekst(dx.armaturenLos, 'armatuur ligt', 'armaturen liggen') + ' niet op een lijn (geen module) en ' + (dx.armaturenLos === 1 ? 'telt' : 'tellen') + ' niet mee.'});
   if(dx.overig && dx.overig.length){ const n = dx.overig.reduce((s, o) => s + o.aantal, 0); verslag.push({soort:'goed', tekst:mvTekst(n, 'armatuur in de tekening hoort', 'armaturen in de tekening horen') + ' niet bij de lichtlijn (geen module, Maximus of sensor): bij Armaturen gezet (stap 3), met de naam uit de catalogus of anders uit de tekening: ' + dx.overig.map(o => overigTekst(o) + ' ×' + o.aantal).join(', ') + '.'}); }
   if(dx.eenheidUit === 'aangenomen') verslag.push({soort:'letop', tekst:'De eenheid van de tekening is niet aan de armaturen of de letters te zien: aangenomen ' + dx.eenheid + ' — kijk de maten na.'});
+  /* de armaturenlijsten: meer dan één (een per gebouw en etage), een index die in twee
+     lijsten een ander artikel heeft, en armaturen met een index die in geen lijst staat */
+  if((dx.lijsten || []).length > 1){ const namen = dx.lijsten.filter(Boolean).map(t => t.replace(/^armaturenlijst\s*/i, '').replace(/^\((.*)\)$/, '$1').trim()).filter(Boolean); verslag.push({soort:'goed', tekst:'De tekening heeft ' + dx.lijsten.length + ' armaturenlijsten' + (namen.length ? ' (' + namen.join('; ') + ')' : '') + ': de tool leest ze samen.'}); }
+  (dx.indexDubbel || []).forEach(x => { verslag.push({soort:'letop', tekst:'Index ' + x.index + ' staat in ' + (x.lijsten === 2 ? 'twee' : x.lijsten) + ' armaturenlijsten met een ander artikel (' + x.artikelen.join(', ') + '): de tool weet niet welk het is en leest die armaturen niet als lichtlijn (ze staan bij Armaturen, zonder naam); kijk de tekening na.'}); });
+  const zonderRij = Object.keys(dx.zonderRij || {}), zonderRijN = zonderRij.reduce((s, i) => s + dx.zonderRij[i], 0);
+  if(zonderRijN) verslag.push({soort:'letop', tekst:mvTekst(zonderRijN, 'armatuur heeft', 'armaturen hebben') + ' een index die in geen armaturenlijst van de tekening staat (' + zonderRij.map(i => i || 'zonder nummer').join(', ') + '): de tool raadt niet op ' + (zonderRijN === 1 ? 'zijn' : 'hun') + ' lengte of het een module of een Maximus is; ' + (zonderRijN === 1 ? 'hij staat' : 'ze staan') + ' bij Armaturen, zonder naam.'});
   if(dx.gebouwen && dx.gebouwen.length > 1) verslag.push({soort:'letop', tekst:'De tekening heeft ' + dx.gebouwen.length + ' gebouwen (' + dx.gebouwen.join(', ') + ') in één bestand; ze zijn samen gelezen.'});
   if(tek.los.symbolen) verslag.push({soort:'letop', tekst:mvTekst(tek.los.symbolen, 'getekende sensor ligt', 'getekende sensoren liggen') + ' niet bij een lijn.'});
   if(tek.los.labels.length) verslag.push({soort:'letop', tekst:'Nummers zonder lijn in de buurt: ' + tek.los.labels.join(', ') + '.'});

@@ -251,17 +251,29 @@ endpoints; a closed chain with the inner outline of a module inside it is one
 fixture, `dxfFiguur()` gives its box, area and centroid), `DLX_LUMKEY_IDX` the index
 number at a corner of each fixture (the corner **nearest** the text wins, because the
 "2" of a Maximus in a gap lies inside the outline of the module next to it),
-`DLX_LUMKEY` the table that says which index is which article (`dxfArmaturenlijst()`:
-the header row found on "Artikelnummer", the index, article, name, maker and count
-columns by name), `DLX_TXT` the labels L1…L8, `DLX_DESC` the names, `DLX_CONT` the
+`DLX_LUMKEY` the tables that say which index is which article (`dxfArmaturenlijst()`:
+**every** armaturenlijst of the drawing — DIALux writes one per building and floor,
+"Armaturenlijst (Hal, BG)", "Armaturenlijst (Kantoor, Etage 1)", with the index numbers
+running on across the project — each with its header row found on "Artikelnummer", the
+index, article, name, maker and count columns by name and its title kept; a table
+without an article column, such as the results of the calculation, is not a list;
+`dxfRijVan()` gives the row of an index, and none when two lists give the same index a
+different article: the tool does not pick one, the report names it), `DLX_TXT` the labels L1…L8, `DLX_DESC` the names, `DLX_CONT` the
 walls, `DLX_CALC` the calculation planes and `DLX_AUX` the range circles of the
 sensors. A fixture is a **module** when its article parses as one (`moduleVelden()`),
 is a module in the article list, or — without a usable article — is about 1528 mm long
-and, when the table has a row for it, is called a module there (`DXF_MODULE_NAAM`:
-"module", "PRX", "lichtlijn", "line"; a 1,5 m Hermes waterproof fixture with an unknown
-code is not a module); a non-module is **nood** only when it is the Maximus
-(`DXF_NOOD_NAAM` "maximus" or article 1027791 in its table row, or — without a table —
-about 320 mm long); anything else — a Hermes, a PICTO exit sign — is **overig**: not
+and its row in the list calls it a module (`DXF_MODULE_NAAM`: "module", "PRX",
+"lichtlijn", "line"; a 1,5 m Hermes waterproof fixture or a Skyline 1,5 m with an
+unknown code is not a module), or the drawing has **no armaturenlijst at all**; a
+non-module is **nood** only when it is the Maximus (`DXF_NOOD_NAAM` "maximus" or
+article 1027791 in its row, or — without any list — about 320 mm long). The length
+alone decides only without a list: when the drawing has one and a fixture's index is
+in none of its lists, the fixture is overig, counted per index in `dxf.zonderRij`, and
+the report says "N armaturen hebben een index die in geen armaturenlijst van de
+tekening staat (…): de tool raadt niet op hun lengte …" (18-12-2026: two Skylines and a
+Hermes of 1,5 m whose rows stood in the second list became two lichtlijnen). With more
+than one list the report says so ("De tekening heeft 2 armaturenlijsten (Hal, BG;
+Kantoor, Etage 1): de tool leest ze samen"); anything else — a Hermes, a PICTO exit sign — is **overig**: not
 on a line, counted per code in `dxf.overig` and, when the drawing makes the project,
 filled into the fixture rows of step 3 by `overigNaarArmaturen()` the way the Excel
 list is (the first empty row, or a new one; the article code; the name from the
@@ -520,7 +532,9 @@ no wall is near) and that the armatures and blind plates stand at true scale, wh
 page of the line puts them, not "gemeten op de steek". The proofs run on an artificial DXF that `tools/proef-tekening-dxf.mjs` writes
 (two halls, three rows — one vertical, one without a label — a stub wall, a Maximus
 over a module end, sensor circles as a polygon and as a `CIRCLE`, a block inserted for
-a wall, a calculation plane with its own name, the `ACAD_TABLE`); the customer's
+a wall, a calculation plane with its own name, the `ACAD_TABLE`, and as variants a
+second armaturenlijst, an index in no list, the same index in two lists and no list at
+all); the customer's
 drawing stays outside the public repo.
 
 **Choosing lines and editing them together** (8-12-2026, reviewed the same day). A
@@ -852,13 +866,56 @@ workbook example (fixed date), `?demo=pdf` also opens the preview — that is wh
 - dragging → `koppelSlepen()`
 - choosing lines and editing them together → `SELECTIE`, `geselecteerdeLijnen()`, `selecteer()`, `lijnHandtekening()`, `selecteerZelfde()` (and the reset in `herstelProject()`); `pasToe` and `vernieuwKop()` in `tekenLijn()`, `opAlle` in `koppelSlepen()` with `verwijderBlindplaat()` and `zetArmatuur()`, the bar and the click handler in `tekenWerktekening()`, the number discs and their collision rule at the end of `overzichtPrimitieven()`; the proofs in `tools/controleer-logica.mjs` ("lijnen kiezen en samen bewerken")
 - the werktekening → the `WT_` constants, `werktekeningLezen()` (the PDF), `werktekeningOntleden()` (lines, symbols, labels; `tekstBreedte()` for the label pieces), `plaatsingUitLijn()` / `lijnSensorPlekken()` / `werktekeningKoppelen()` / `werktekeningToepassen()` (the coupling), `overzichtPrimitieven()` (the overview), `verbergVerslagen()` (the report boxes); the proofs in `tools/controleer-logica.mjs` on `docs/bronnen/lichtlijn/voorbeeld-werktekening.pdf`, on synthetic content streams and pdf-lib pages, and on `tools/proef-beveiligd.pdf` (a one-page PDF encrypted with an owner password, for the "beveiligd" message)
-- the DXF from DIALux → the `DXF_` constants, `tekeningSoort()` / `DWG_TEKST` / `laadDxf()` (the file), `dxfLezen()` (group codes, blocks, tables), `dxfKetens()` / `dxfFiguur()` / `dxfBinnen()` (the geometry), `dxfArmaturenlijst()` / `dxfOntleden()` (fixtures, rows, walls, rooms, sensors, labels), `dxfPlek()` / `dxfPasMaken()` / `lijnenUitTekening()` (the project from the drawing), `opties.stil` in `werktekeningToepassen()`; the proofs in `tools/controleer-logica.mjs` ("de tekening uit DIALux (DXF)") on the artificial drawing of `tools/proef-tekening-dxf.mjs`
+- the DXF from DIALux → the `DXF_` constants, `tekeningSoort()` / `DWG_TEKST` / `laadDxf()` (the file), `dxfLezen()` (group codes, blocks, tables), `dxfKetens()` / `dxfFiguur()` / `dxfBinnen()` (the geometry), `dxfArmaturenlijst()` / `dxfRijVan()` / `dxfOntleden()` (fixtures, rows, walls, rooms, sensors, labels), `dxfPlek()` / `dxfPasMaken()` / `lijnenUitTekening()` (the project from the drawing), `opties.stil` in `werktekeningToepassen()`; the proofs in `tools/controleer-logica.mjs` ("de tekening uit DIALux (DXF)") on the artificial drawing of `tools/proef-tekening-dxf.mjs`
 - a PDF page → `buildPdf()`; the book order → `lichtlijnBoekDelen()`, `assembleFinalPdf()`
 - the projectboek step (briefing, contacts, lichtplan, fixtures) → the shared scripts (`docs/gedeeld.md`); the state → `leegBoek()`, `boekBijwerken()`
 - the side panel → `tekenSamenvatting()`; its look → `zijpaneel.css`
 - checks: `node tools/controleer-alles.mjs` (`--pdf` for the PDF regression, scenario `lichtlijn`)
 
 ## Background and history
+
+### 18 December 2026 — every armaturenlijst of the drawing (melding 12)
+
+The same DIALux drawing as melding 11 holds, besides the three lines of the hall, a
+short "line" of 4,514 m in "08 Service/magazijnkast" (1 module) and one of 7,097 m in an
+unnamed room (2 modules, 400 mm apart), each on the standard module with "geen
+artikelnummer bij de modules (geen armaturenlijst in de tekening)". The user: "die twee
+korte lijnen zijn ook fout ingelezen door de tool, dit zijn geen lichtlijnen".
+
+**Measured.** The drawing has two buildings and DIALux wrote **two armaturenlijsten**:
+"Armaturenlijst (Hal, BG)" with index 1–3 (4090-L-HO ×30, the Maximus 1027791 ×12, the
+PICTO ×5) and "Armaturenlijst (Kantoor, Etage 1)" with index 4–9 and NV2 (a downlight
+×8, two 60 × 60 panels ×26 and ×14, a Hermes IP66 of 1,5 m ×1, a Skyline 1,5 m ×2, the
+UNI ×2, the DOT PLUS ×3). `dxfArmaturenlijst()` returned the first list with rows and
+stopped, so the 56 fixtures of the second list had no row: the Hermes and the two
+Skylines are about 1528 mm long and became modules (the two short lines), the other 53
+went to step 3 as "armatuur zonder naam ×53". Every fixture took its index from the
+`DLX_LUMKEY_IDX` text at its corner, never from its layer (here `DLX_LUM 1` holds index
+1 and index 4: the layers are numbered per building). On the ten other DXFs on hand
+there is one armaturenlijst each (the second table of five of them is the results
+table, without an article column) and every index is in it.
+
+**Changed.** The reader takes the rows of every armaturenlijst, with its title; the
+index numbers run on across the lists, so they are merged — and if two lists ever gave
+one index a different article, `dxfRijVan()` gives no row and the report names the
+index and the articles instead of picking one. And because a missing list made this
+error possible at all: the length decides (a module of 1528 or 2039 mm, a Maximus of
+320) **only when the drawing has no armaturenlijst**; with one, a fixture whose index is
+in no list is overig, counted and reported, not guessed.
+
+**Effect.** This drawing: 5 → **3 lines** (the hall's three, as in the werkboek V6), 33 →
+30 modules, the rooms 3 → 1; step 3 now gets the 61 other fixtures with their names and
+the counts of the lists (8 downlights, 26 + 14 panels, the Hermes, 2 Skylines, 2 UNI, 3
+DOT PLUS, 5 PICTO) instead of 53 without a name; the report adds "De tekening heeft 2
+armaturenlijsten (Hal, BG; Kantoor, Etage 1): de tool leest ze samen". The ten other
+DXFs: the same lines, the same bill of materials and the same report as before. The
+artificial drawing has four new variants (a second list with two Skylines in Hal B; a
+1528 mm fixture and a 320 mm one with an index in no list; the same index in two lists;
+no list at all) and four proofs; 1176 → 1180 checks; eight sabotages (only the first
+list, the length deciding with a list for the module or for the Maximus, the list
+always assumed, the first list winning a double index, and the three report lines)
+each went red. Seen but not changed: the Skyline gets "(soort niet herkend)" in the
+order of the book — its catalogue name says neither opbouw nor pendel.
 
 ### 18 December 2026 — the blind plates as the order list counts them (melding 11)
 

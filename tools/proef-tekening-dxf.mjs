@@ -70,6 +70,16 @@
  *   wanden      extra wandstukken [[x0, y0, x1, y1], …] op DLX_CONT
  *   nummers     extra nummers op DLX_TXT: [{x, y, t}] (letterhoogte 1208, zoals DIALux; x, y
  *               het invoegpunt linksonder)
+ *   tweedeLijst twee Skylines van 1500 x 100 mm (index 7, 1027838-P) liggend onder in Hal B,
+ *               400 mm uit elkaar, met hun regel in een tweede armaturenlijst ("Armaturenlijst
+ *               (Kantoor, Etage 1)"): DIALux schrijft een lijst per gebouw en etage, met de
+ *               indexen doorgenummerd (de DXF van de gebruiker van 18-12-2026)
+ *   dubbeleIndex  de tweede armaturenlijst geeft ook index 2 (de Maximus), met een ander
+ *               artikel (de PICTO 1005102)
+ *   zonderRij   een armatuur van 1528 x 65 (index 8) liggend onder in Hal B en een van 320 x 170
+ *               (index 9) in de derde tussenruimte van L1 (positie 6), allebei met een index die
+ *               in geen armaturenlijst staat
+ *   zonderTabel geen armaturenlijst: de tool herkent de module en de Maximus dan op hun lengte
  */
 export const PROEF_DXF = {
   halA:{x0:0, y0:0, x1:14900, y1:8000}, halB:{x0:16000, y0:0, x1:24000, y1:8000},
@@ -103,8 +113,8 @@ function sensorArmatuur(x, y){ return rechthoek('DLX_LUM 3', x - 45, y - 45, x +
 function cirkel(x, y, r, n){ const q = []; for(let i = 0; i < n; i++) q.push([x + r * Math.cos(2 * Math.PI * i / n), y + r * Math.sin(2 * Math.PI * i / n)]); return polyline('DLX_AUX', q, false) + polyline('DLX_AUX', [q[n - 1], q[0]], false); }
 function wand(a, b){ return polyline('DLX_CONT', [a, b], false); }
 function cel(t){ return p('171', '1') + p('172', '0') + p('301', 'CELL_VALUE') + p('93', '6') + p('90', '4') + p('1', t) + p('94', '0') + p('300', '') + p('302', t) + p('304', 'ACVALUE_END'); }
-function tabel(laag, rijen){
-  return p('0', 'ACAD_TABLE') + p('8', laag) + p('100', 'AcDbBlockReference') + p('2', '*T1') + p('10', '30000') + p('20', '9000') + p('30', '0.0')
+function tabel(laag, rijen, nr){
+  return p('0', 'ACAD_TABLE') + p('8', laag) + p('100', 'AcDbBlockReference') + p('2', '*T' + (nr || 1)) + p('10', '30000') + p('20', String(9000 - 5000 * ((nr || 1) - 1))) + p('30', '0.0')
     + p('100', 'AcDbTable') + p('90', '22') + p('91', String(rijen.length)) + p('92', String(rijen[0].length)) + rijen.map(r => r.map(cel).join('')).join('');
 }
 export function maakProefDxf(opties){
@@ -164,6 +174,8 @@ export function maakProefDxf(opties){
   e += maximus(D.maximus.x, D.maximus.y) + maximus(D.maximus2.x, D.maximus2.y);
   if(o.downlights) for(let i = 0; i < 30; i++){ const x = B.x0 + 1000 + (i % 6) * 1000, y = B.y1 - 1000 - Math.floor(i / 6) * 1000, q = []; for(let j = 0; j < 32; j++) q.push([x + 80 * Math.cos(2 * Math.PI * j / 32), y + 80 * Math.sin(2 * Math.PI * j / 32)]); e += polyline('DLX_LUM 6', q, true) + tekst('DLX_LUMKEY_IDX', x + 80, y - 80, 180, '6'); }
   if(o.overig) e += armatuur(D.l1.xs[4] + 1528 + 1200, D.l1.y, 1500, 100, '4') + armatuur(2200, D.l1.y, 300, 150, '5');
+  if(o.tweedeLijst) [B.x0 + 1200, B.x0 + 3100].forEach(x => { e += armatuur(x, 1000, 1500, 100, '7'); });
+  if(o.zonderRij) e += module(B.x0 + 1000, 1000, false, '8') + armatuur((D.l1.xs[2] + 1528 + D.l1.xs[3]) / 2, D.l1.y, 320, 170, '9');
   if(o.sensorArmatuur) D.sensoren.forEach(c => { e += sensorArmatuur(c.x, c.y); });
   if(!o.sensorArmatuur || o.ookCirkels) if(!o.zonderAux){
     e += cirkel(D.sensoren[0].x, D.sensoren[0].y, D.sensoren[0].r, 32) + cirkel(D.sensoren[1].x, D.sensoren[1].y, D.sensoren[1].r, 48);
@@ -181,10 +193,13 @@ export function maakProefDxf(opties){
   const V = D.vlak;
   [[[V.x0, V.y0], [V.x1, V.y0]], [[V.x1, V.y0], [V.x1, V.y1]], [[V.x1, V.y1], [V.x0, V.y1]], [[V.x0, V.y1], [V.x0, V.y0]]].forEach(([a, b]) => { e += polyline('DLX_CALC', [a, b], false); });
   e += tekst('DLX_DESC', D.vlak.x0 + 400, D.vlak.y0 + 50, 300, D.vlak.naam);
-  e += tabel('DLX_LUMKEY', [['Armaturenlijst (Gebouw 1, Etage 1)', '', '', '', ''], ['Index', 'Fabrikant', 'Artikelnaam', 'Artikelnummer', 'Aantal'],
+  if(!o.zonderTabel) e += tabel('DLX_LUMKEY', [['Armaturenlijst (Gebouw 1, Etage 1)', '', '', '', ''], ['Index', 'Fabrikant', 'Artikelnaam', 'Artikelnummer', 'Aantal'],
     ['1', 'PRAGMALUX', 'PRX LED module HO 1528mm', o.tabelCode || '4090-L-HO', '10'], ['2', 'PRAGMALUX', o.maximusNaam || 'Pragmalux MAXIMUS Opbouw Noodverlichting', '1027791', '2']]
     .concat(o.uo ? [['3', 'PRAGMALUX', 'PRX LED module UO 2039mm', '3030-UO-L-DA', '3']] : o.nood ? [['3', 'PRAGMALUX', 'PRX LED module HO nood', '4090-L-HO-NA', '2']] : o.sensorArmatuur ? [['3', 'PRAGMALUX', 'BEG sensor', 'Special', '3']] : []).concat(o.overig ? [['4', 'PRAGMALUX', 'LED Waterproof Hermes IP66 30-53W', '1000480', '1'], ['5', 'PRAGMALUX', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W', '1005102', '1']] : []).concat(o.downlights ? [['6', 'PRAGMALUX', 'Downlight rond 160', 'DL-160', '30']] : []));
-  const lagen = ['0', 'DLX_LUM 1', 'DLX_LUM 2', 'DLX_LUMKEY_IDX', 'DLX_LUMKEY', 'DLX_TXT', 'DLX_DESC', 'DLX_CONT', 'DLX_CALC'].concat(o.zonderAux || (o.sensorArmatuur && !o.ookCirkels) ? [] : ['DLX_AUX']).concat(o.uo || o.nood || o.sensorArmatuur ? ['DLX_LUM 3'] : []).concat(o.overig ? ['DLX_LUM 4', 'DLX_LUM 5'] : []).concat(o.downlights ? ['DLX_LUM 6'] : []);
+  if(o.tweedeLijst || o.dubbeleIndex) e += tabel('DLX_LUMKEY', [['Armaturenlijst (Kantoor, Etage 1)', '', '', '', ''], ['Index', 'Fabrikant', 'Artikelnaam', 'Artikelnummer', 'Aantal']]
+    .concat(o.tweedeLijst ? [['7', 'PRAGMALUX', 'Pragmalux Skyline 1,5m 12.5-44W 1700-6250lm 2CCT prisma', '1027838-P', '2']] : [])
+    .concat(o.dubbeleIndex ? [['2', 'PRAGMALUX', 'Pragmalux PICTO Opbouw Noodverlichting IP65 3W', '1005102', '2']] : []), 2);
+  const lagen = ['0', 'DLX_LUM 1', 'DLX_LUM 2', 'DLX_LUMKEY_IDX', 'DLX_LUMKEY', 'DLX_TXT', 'DLX_DESC', 'DLX_CONT', 'DLX_CALC'].concat(o.zonderAux || (o.sensorArmatuur && !o.ookCirkels) ? [] : ['DLX_AUX']).concat(o.uo || o.nood || o.sensorArmatuur ? ['DLX_LUM 3'] : []).concat(o.overig ? ['DLX_LUM 4', 'DLX_LUM 5'] : []).concat(o.downlights ? ['DLX_LUM 6'] : []).concat(o.tweedeLijst ? ['DLX_LUM 7'] : []).concat(o.zonderRij ? ['DLX_LUM 8', 'DLX_LUM 9'] : []);
   const uit = p('0', 'SECTION') + p('2', 'HEADER') + p('9', '$ACADVER') + p('1', 'AC1032') + p('9', '$INSUNITS') + p('70', '1') + p('0', 'ENDSEC')
     + p('0', 'SECTION') + p('2', 'TABLES') + p('0', 'TABLE') + p('2', 'LAYER') + [...new Set(lagen.map(l => o.sensorArmatuur ? l.replace(/^DLX_LUM \d+$/, 'DLX_LUM') : l))].map(l => p('0', 'LAYER') + p('2', l)).join('') + p('0', 'ENDTAB') + p('0', 'ENDSEC')
     + p('0', 'SECTION') + p('2', 'BLOCKS') + p('0', 'BLOCK') + p('8', '0') + p('2', 'MUUR') + p('10', '0.0') + p('20', '0.0') + p('30', '0.0')
